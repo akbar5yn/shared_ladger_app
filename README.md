@@ -48,21 +48,28 @@ Test diletakkan di samping kode sebagai `*.test.ts` (lihat `vitest.config.ts`).
 
 ## Mobile (Capacitor / Android)
 
-Sekali jalan: build web + copy asset & plugin ke project android.
+Dua flavor: `staging` (`com.example.app.staging`, "Shared Ledger Staging") dan
+`prod` (`com.example.app`, "Shared Ledger"). Keduanya bisa terinstall berdampingan.
+
+Dari root project — tanpa `cd android`, tanpa set `JAVA_HOME` (skrip mencari JDK sendiri):
 
 ```bash
-bun run mobile:sync
+bun run install staging          # build staging + cap sync + gradle install
+bun run install prod             # build production + cap sync + gradle install
+bun run install staging --fast   # lewati build/sync, hanya gradle install
 ```
 
-Lalu pasang ke HP:
+Butuh HP terhubung via USB dengan USB debugging aktif (`adb devices` harus menampilkan device).
+
+Build APK saja tanpa install:
 
 ```bash
+bun run mobile:sync:staging
 cd android
-./gradlew installDebug     # HP via USB, USB debugging aktif
-./gradlew assembleDebug    # APK -> app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleStagingDebug    # -> app/build/outputs/apk/staging/debug/
 ```
 
-Butuh JDK 21 (lihat `android/app/capacitor.build.gradle`) + Android SDK (`ANDROID_HOME`).
+Butuh JDK 21 + Android SDK (`ANDROID_HOME` atau `android/local.properties`).
 
 ## Deployment
 
