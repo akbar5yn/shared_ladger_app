@@ -1,75 +1,64 @@
-# Nuxt Minimal Starter
+# Shared Ledger App
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Nuxt 4 (SPA / static preset) + Capacitor. Runtime & package manager: **Bun**.
 
 ## Setup
 
-Make sure to install dependencies:
-
 ```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
+cp .env.example .env   # lalu isi NUXT_PUBLIC_API_BASE
 bun install
 ```
 
-## Development Server
-
-Start the development server on `http://localhost:3000`:
+## Development
 
 ```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
+bun run dev        # http://localhost:3002
 ```
 
-## Production
-
-Build the application for production:
+## Build
 
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+bun run build      # nitro preset static -> .output/public
+bun run start      # serve .output/public (port 3002)
 ```
 
-Locally preview production build:
+`NUXT_PUBLIC_API_BASE` di-bake saat **build** (masuk ke `window.__NUXT__.config.public.apiBase`
+di setiap HTML), jadi tidak bisa diganti setelah build. `bun` otomatis membaca file `.env`,
+jadi cukup isi sekali di sana.
+
+Backend Nest tidak memakai global prefix — base URL **tanpa** `/api`:
+
+```
+NUXT_PUBLIC_API_BASE=https://stg-ledger-api.akbarsyn.my.id
+```
+
+## Mobile (Capacitor / Android)
+
+Sekali jalan: build web + copy asset & plugin ke project android.
 
 ```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
+bun run mobile:sync
 ```
 
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+Lalu pasang ke HP:
+
+```bash
+cd android
+./gradlew installDebug     # HP via USB, USB debugging aktif
+./gradlew assembleDebug    # APK -> app/build/outputs/apk/debug/app-debug.apk
+```
+
+Butuh JDK 21 (lihat `android/app/capacitor.build.gradle`) + Android SDK (`ANDROID_HOME`).
+
+## Deployment
+
+`Dockerfile` memakai `oven/bun:1-alpine` untuk build dan `node:22-alpine` untuk runtime
+(`scripts/serve-static.mjs`, tanpa dependency tambahan).
+
+`NUXT_PUBLIC_API_BASE` dioper ke build, bukan runtime:
+
+```bash
+docker build --build-arg NUXT_PUBLIC_API_BASE=https://stg-ledger-api.akbarsyn.my.id -t shared-ledger-app .
+```
+
+`yarn` / `npm` / `pnpm` tidak dipakai di repo ini — jangan menambah lockfile lain.

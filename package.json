@@ -2,11 +2,14 @@
   "name": "shared-ledger-app",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.4",
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev --port 3002",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "start": "node scripts/serve-static.mjs",
+    "mobile:sync": "bun run build && bunx cap sync android",
     "postinstall": "nuxt prepare",
     "prepare": "husky"
   },
