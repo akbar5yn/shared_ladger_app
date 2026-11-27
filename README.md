@@ -32,6 +32,15 @@ Backend Nest tidak memakai global prefix — base URL **tanpa** `/api`:
 NUXT_PUBLIC_API_BASE=https://stg-ledger-api.akbarsyn.my.id
 ```
 
+## Test
+
+```bash
+bun run test        # vitest run (sekali jalan)
+bun run test:watch  # mode watch
+```
+
+Test diletakkan di samping kode sebagai `*.test.ts` (lihat `vitest.config.ts`).
+
 ## Mobile (Capacitor / Android)
 
 Sekali jalan: build web + copy asset & plugin ke project android.
