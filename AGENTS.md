@@ -18,7 +18,15 @@ Commands: build `bun run build` · test `bun run test` (Vitest) · lint `bunx es
 - `app/components/` is organized domain-first; see `app/components/README.md` for the layer mapping and where new components belong.
 - Never add `yarn`/`npm`/`pnpm` lockfiles — Bun only.
 - Unit tests live next to the code as `*.test.ts` and run with Vitest (`bun run test`); pure logic in `app/utils` and `app/services` is the easiest place to add coverage.
-- `NUXT_PUBLIC_API_BASE` is baked at build time (see `.env`); it cannot be changed after build.
+- `NUXT_PUBLIC_API_BASE` is baked at build time; it cannot be changed after build. Pick the env file with the build script (see Environments below).
+
+## Environments
+
+- `bun run build:staging` → `.env.staging` · `bun run build:prod` → `.env.production` (both via `nuxt build --dotenv`, which beats the auto-loaded `.env`).
+- `NUXT_PUBLIC_APP_ENV` decides debug tooling: `production` → **off** (`/debug-log` 404s, `useApiLogger` records nothing, `appLog` native toast disabled, `console.log`/`debugger` stripped via esbuild `pure`/`drop`); anything else → on.
+- `app/utils/app-env.ts` is the single source of truth (`isDebugEnabled`, `isProductionBuild`). Import it — never re-derive from `import.meta.env` or `NODE_ENV` elsewhere.
+- Android app name and id come from Gradle flavors in `android/app/build.gradle`: `production` (`com.example.app`, "Shared Ledger") and `staging` (`.staging` suffix, "Shared Ledger Staging"). Names live in `android/app/src/<flavor>/res/values/strings.xml` — **not** `resValue` (it collides with `main/strings.xml`).
+- Mobile: `bun run mobile:sync:staging` / `bun run mobile:sync:prod`, then `./gradlew assembleStagingDebug` / `assembleProductionDebug`.
 
 ## Architecture
 

@@ -1,4 +1,4 @@
-import { type TNotification } from "~/types/INotification"
+import type { TNotification } from "~/types/INotification"
 
 export const useNotificationStore = defineStore('notification', {
     state: () => ({

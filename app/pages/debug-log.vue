@@ -51,6 +51,12 @@ v-for="log in logs" :key="log.id" class="mb-3 rounded-lg border p-3"
 
 <script setup lang="ts">
 import { useApiLogger } from '~/composables/useApiLogger'
+import { isDebugEnabled } from '~/utils/app-env'
+
+// Debug tool: tidak tersedia di production, termasuk saat diakses lewat URL langsung.
+if (!isDebugEnabled) {
+  throw createError({ statusCode: 404, statusMessage: 'Page Not Found', fatal: true })
+}
 
 definePageMeta({ layout: 'empty' })
 

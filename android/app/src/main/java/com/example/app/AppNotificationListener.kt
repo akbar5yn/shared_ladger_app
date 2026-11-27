@@ -116,7 +116,7 @@ class AppNotificationListener : NotificationListenerService() {
         val contentText = if (count > 0) "$count transaksi tercatat hari ini" else "Siap mencatat transaksi otomatis"
 
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Shared Ledger Aktif")
+            .setContentTitle("${getString(R.string.app_name)} Aktif")
             .setContentText(contentText)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(true)
@@ -219,7 +219,7 @@ class AppNotificationListener : NotificationListenerService() {
         Log.d(tag, "⚠️ Aplikasi di-terminate! Mengirim sinyal restart via Broadcast...")
 
         val intent = Intent("com.example.app.RESTART_SERVICE").apply {
-            setClassName(packageName, "$packageName.BootReceiver")
+            setClass(this@AppNotificationListener, BootReceiver::class.java)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(

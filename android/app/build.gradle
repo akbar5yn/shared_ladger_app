@@ -17,6 +17,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    flavorDimensions "env"
+    productFlavors {
+        // App name/title live in src/<flavor>/res/values/strings.xml (resValue would
+        // collide with the main strings.xml and fail resource merging).
+        production {
+            dimension "env"
+        }
+        staging {
+            dimension "env"
+            // Suffix keeps staging installable side by side with production.
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false

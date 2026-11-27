@@ -9,8 +9,17 @@ RUN bun install --frozen-lockfile
 
 COPY . .
 
-# Nilai ini di-bake saat build (import.meta.env di app/composables/useApiBase.ts).
+# Nilai ini di-bake saat build (import.meta.env di app/utils/app-env.ts + useApiBase.ts).
+# APP_ENV=production menonaktifkan debug tools dan men-strip console.log.
+ARG NUXT_PUBLIC_APP_ENV=production
+ARG NUXT_PUBLIC_APP_NAME="Shared Ledger"
+ARG NUXT_PUBLIC_APP_NAME_SHORT="Shared Ledger"
+ARG NUXT_PUBLIC_APP_NAME_DESCRIPTION="Personal finance command center"
 ARG NUXT_PUBLIC_API_BASE
+ENV NUXT_PUBLIC_APP_ENV=$NUXT_PUBLIC_APP_ENV
+ENV NUXT_PUBLIC_APP_NAME=$NUXT_PUBLIC_APP_NAME
+ENV NUXT_PUBLIC_APP_NAME_SHORT=$NUXT_PUBLIC_APP_NAME_SHORT
+ENV NUXT_PUBLIC_APP_NAME_DESCRIPTION=$NUXT_PUBLIC_APP_NAME_DESCRIPTION
 ENV NUXT_PUBLIC_API_BASE=$NUXT_PUBLIC_API_BASE
 
 RUN bun run build

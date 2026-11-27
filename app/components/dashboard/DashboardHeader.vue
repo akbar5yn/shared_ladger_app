@@ -54,6 +54,7 @@ xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fi
 <script setup lang="ts">
 import { useAuthStore } from "~/stores/auth";
 import { useUIStore } from "~/stores/ui";
+import { isDebugEnabled } from "~/utils/app-env";
 
 const { userInfo } = useAuthStore();
 const themeStore = useUIStore();
@@ -75,6 +76,7 @@ const toggleMode = () => {
 let profileTapCount = 0;
 let profileTapTimer: ReturnType<typeof setTimeout> | null = null;
 const onProfileTap = () => {
+  if (!isDebugEnabled) return
   profileTapCount++;
   if (profileTapTimer) clearTimeout(profileTapTimer);
   profileTapTimer = setTimeout(() => {

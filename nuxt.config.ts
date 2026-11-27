@@ -2,10 +2,11 @@ import tailwindcss from "@tailwindcss/vite";
 
 const isDev = process.env.NODE_ENV === 'development';
 
+const APP_ENV = process.env.NUXT_PUBLIC_APP_ENV || (isDev ? 'development' : 'production');
+const isProdBuild = APP_ENV === 'production';
+
 const APP_NAME = process.env.NUXT_PUBLIC_APP_NAME || 'Shared Ledger';
-const APP_SHORT_NAME = isDev
-  ? process.env.NUXT_PUBLIC_APP_NAME_SHORT_STG
-  : process.env.NUXT_PUBLIC_APP_NAME_SHORT_STG;
+const APP_SHORT_NAME = process.env.NUXT_PUBLIC_APP_NAME_SHORT || APP_NAME;
 const APP_DESCRIPTION = process.env.NUXT_PUBLIC_APP_NAME_DESCRIPTION || 'this is my idea app for shared ledger';
 
 export default defineNuxtConfig({
@@ -15,14 +16,19 @@ export default defineNuxtConfig({
   },
   nitro: {
     preset: 'static',
+    prerender: {
+      // Debug page must not ship in a production build.
+      ignore: isProdBuild ? ['/debug-log'] : [],
+      crawlLinks: true,
+    },
   },
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
   app: {
     head: {
-      title: 'Shared Ledger',
+      title: APP_NAME,
       meta: [
-        { name: APP_NAME, content: APP_DESCRIPTION },
+        { name: 'description', content: APP_DESCRIPTION },
         { name: 'theme-color', content: '#11192D' },
       ],
     }
@@ -49,6 +55,13 @@ export default defineNuxtConfig({
         optionsSuccessStatus: 204
       }
     },
+    // Production: buang log debug dari bundle, tapi tetap simpan console.error.
+    esbuild: isProdBuild
+      ? {
+          pure: ['console.log', 'console.debug', 'console.info', 'console.warn'],
+          drop: ['debugger'],
+        }
+      : {},
     plugins: [
       tailwindcss()
     ]
@@ -133,6 +146,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api',
+      appEnv: APP_ENV,
+      appName: APP_NAME,
     },
   }
 

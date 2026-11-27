@@ -1,5 +1,7 @@
 // Global API logger untuk debugging (buka via 3x tap di title "Shared Ledger")
 // Menyimpan log request/response ke localStorage agar bisa dilihat di halaman /debug-log
+// Hanya aktif di staging/development — tidak pernah merekam data di production.
+import { isDebugEnabled } from '~/utils/app-env'
 
 export interface ApiLogEntry {
     id: number
@@ -39,6 +41,8 @@ function persist(entries: ApiLogEntry[]) {
 
 export const useApiLogger = () => {
     const push = (entry: Omit<ApiLogEntry, 'id' | 'timestamp'>) => {
+        if (!isDebugEnabled) return
+
         const entries = load()
         const full: ApiLogEntry = {
             ...entry,
@@ -50,7 +54,7 @@ export const useApiLogger = () => {
         persist(buffer)
     }
 
-    const getAll = (): ApiLogEntry[] => load().reverse()
+    const getAll = (): ApiLogEntry[] => (isDebugEnabled ? load().reverse() : [])
 
     const clear = () => {
         buffer = []

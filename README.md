@@ -18,13 +18,18 @@ bun run dev        # http://localhost:3002
 ## Build
 
 ```bash
-bun run build      # nitro preset static -> .output/public
-bun run start      # serve .output/public (port 3002)
+bun run build:prod      # production: .env.production, debug OFF
+bun run build:staging   # staging:    .env.staging,    debug ON
+bun run start           # serve .output/public (port 3002)
 ```
 
-`NUXT_PUBLIC_API_BASE` di-bake saat **build** (masuk ke `window.__NUXT__.config.public.apiBase`
-di setiap HTML), jadi tidak bisa diganti setelah build. `bun` otomatis membaca file `.env`,
-jadi cukup isi sekali di sana.
+Build per-environment memakai `nuxt build --dotenv <file>`, yang menimpa `.env` yang
+di-autoload Bun. `NUXT_PUBLIC_*` di-bake saat **build** (masuk ke
+`window.__NUXT__.config.public`), jadi tidak bisa diganti setelah build.
+
+`NUXT_PUBLIC_APP_ENV` menentukan debug tooling. `production` mematikan semuanya:
+`/debug-log` jadi 404, API logger tidak merekam, toast log native mati, dan
+`console.log`/`debugger` dibuang dari bundle (`app/utils/app-env.ts`).
 
 Backend Nest tidak memakai global prefix — base URL **tanpa** `/api`:
 

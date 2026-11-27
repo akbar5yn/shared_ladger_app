@@ -93,6 +93,7 @@ class="google-button-inner w-full py-2 border-2 border-gray-400"
 <script setup lang="ts">
 import { useAuthStore } from "~/stores/auth";
 import { useUIStore } from "~/stores/ui";
+import { isDebugEnabled } from "~/utils/app-env";
 const authStore = useAuthStore();
 const themeStore = useUIStore();
 const isDark = computed(() => themeStore.isDark);
@@ -109,6 +110,7 @@ const emit = defineEmits(["update:email", "update:password", "submit"]);
 let tapCount = 0;
 let tapTimer: ReturnType<typeof setTimeout> | null = null;
 const onTitleTap = () => {
+  if (!isDebugEnabled) return
   tapCount++;
   if (tapTimer) clearTimeout(tapTimer);
   tapTimer = setTimeout(() => {
