@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(dir:*)",
+      "powershell"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  },
+  "disabledSkills": [
+    "scaffold-exercises",
+    "migrate-to-shoehorn",
+    "setup-ts-deep-modules",
+    "setup-matt-pocock-skills",
+    "git-guardrails-claude-code",
+    "writing-fragments",
+    "writing-shape",
+    "writing-beats",
+    "ask-matt",
+    "claude-handoff",
+    "grill-me",
+    "grill-with-docs",
+    "loop-me",
+    "setup-pre-commit",
+    "mod-builder"
+  ]
+}
