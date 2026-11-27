@@ -1,108 +1,116 @@
 <template>
-  <div class="flex flex-col gap-8">
-    <header class="dashboard-header glasses">
-      <div class="flex flex-col text-white">
-        <span class="">Hi, {{ userInfo?.name }}</span>
-        <span>{{ userInfo?.email }}</span>
-      </div>
+  <div class="flex flex-col gap-3">
+    <DashboardHeader id="main-header" />
+    <main id="main-slot" class="main-index flex flex-col gap-2">
       <ClientOnly>
-        <div class="relative w-12 h-12">
-          <NuxtImg
-            src="/icons/user.png"
-            alt="user_avatar"
-            width="50"
-            height="50"
-            :class="imgLoaded ? 'opacity-100' : 'opacity-0'"
-            @load="onImgLoad"
-          />
-        </div>
+        <Transition name="fade-layout" mode="out-in">
+          <DashboardSkeleton v-if="isLoading" key="loading" />
+
+          <div v-else key="content" class="flex flex-col gap-2">
+            <BalanceCard id="balance-card" />
+            <OverviewCard id="spending-card" />
+            <!-- <Drawer /> -->
+          </div>
+        </Transition>
       </ClientOnly>
-    </header>
-    <main class="flex flex-col">
-      <section class="card-section flex gap-4 h-[200px]">
-        <button class="add-card glasses h-full">
-          <UIcon name="i-heroicons-plus" class="h-5 w-5 text-white"></UIcon>
-        </button>
-        <UCard class="card-wrapper glasses" :ui="{ root: 'overflow-hidden' }">
-          <template #header>
-            <div class="flex justify-between items-center text-white">
-              <span class="text-sm">Balance</span>
-              <UIcon name="i-heroicons-squares-2x2" class="text-4xl" />
-            </div>
-          </template>
-
-          <div class="balance-amount text-white text-3xl font-bold mb-2">
-            <span class="currency">Rp</span> 56.100
-          </div>
-
-          <div class="card-number text-white text-xl font-mono tracking-wider">
-            <span>****</span> <span>****</span> <span>****</span>
-            <span>2415</span>
-          </div>
-
-          <template #footer>
-            <div class="flex justify-between items-center text-white">
-              <div class="card-holder">
-                <span class="text-sm block text-gray-100">Card Holder</span>
-                <span class="text-lg font-semibold block">{{
-                  userInfo?.name
-                }}</span>
-              </div>
-              <UIcon
-                name="i-heroicons-mastercard"
-                class="text-4xl opacity-70"
-              />
-            </div>
-          </template>
-        </UCard>
-      </section>
     </main>
-    <p v-if="isVisible">{{ message }}</p>
+
+    <!-- //SECTION MODAL -->
+
+    <!-- <ToastModal /> -->
+    <ToastModal />
+    <CreateAccountModal />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useAuthStore } from "~/stores/auth";
+import BalanceCard from "~/components/dashboard/BalanceCard.vue";
+import OverviewCard from "~/components/dashboard/OverviewCard.vue";
+import ToastModal from "~/components/ui/modals/ToastModal.vue";
+import CreateAccountModal from "~/components/dashboard/CreateAccountModal.vue";
+import { useBankStore } from "~/stores/banks";
+import { useUIStore } from "~/stores/ui";
+import { useTransactionStore } from "~/stores/useTransactionStore";
 
-definePageMeta({ middleware: ["auth"] });
-const { userInfo } = useAuthStore();
-const { message, isVisible } = useNotifier();
+definePageMeta({ middleware: ["auth"], layout: "default" });
 
-const imgLoaded = ref(false);
+const ui = useUIStore();
+const transactionStore = useTransactionStore();
+const bankStore = useBankStore()
+const { getAdvisor, getSummary } = useSummary()
+const { handleComeTransaction, checkPendingData, getAccount, getPendingTransaction } = useBankObserver();
 
-function onImgLoad() {
-  imgLoaded.value = true;
-}
+const isLoading = ref(true);
+
+onMounted(async () => {
+  try {
+    ui.setPageLoading(true);
+    await transactionStore.rehydrate();
+    handleComeTransaction();
+    getAccount()
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        console.log("Welcome back! Checking warehouse...");
+        checkPendingData();
+      }
+    });
+  } finally {
+    setTimeout(() => {
+      isLoading.value = false;
+      ui.setPageLoading(false);
+    }, 800);
+  }
+});
+
+watch(
+  () => bankStore.activeAccountId,
+  async (newAccountId) => {
+    // Di slide "Tambah Akun" gak ada akun aktif → tiadakan summary biar gak membingungkan.
+    if (bankStore.atAddCard || !newAccountId) {
+      transactionStore.setSummaryLoading(false)
+      return
+    }
+    // Tampilkan skeleton loader saat fetch summary bulanan dari API.
+    transactionStore.setSummaryLoading(true)
+    try {
+      await getPendingTransaction(newAccountId)
+      await getAdvisor(newAccountId)
+      await getSummary(newAccountId)
+    } finally {
+      transactionStore.setSummaryLoading(false)
+    }
+  }
+)
+
+// Pantau juga posisi slide tambah akun → kalau masuk/ keluar slide, refresh summary.
+watch(
+  () => bankStore.atAddCard,
+  (isAdd) => {
+    if (isAdd) {
+      // Masuk slide tambah akun: sembunyikan summary (Placeholder di OverviewCard).
+      transactionStore.setSummaryLoading(false)
+    } else if (bankStore.activeAccountId) {
+      // Keluar dari slide tambah → kembali ke akun terakhir, fetch ulang.
+      transactionStore.setSummaryLoading(true)
+      getPendingTransaction(bankStore.activeAccountId)
+      getAdvisor(bankStore.activeAccountId)
+      getSummary(bankStore.activeAccountId).finally(() =>
+        transactionStore.setSummaryLoading(false)
+      )
+    }
+  }
+)
 </script>
 
 <style scoped>
-.glasses {
-  background: linear-gradient(135deg, #cecece41 0%, #4c6e8679 100%);
-
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
-  border: 1px solid white;
-  border-radius: 12px;
-}
-.dashboard-header {
-  padding: 1rem 1.25rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.fade-layout-enter-active,
+.fade-layout-leave-active {
+  transition: all 0.4s ease;
 }
 
-.add-card {
-  width: 3rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.card-wrapper {
-  border-radius: 1.5rem;
-  padding: 1.1rem;
-  width: 100%;
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+.fade-layout-enter-from,
+.fade-layout-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
 }
 </style>

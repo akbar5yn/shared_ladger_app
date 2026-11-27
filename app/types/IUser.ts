@@ -1,6 +1,29 @@
 // interface/IUser.ts
 export interface IUser {
-    name: string
-    email: string
-    password: string
+  id: number
+  email: string
+  password: string
+  name: string
+  actualBalance: number
+  createdAt: Date
 }
+
+export type TLoginSuccess = {
+  success: true
+  data: {
+    token: string
+    user: IUser
+  }
+}
+
+export type TLoginFailed = {
+  success: false
+  message: string
+  errors: {
+    Format: []
+    Email: []
+    Password: []
+  }
+}
+
+export type TLoginResult = TLoginSuccess | TLoginFailed

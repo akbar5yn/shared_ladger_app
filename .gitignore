@@ -22,5 +22,8 @@ logs
 .env
 .env.*
 !.env.example
+# Build-time env (hanya berisi NUXT_PUBLIC_*, tidak ada rahasia)
+!.env.staging
+!.env.production
 
 Caddyfile

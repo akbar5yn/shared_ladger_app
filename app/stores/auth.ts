@@ -1,62 +1,75 @@
-import { defineStore } from "pinia";
-import type { IUser } from "~/types/IUser";
+import { defineStore } from 'pinia'
+import type { IUser, TLoginSuccess } from '~/types/IUser'
+import { Preferences } from '@capacitor/preferences'
 
-interface ICredentials {
-  email: string;
-  password: string;
-}
-
-export const useAuthStore = defineStore("auth", {
+export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: null as IUser | null,
     token: null as string | null,
     isLoggedIn: false,
+    hydrated: false,
+    errors: null as Record<string, string[]> | null,
   }),
   getters: {
-    userInfo: (state) => state.user,
+    userInfo: (state) => state.user
   },
   actions: {
-    async login(credentials: ICredentials) {
-      this.token = null;
-      this.user = null;
-      this.isLoggedIn = false;
+    async setLoginAction(data: TLoginSuccess) {
+      if (data) {
+        this.user = data.data.user
+        this.token = data.data.token
+        this.isLoggedIn = true
+        this.hydrated = true
 
-      try {
-        const { data, error } = await useFetch("/api/auth/login", {
-          method: "POST",
-          body: credentials,
-        });
-
-        if (error.value) {
-          throw error.value;
-        }
-
-        const response: any = data.value;
-        if (response) {
-          console.log('res', JSON.stringify(response, null, 2));
-          this.token = response.token;
-          this.user = response.user;
-          this.isLoggedIn = true;
-          return true;
-
-        } else {
-          throw new Error(
-            "Respons API tidak valid atau tidak lengkap dari proxy."
-          );
-        }
-
-      } catch (error: any) {
-        const msg = error.data?.error || "Login gagal, periksa kredensial.";
-        throw new Error(msg);
+        await Preferences.set({
+          key: 'auth_token',
+          value: data.data.token,
+        })
       }
     },
-    logout() {
-      this.user = null;
-      this.token = null;
-      this.isLoggedIn = false;
+
+    async restoreSession() {
+      const { value } = await Preferences.get({ key: 'auth_token' })
+
+      if (!value) {
+        this.token = null
+        this.isLoggedIn = false
+        this.hydrated = true
+      }
+      if (value) {
+        this.token = value
+        this.isLoggedIn = true
+      }
+
+      this.hydrated = true
+    },
+
+    async logout() {
+      await Preferences.remove({ key: 'auth_token' })
+      document.cookie = 'auth_session=; Max-Age=0; path=/;'
+      this.hydrated = false
+      this.user = null
+      this.token = null
+      this.isLoggedIn = false
+    },
+
+    setAuthError(error: { errors: Record<string, string[]> }) {
+      this.errors = error.errors
+    },
+
+    clearField(field: string) {
+      if (!this.errors) return
+      const { [field]: _, ...rest } = this.errors
+      this.errors = rest
     },
   },
   persist: {
-    storage: piniaPluginPersistedstate.cookies(),
+    storage: piniaPluginPersistedstate.cookies({
+      maxAge: 86400,
+      path: '/',
+      sameSite: 'lax',
+    }),
+    pick: ['user', 'token', 'isLoggedIn'],
+    key: 'auth_session',
   },
-});
+})
