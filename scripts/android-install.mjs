@@ -69,7 +69,7 @@ function run(label, command, commandArgs, options = {}) {
   }
   if (result.status !== 0) {
     console.error(`\n${label} failed (exit ${result.status}).`)
-    if (label.startsWith('install')) {
+    if (options.cwd?.endsWith('android')) {
       console.error('If no device was found, enable USB debugging and check `adb devices`.')
     }
     process.exit(result.status ?? 1)
@@ -90,9 +90,11 @@ if (!javaHome) {
 }
 
 console.log(`\nJAVA_HOME: ${javaHome}`)
-run(`install ${target.flavor}`, path.join('android', isWin ? 'gradlew.bat' : 'gradlew'), [
+
+const androidDir = path.resolve('android')
+run(`install ${target.flavor}`, path.join(androidDir, isWin ? 'gradlew.bat' : 'gradlew'), [
   `install${target.flavor}Debug`,
   '--console=plain',
-], { cwd: path.resolve('android'), env: { ...process.env, JAVA_HOME: javaHome } })
+], { cwd: androidDir, env: { ...process.env, JAVA_HOME: javaHome } })
 
 console.log(`\nDone — ${target.flavor} installed.`)
