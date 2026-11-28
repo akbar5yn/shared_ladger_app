@@ -62,6 +62,11 @@ export default defineNuxtConfig({
           drop: ['debugger'],
         }
       : {},
+    // Nuxt does NOT inline `import.meta.env.NUXT_PUBLIC_*`; inject the build
+    // environment as a literal so app/utils/app-env.ts can read it.
+    define: {
+      __APP_ENV__: JSON.stringify(APP_ENV),
+    },
     plugins: [
       tailwindcss()
     ]

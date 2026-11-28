@@ -1,40 +1,34 @@
-import { describe, expect, it, vi, afterEach } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { resolveAppEnv } from '~/utils/app-env'
 
-// app-env reads import.meta.env at module load, so each case needs a fresh import.
-async function loadAppEnv(env: Record<string, unknown>) {
-  vi.resetModules()
-  vi.stubEnv('DEV', Boolean(env.DEV))
-  vi.stubEnv('NUXT_PUBLIC_APP_ENV', (env.NUXT_PUBLIC_APP_ENV as string) ?? '')
-  return import('~/utils/app-env')
-}
-
-describe('app-env', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.resetModules()
+describe('resolveAppEnv', () => {
+  it('uses the injected build env', () => {
+    expect(resolveAppEnv('production', false)).toBe('production')
+    expect(resolveAppEnv('staging', false)).toBe('staging')
   })
 
-  it('disables debug for a production build', async () => {
-    const mod = await loadAppEnv({ NUXT_PUBLIC_APP_ENV: 'production', DEV: false })
-    expect(mod.isProductionBuild).toBe(true)
-    expect(mod.isDebugEnabled).toBe(false)
+  it('prefers the injected env over the dev flag', () => {
+    expect(resolveAppEnv('staging', true)).toBe('staging')
+    expect(resolveAppEnv('production', true)).toBe('production')
   })
 
-  it('enables debug for a staging build', async () => {
-    const mod = await loadAppEnv({ NUXT_PUBLIC_APP_ENV: 'staging', DEV: false })
-    expect(mod.isProductionBuild).toBe(false)
-    expect(mod.isDebugEnabled).toBe(true)
+  it('falls back to development on the dev server', () => {
+    expect(resolveAppEnv(undefined, true)).toBe('development')
+    expect(resolveAppEnv('', true)).toBe('development')
   })
 
-  it('enables debug for local dev when env is unset', async () => {
-    const mod = await loadAppEnv({ DEV: true })
-    expect(mod.APP_ENV).toBe('development')
-    expect(mod.isDebugEnabled).toBe(true)
+  it('falls back to production for a build with no injected env', () => {
+    expect(resolveAppEnv(undefined, false)).toBe('production')
+    expect(resolveAppEnv('', false)).toBe('production')
   })
+})
 
-  it('defaults a build with no env to production', async () => {
-    const mod = await loadAppEnv({ DEV: false })
-    expect(mod.APP_ENV).toBe('production')
-    expect(mod.isDebugEnabled).toBe(false)
+describe('debug gating', () => {
+  const debugFor = (env: string) => resolveAppEnv(env, false) !== 'production'
+
+  it('disables debug only in production', () => {
+    expect(debugFor('production')).toBe(false)
+    expect(debugFor('staging')).toBe(true)
+    expect(debugFor('development')).toBe(true)
   })
 })

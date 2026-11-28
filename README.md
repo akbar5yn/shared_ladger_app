@@ -54,10 +54,14 @@ Dua flavor: `staging` (`com.example.app.staging`, "Shared Ledger Staging") dan
 Dari root project — tanpa `cd android`, tanpa set `JAVA_HOME` (skrip mencari JDK sendiri):
 
 ```bash
-bun run install staging          # build staging + cap sync + gradle install
-bun run install prod             # build production + cap sync + gradle install
-bun run install staging --fast   # lewati build/sync, hanya gradle install
+bun run android:staging         # build staging + cap sync + gradle install
+bun run android:prod            # build production + cap sync + gradle install
+bun run android:staging:fast    # lewati build/sync, hanya gradle install
 ```
+
+Jangan pakai nama skrip `install` — Bun punya perintah bawaan `bun install`
+(menambah dependency), dan `bun run install staging` akan memasang paket npm
+bernama `staging` alih-alih menjalankan skrip.
 
 Butuh HP terhubung via USB dengan USB debugging aktif (`adb devices` harus menampilkan device).
 
