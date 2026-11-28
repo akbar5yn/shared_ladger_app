@@ -4,15 +4,15 @@ import path from 'node:path'
 
 // Installs one Android flavor without needing to `cd android` or export JAVA_HOME.
 //
-//   bun run install staging        build web (staging) + cap sync + gradle install
-//   bun run install prod           build web (production) + cap sync + gradle install
-//   bun run install staging --fast skip the web build/sync, only gradle install
+//   bun run android:staging        build web (staging) + cap sync + gradle install
+//   bun run android:prod           build web (production) + cap sync + gradle install
+//   bun run android:staging --fast skip the web build/sync, only gradle install
 //
 // Steps run from the project root; the script resolves the JDK itself.
 
 const FLAVORS = {
-  staging: { flavor: 'Staging', env: 'staging' },
-  prod: { flavor: 'Production', env: 'production' },
+  staging: { flavor: 'Staging', env: 'staging', script: 'build:staging' },
+  prod: { flavor: 'Production', env: 'production', script: 'build:prod' },
 }
 
 const args = process.argv.slice(2)
@@ -22,7 +22,7 @@ const skipBuild = args.includes('--fast')
 const target = FLAVORS[requested]
 if (!target) {
   console.error(
-    `Unknown flavor "${requested || '(none)'}". Use: bun run install <${Object.keys(FLAVORS).join('|')}> [--fast]`,
+    `Unknown flavor "${requested || '(none)'}". Use: bun run android:<${Object.keys(FLAVORS).join('|')}> [--fast]`,
   )
   process.exit(1)
 }
@@ -77,7 +77,7 @@ function run(label, command, commandArgs, options = {}) {
 }
 
 if (!skipBuild) {
-  run(`build web (${target.env})`, 'bun', ['run', `build:${target.env}`])
+  run(`build web (${target.env})`, 'bun', ['run', target.script])
   run('sync web assets into android', 'bunx', ['cap', 'sync', 'android'])
 }
 

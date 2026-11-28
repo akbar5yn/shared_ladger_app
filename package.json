@@ -5,8 +5,8 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "build": "nuxt build",
-    "build:staging": "nuxt build --dotenv .env.staging",
-    "build:prod": "nuxt build --dotenv .env.production",
+    "build:staging": "bun scripts/build.mjs staging",
+    "build:prod": "bun scripts/build.mjs production",
     "dev": "nuxt dev --port 3002",
     "generate": "nuxt generate",
     "preview": "nuxt preview",

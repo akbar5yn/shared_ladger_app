@@ -23,9 +23,13 @@ bun run build:staging   # staging:    .env.staging,    debug ON
 bun run start           # serve .output/public (port 3002)
 ```
 
-Build per-environment memakai `nuxt build --dotenv <file>`, yang menimpa `.env` yang
-di-autoload Bun. `NUXT_PUBLIC_*` di-bake saat **build** (masuk ke
-`window.__NUXT__.config.public`), jadi tidak bisa diganti setelah build.
+Build per-environment memakai `scripts/build.mjs`, yang membaca `.env.<env>` lalu
+memaksakan nilainya ke `process.env`. Ini penting karena Bun meng-autoload `.env`,
+dan tidak Nuxt (`--dotenv`) maupun `bun --env-file` menimpa variabel yang sudah ada —
+tanpa ini, isi `.env` (mis. API staging) bocor ke build production.
+
+`NUXT_PUBLIC_*` di-bake saat **build** (masuk ke `window.__NUXT__.config.public`),
+jadi tidak bisa diganti setelah build.
 
 `NUXT_PUBLIC_APP_ENV` menentukan debug tooling. `production` mematikan semuanya:
 `/debug-log` jadi 404, API logger tidak merekam, toast log native mati, dan
