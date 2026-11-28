@@ -1,5 +1,10 @@
 import type { FetchError } from 'ofetch'
-import { loginService, type TCredentials } from '~/services/auth.service'
+import {
+  loginService,
+  registerService,
+  type TCredentials,
+  type TRegisterPayload,
+} from '~/services/auth.service'
 import { useAuthStore } from '~/stores/auth';
 import { useTransactionStore } from '~/stores/useTransactionStore';
 import { useBankStore } from '~/stores/banks';
@@ -54,10 +59,60 @@ export const useAuth = () => {
       return
     }
 
+    await finishAuth(res, 'Selamat datang di Shared Lager App')
+  }
+
+  const useRegister = async (payload: TRegisterPayload): Promise<TLoginResult> => {
+    isLoading.value = true
+
+    try {
+      const res = await registerService(payload)
+
+      isLoading.value = false
+
+      return {
+        success: res.success,
+        data: res.data,
+      }
+    } catch (error: unknown) {
+      const errData = (error as FetchError)?.data
+
+      isLoading.value = false
+
+      return {
+        success: false,
+        message: errData?.message ?? 'Registrasi gagal',
+        errors: errData?.errors ?? {},
+      }
+    }
+  }
+
+  const handleUserRegister = async (payload: TRegisterPayload) => {
+    const res = await useRegister(payload)
+
+    if (!res.success) {
+      notifyError(res.message, 'error')
+      authStore.setAuthError({
+        errors: res.errors,
+      })
+      return false
+    }
+
+    await finishAuth(res, 'Akun berhasil dibuat. Selamat bergabung!')
+    return true
+  }
+
+  // Langkah yang sama untuk login dan register: simpan sesi, sambungkan socket,
+  // muat akun, lalu masuk ke dashboard.
+  const finishAuth = async (
+    res: Extract<TLoginResult, { success: true }>,
+    welcomeMessage: string,
+  ) => {
     await authStore.setLoginAction(res)
-    // Hubungkan realtime socket setelah token tersedia.
     useSocket().connect()
-    // Balance ada di Account, bukan User (User tidak punya field actualBalance)
+
+    // Balance ada di Account, bukan User (User tidak punya field actualBalance).
+    // User baru belum punya akun, jadi blok ini boleh tidak menghasilkan apa-apa.
     const bankStore = useBankStore();
     const { getAccount } = useBankObserver();
     await getAccount();
@@ -71,7 +126,7 @@ export const useAuth = () => {
     await router.push('/dashboard')
 
     setTimeout(() => {
-      notifySuccess('Selamat datang di Shared Lager App', 'success')
+      notifySuccess(welcomeMessage, 'success')
     }, 300)
   }
 
@@ -86,6 +141,8 @@ export const useAuth = () => {
     isLoggedIn: computed(() => authStore.isLoggedIn),
     useLogin,
     handleUserLogin,
+    useRegister,
+    handleUserRegister,
     logout: handleLogout,
     isLoading,
   }

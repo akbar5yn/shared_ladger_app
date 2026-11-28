@@ -72,7 +72,7 @@ id="password" v-model="formPassword" type="password" class="w-full text-sm"
     </section>
     <div class="flex items-center gap-2 justify-center text-gray-600">
       <div class="h-[0.1px] w-[20%] bg-gray-600" />
-      <p class="text-gray-400">Or Log in with</p>
+      <p class="text-gray-400">Atau masuk dengan</p>
       <div class="h-[0.1px] w-[20%] bg-gray-600" />
     </div>
     <div class="flex gap-2 w-full justify-center">
@@ -86,6 +86,11 @@ class="google-button-inner w-full py-2 border-2 border-gray-400"
           </span>
         </button>
       </div>
+    </div>
+
+    <div class="flex items-center justify-center gap-1 text-[13px]" :class="[isDark ? 'text-gray-400' : 'text-gray-600']">
+      <span>Belum punya akun?</span>
+      <NuxtLink to="/auth/register" class="font-bold text-[#f9ab26]">Daftar</NuxtLink>
     </div>
   </div>
 </template>
