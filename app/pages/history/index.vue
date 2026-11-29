@@ -88,21 +88,6 @@ class="h-full transition-all duration-1000 ease-out rounded-full" :class="[
                   <p class="text-[9px] opacity-40 italic leading-none max-w-[60%]">
                     *Perbandingan total pengeluaran terhadap actual current balance.
                   </p>
-                  <button
-                    class="flex items-center justify-center gap-2 px-3 py-1 rounded-md transition-colors active:scale-95 border border-black"
-                    :class="ui.isDark
-                      ? ' border border-white'
-                      : 'bg-slate-100/10 text-slate-900'
-                      " @click="handleImportAction">
-                    <UIcon
-name="i-heroicons-arrow-up-tray" class="text-[10px]"
-                      :class="ui.isDark ? ' text-white' : ' text-slate-900'" />
-                    <span
-class="text-[8px] font-bold text-black uppercase tracking-tight"
-                      :class="ui.isDark ? ' text-white' : ' text-slate-900'">
-                      Import History
-                    </span>
-                  </button>
                 </div>
               </div>
             </section>
@@ -184,7 +169,6 @@ type="button" class="w-9 h-9 shrink-0 flex items-center justify-center rounded-l
     </main>
 
     <ClientOnly>
-      <ModalImport />
       <EditTransactionModal />
       <ToastModal />
     </ClientOnly>
@@ -194,10 +178,8 @@ type="button" class="w-9 h-9 shrink-0 flex items-center justify-center rounded-l
 <script setup lang="ts">
 import DashboardHeader from "~/components/dashboard/DashboardHeader.vue";
 import ToastModal from "~/components/ui/modals/ToastModal.vue";
-import ModalImport from "~/components/ui/modals/ModalImport.vue";
 import EditTransactionModal from "~/components/dashboard/EditTransactionModal.vue";
 import { useEditTransaction } from "~/composables/useEditTransaction";
-import { notificationStorage } from "~/services/notificationStorage";
 import { useUIStore } from "~/stores/ui";
 import { useTransactionStore } from "~/stores/useTransactionStore";
 import { useBankStore } from "~/stores/banks";
@@ -209,8 +191,6 @@ import type { IDataTransaction } from "~/types/ITransaction";
 
 // 1. CONFIG & PLUGINS
 definePageMeta({ middleware: ["auth"], layout: "default" });
-
-const NotificationStorage = notificationStorage();
 
 // 2. STORES & BASE STATES
 const ui = useUIStore();
@@ -320,44 +300,13 @@ const selectAccount = async (index: number) => {
   }
 }
 
-// 5. METHODS / ACTIONS
-// Native/Import Actions
-const handleImportAction = async () => {
-  try {
-    await NotificationStorage.triggerImport();
-  } catch {
-    alert("Gagal buka file picker");
-  }
-};
-
-const handleImportEvent = (event: Event) => {
-  try {
-    const customEvent = event as CustomEvent<{ data: string }>;
-    console.log("Nuxt: Data diterima dari Native", customEvent.detail);
-    const rawString = customEvent.detail.data;
-    if (!rawString) return;
-
-    const parsed = JSON.parse(rawString);
-    if (parsed && parsed.history) {
-      ui.openImportModal(parsed);
-    } else {
-      alert("File JSON bener, tapi kaga ada data history-nya, Cok!");
-    }
-  } catch (e) {
-    console.error("Detail Error:", e);
-    alert("Waduh! Gagal baca file. Format JSON-nya kayaknya ngaco.");
-  }
-};
-
-// 6. LIFECYCLE HOOKS
+// 5. LIFECYCLE HOOKS
 // Daftarkan reloader ke socket agar history ikut refresh saat ada
 // update realtime (ledger:updated) pada akun aktif.
 const historyReloader = useHistoryReloader()
 historyReloader.value = () => loadHistory()
 
 onMounted(async () => {
-  window.addEventListener("onImportData", handleImportEvent as EventListener);
-
   try {
     ui.setPageLoading(true);
     await transactionStore.rehydrate();
@@ -371,7 +320,6 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  window.removeEventListener("onImportData", handleImportEvent as EventListener);
   historyReloader.value = null;
 });
 </script>

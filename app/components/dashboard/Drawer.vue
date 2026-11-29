@@ -17,7 +17,6 @@ id="drawer"
 id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none select-none"
       @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
       <div class="w-16 h-1.5 bg-gray-200 rounded-full mx-auto" />
-      <div class="title-path pt-4 text-xl px-6">Dashboard</div>
     </div>
 
     <div class="flex-1 overflow-y-auto px-6 pb-20 no-scrollbar">

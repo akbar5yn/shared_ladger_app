@@ -48,7 +48,6 @@ const menus = [
   { name: "Home", icon: "i-heroicons-home", path: "/dashboard" },
   { name: "History", icon: "i-heroicons-clock", path: "/history" },
   { name: "Send", icon: "i-heroicons-paper-airplane", path: "/dashboard/send" },
-  { name: "Export", icon: "i-heroicons-arrow-down-tray", path: "action:export" },
   { name: "Logout", icon: "i-heroicons-arrow-right-on-rectangle", path: "" },
 ];
 
@@ -62,43 +61,9 @@ const isDark = computed(() => ui.isDark);
 const setActive = async (name: string) => {
   if (name === "Logout") {
     handleLogout()
+    return
   }
-  if (name === "Export") {
-    try {
-      // NOTE export akan di refactor
-      // const historyData = transactionStore.history;
-      // if (historyData.length === 0) return alert("Kosong, Cok!");
-      // const backupData = {
-      //   history: transactionStore.history,
-      //   actualBalance: transactionStore.actualBalance, // Simpen saldo
-      //   exportedAt: new Date().toISOString(),
-      // };
-      // const jsonData = JSON.stringify(backupData, null, 2);
 
-      // const header = "Tanggal,Waktu,Kategori,Tipe,Nominal,Keterangan\n";
-      // const rows = historyData
-      //   .map((item) => {
-      //     return [
-      //       item.date,
-      //       item.time,
-      //       item.category,
-      //       item.type,
-      //       item.amount,
-      //       `"${item.text}"`,
-      //     ].join(",");
-      //   })
-      //   .join("\n");
-      // const csvData = header + rows;
-
-      // await NotificationStorage.exportData({ dataExport: jsonData });
-
-      // await NotificationStorage.exportData({ dataExport: csvData });
-
-      alert("✅ Double Export Berhasil! Cek folder Download, ada file JSON & CSV.");
-    } catch {
-      alert("Gagal export dua-duanya, Cok!");
-    }
-  }
   const targetPath = menus.find((m) => m.name === name)?.path;
   if (targetPath) {
     navigateTo(targetPath);
