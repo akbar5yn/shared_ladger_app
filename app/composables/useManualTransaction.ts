@@ -4,6 +4,7 @@ import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useBankObserver } from '~/composables/useBankObserver'
 import { useSummary } from '~/composables/useSummary'
+import { useUIStore } from '~/stores/ui'
 
 // Kategori awal per tipe. Dipakai modal tambah transaksi sebagai pilihan cepat;
 // nilai harus cocok dengan enum TransactionCategory di backend.
@@ -31,6 +32,10 @@ export const useManualTransaction = () => {
     () => 'expense',
   )
 
+  // Form dianggap kotor begitu user mengubah apa pun; dipakai untuk meminta
+  // konfirmasi sebelum membuang isian (dokumen §5).
+  const isDirty = useState<boolean>('manualTransaction_isDirty', () => false)
+
   const bankStore = useBankStore()
   const transactionStore = useTransactionStore()
   const { notifyError, notifySuccess } = useNotifier()
@@ -40,11 +45,37 @@ export const useManualTransaction = () => {
   // Buka modal. Tipe dipilih dari tombol yang ditekan (Income/Expense).
   const open = (type: 'income' | 'expense' = 'expense') => {
     defaultType.value = type
+    isDirty.value = false
     isOpen.value = true
   }
 
   const close = () => {
+    isDirty.value = false
     isOpen.value = false
+  }
+
+  const markDirty = () => {
+    isDirty.value = true
+  }
+
+  // Dipakai tombol tutup / klik backdrop: konfirmasi dulu bila ada isian.
+  const ui = useUIStore()
+
+  const requestClose = () => {
+    if (!isDirty.value) {
+      close()
+      return
+    }
+
+    ui.openConfirmModal({
+      title: 'Buang perubahan?',
+      description: 'Isian transaksi yang belum disimpan akan hilang.',
+      confirmText: 'Buang',
+      cancelText: 'Lanjut mengisi',
+      variant: 'danger',
+      icon: 'i-heroicons-exclamation-triangle',
+      onConfirm: close,
+    })
   }
 
   const save = async (payload: IManualTransactionPayload): Promise<boolean> => {
@@ -93,9 +124,12 @@ export const useManualTransaction = () => {
   return {
     isOpen,
     isSaving,
+    isDirty,
     defaultType,
     open,
     close,
+    requestClose,
+    markDirty,
     save,
     EXPENSE_CATEGORIES,
     INCOME_CATEGORIES,

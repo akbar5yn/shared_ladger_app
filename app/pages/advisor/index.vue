@@ -5,7 +5,7 @@
       title="Advisor"
       subtitle="Rekomendasi berbasis aturan, bukan nasihat profesional." />
 
-    <main class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-32">
+    <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
       <DrawerAdvisor />
     </main>
   </div>

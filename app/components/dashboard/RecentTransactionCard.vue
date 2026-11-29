@@ -212,8 +212,5 @@ const colorFor = (key: string) => {
 </script>
 
 <style scoped lang="scss">
-.card-wrapper {
-  padding: 0 15px;
-  width: 100%;
-}
+.card-wrapper { width: 100%; }
 </style>

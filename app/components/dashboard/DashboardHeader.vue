@@ -80,8 +80,15 @@ const scrolled = ref(false);
 let scrollTarget: HTMLElement | null = null;
 let handleScroll: (() => void) | null = null;
 
+// `#main-slot` hanya ada di /dashboard. Halaman lain memakai container milik
+// layout, jadi gradient harus mendengarkan elemen itu — tanpa fallback ini,
+// header tidak pernah berubah menjadi solid di halaman selain Beranda.
+const findScroller = () =>
+  document.getElementById("main-slot") ??
+  document.querySelector<HTMLElement>(".glass-layer .main-slot");
+
 onMounted(() => {
-  scrollTarget = document.getElementById("main-slot");
+  scrollTarget = findScroller();
   if (!scrollTarget) return;
 
   handleScroll = () => {

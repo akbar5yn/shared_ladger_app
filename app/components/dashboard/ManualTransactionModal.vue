@@ -1,11 +1,12 @@
 <template>
   <UModal
-    v-model:open="isOpen"
+    :open="isOpen"
     :ui="{
       /* Tinggi dibatasi (dvh mengikuti keyboard) dan isi bisa digulir, supaya
          semua field tetap terjangkau saat keyboard terbuka. */
       content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col',
     }"
+    @update:open="onOpenChange"
   >
     <template #content>
       <UCard
@@ -33,7 +34,7 @@
             </div>
             <UButton
               color="neutral" variant="ghost" icon="i-heroicons-x-mark"
-              class="rounded-full bg-gray-200/50 dark:bg-slate-800" @click="close()"
+              class="rounded-full bg-gray-200/50 dark:bg-slate-800" @click="requestClose()"
             />
           </div>
         </template>
@@ -104,7 +105,7 @@
           <div class="flex items-center justify-end gap-3">
             <UButton
               color="neutral" variant="ghost" label="Batal"
-              :class="ui.isDark ? 'text-slate-400' : 'text-slate-600'" @click="close()"
+              :class="ui.isDark ? 'text-slate-400' : 'text-slate-600'" @click="requestClose()"
             />
             <UButton
               color="warning" label="Simpan" class="px-8 font-bold rounded-xl"
@@ -127,9 +128,16 @@ const ui = useUIStore()
 const bankStore = useBankStore()
 
 const {
-  isOpen, isSaving, defaultType, close, save,
+  isOpen, isSaving, defaultType, requestClose, markDirty, save,
   EXPENSE_CATEGORIES, INCOME_CATEGORIES,
 } = useManualTransaction()
+
+// Menutup lewat backdrop / Escape / tombol X harus melewati penjaga isian.
+// `v-model:open` sebelumnya langsung mematikan modal tanpa konfirmasi.
+const onOpenChange = (next: boolean) => {
+  if (next) return
+  requestClose()
+}
 
 const typeOptions = [
   { value: 'expense' as const, label: 'Pengeluaran', icon: 'i-heroicons-arrow-up-circle' },
@@ -149,6 +157,15 @@ const form = reactive({
 // Nominal diketik sebagai teks supaya bisa pakai titik ribuan.
 const amountInput = ref('')
 const error = ref('')
+
+// Setiap perubahan pada form menandai isian belum disimpan (penjaga §5).
+watch(
+  form,
+  () => {
+    if (isOpen.value) markDirty()
+  },
+  { deep: true },
+)
 
 const formattedAmount = computed(() => {
   if (!form.amount) return 'Masukkan nominal dalam rupiah'

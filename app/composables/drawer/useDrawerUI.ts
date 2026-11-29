@@ -1,4 +1,16 @@
 // composables/useDrawerUI.ts
+
+/**
+ * Tinggi area aman bawah (gesture bar / notch) dalam px.
+ * Dibaca dari CSS env() lewat elemen probe, karena tidak ada API JS langsung.
+ */
+const safeAreaBottom = (): number => {
+    if (typeof document === 'undefined') return 0;
+    const probe = document.getElementById('safe-area-probe');
+    if (!probe) return 0;
+    return probe.getBoundingClientRect().height || 0;
+};
+
 export const useDrawerUI = () => {
     // State drawer dipakai bersama antar komponen (Drawer dan tombol
     // "lihat detail" di dashboard). Tanpa useState, tiap pemanggilan membuat
@@ -43,7 +55,10 @@ export const useDrawerUI = () => {
 
         let safeZone = h - 100;
         if (drawerHeader) {
-            const bottomInset = 16;
+            // Safe area bawah ikut dihitung: perangkat ber-notch punya area
+            // sistem di dasar layar, dan sebelumnya hanya dipakai angka tetap
+            // 16px sehingga handle bisa tertutup gesture bar.
+            const bottomInset = 16 + safeAreaBottom();
             const drawerHeaderHeight = drawerHeader.getBoundingClientRect().height ?? 0;
             safeZone = window.innerHeight - drawerHeaderHeight - bottomInset - navHeight.value;
         }
@@ -74,6 +89,23 @@ export const useDrawerUI = () => {
         }
     };
 
+    /**
+     * Ambang snap. Aplikasi ini memakai tiga posisi (dokumen §4 "Drawer states"):
+     *   CLOSED -> hanya handle terlihat di atas bottom nav
+     *   HALF   -> setengah layar, untuk daftar/selector
+     *   FULL   -> seluruh ruang, untuk detail panjang
+     * PEEK sengaja tidak dipakai: jaraknya terlalu dekat dengan CLOSED untuk
+     * layar HP dan hanya menambah kebingungan.
+     */
+    const snapTops = computed(() => {
+        const { min, max } = limits.value;
+        return {
+            full: min,
+            half: Math.round(min + (max - min) * 0.5),
+            closed: max,
+        };
+    });
+
     const onTouchStart = (e: TouchEvent) => {
         const touch = e.touches[0];
         if (!touch) return;
@@ -93,30 +125,55 @@ export const useDrawerUI = () => {
 
     const onTouchEnd = () => {
         isDragging.value = false;
-        const mid = (limits.value.min + limits.value.max) / 2;
-        const open = currentTop.value < mid;
-        // Drag mengubah status juga, supaya toggle berikutnya tidak salah arah.
-        drawerOpen.value = open;
-        currentTop.value = open ? limits.value.min : limits.value.max;
+
+        const { full, half, closed } = snapTops.value;
+
+        // Snap ke posisi terdekat dari tiga kandidat. Sebelumnya hanya
+        // open/closed dengan titik tengah, sehingga HALF tidak mungkin dicapai.
+        const candidates = [full, half, closed];
+        const nearest = candidates.reduce((best, cur) =>
+            Math.abs(cur - currentTop.value) < Math.abs(best - currentTop.value) ? cur : best,
+        );
+
+        drawerOpen.value = nearest !== closed;
+        currentTop.value = nearest;
     };
 
     // Buka/tutup drawer dengan sekali tap, tanpa perlu drag.
     const isOpen = computed(() => drawerOpen.value);
 
-    const settleTo = (open: boolean) => {
+    // Posisi HALF aktif? Dipakai UI untuk memutuskan seberapa detail isinya.
+    const isHalf = computed(() => Math.abs(currentTop.value - snapTops.value.half) <= 2);
+
+    const settleTo = (open: boolean, position: 'full' | 'half' = 'full') => {
         isDragging.value = false;
         isSettling.value = true;
         drawerOpen.value = open;
-        currentTop.value = open ? limits.value.min : limits.value.max;
+        currentTop.value = open ? snapTops.value[position] : snapTops.value.closed;
         // Animasi CSS ~0.8s; setelah selesai, biarkan updatePositions bekerja lagi.
         setTimeout(() => {
             isSettling.value = false;
         }, 850);
     };
 
-    const toggle = () => settleTo(!drawerOpen.value);
+    // Toggle: CLOSED -> HALF -> FULL -> CLOSED, supaya satu tap memberi dua
+    // tingkat kedalaman tanpa harus drag presisi.
+    const toggle = () => {
+        if (!drawerOpen.value) {
+            settleTo(true, 'half');
+            return;
+        }
+        if (isHalf.value) {
+            settleTo(true, 'full');
+            return;
+        }
+        settleTo(false);
+    };
 
-    const openDrawer = () => settleTo(true);
+    const openDrawer = () => settleTo(true, 'half');
+
+    // Membuka penuh untuk konten detail (mis. daftar panjang).
+    const openFull = () => settleTo(true, 'full');
 
     const closeDrawer = () => settleTo(false);
 
@@ -132,5 +189,5 @@ export const useDrawerUI = () => {
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, toggle, openDrawer, closeDrawer };
+    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, snapTops, toggle, openDrawer, openFull, closeDrawer };
 };

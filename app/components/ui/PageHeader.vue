@@ -1,7 +1,9 @@
 <template>
   <!-- Judul halaman seragam (dokumen §8: standar konten bersama).
-       Dipakai semua halaman utama supaya hierarki dan tipografi konsisten. -->
-  <header class="flex flex-col gap-1">
+       Padding horizontal ada di sini supaya SEMUA halaman punya gutter yang
+       sama; sebelumnya komponen ini tidak punya padding sehingga konten
+       menempel ke tepi layar. -->
+  <header class="page-header flex flex-col gap-1 px-4">
     <p
       class="text-[10px] uppercase tracking-[0.2em] font-black"
       :class="ui.isDark ? 'text-amber-400' : 'text-amber-600'">

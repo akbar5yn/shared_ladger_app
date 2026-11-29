@@ -5,7 +5,7 @@
       title="Pengaturan"
       subtitle="Izin notifikasi, sumber data, dan privasi." />
 
-    <main class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-32 flex flex-col gap-5">
+    <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32 flex flex-col gap-5">
 
       <!-- ============ 1. Akses notifikasi ============
            Status harus akurat (dokumen §3 Settings). -->

@@ -1,7 +1,6 @@
 <template>
   <div class="dashboard-page flex flex-col gap-3">
-    <DashboardHeader id="main-header" />
-
+    <!-- Header dipasang oleh layout (semua halaman), bukan di sini. -->
     <main id="main-slot" class="main-index flex flex-col gap-5">
       <ClientOnly>
         <Transition name="fade-layout" mode="out-in">
@@ -145,9 +144,10 @@ watch(
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  /* Ruang untuk header yang mengambang + handle drawer + bottom nav. */
-  padding-top: 6rem;
-  padding-bottom: 8rem;
+  /* Ruang untuk header yang mengambang + handle drawer + bottom nav.
+     Gutter horizontal dipasang di sini supaya semua kartu di Beranda
+     sejajar dengan halaman lain (px-4). */
+  padding: 6rem 1rem 8rem;
 }
 
 .fade-layout-enter-active,

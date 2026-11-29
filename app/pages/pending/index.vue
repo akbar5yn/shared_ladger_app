@@ -5,7 +5,7 @@
       title="Notifikasi Masuk"
       subtitle="Belum jadi transaksi sampai kamu tekan Simpan." />
 
-    <main class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-32">
+    <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
       <!-- Permission status: pemberitahuan, BUKAN penghalang. Notifikasi yang
            sudah tertangkap tetap harus bisa ditinjau dan dikonfirmasi. -->
       <div v-if="permissionDenied" class="card-wrapper mb-3">

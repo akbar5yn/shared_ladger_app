@@ -5,9 +5,20 @@
     <div class="layer dark-layer" :class="{ 'active-layer': themeStore.isDark }"/>
 
     <div class="glass-layer" :style="{ paddingTop: 'env(safe-area-inset-top, 0px)' }">
+      <!-- Probe tak terlihat: menerjemahkan env(safe-area-inset-bottom) ke px
+           yang bisa dibaca JS (useDrawerUI), karena tidak ada API JS-nya. -->
+      <div
+        id="safe-area-probe"
+        aria-hidden="true"
+        style="position: fixed; bottom: 0; left: 0; width: 1px; pointer-events: none; height: env(safe-area-inset-bottom, 0px);"
+      />
       <div class="main-slot flex flex-col w-full">
         <slot />
       </div>
+      <!-- Header mengambang (avatar, salam, pengaturan, tema) dipasang di
+           layout, bukan per halaman: sebelumnya hanya ada di /dashboard
+           sehingga halaman lain tampak tanpa identitas. -->
+      <DashboardHeader id="main-header" />
       <Drawer />
       <!-- Navigasi utama: tautan route, selalu terlihat di dasar layar.
            Drawer berhenti di atasnya (lihat useDrawerUI.navHeight). -->
@@ -18,6 +29,7 @@
 
 <script setup lang="ts">
 import Drawer from "~/components/dashboard/Drawer.vue";
+import DashboardHeader from "~/components/dashboard/DashboardHeader.vue";
 import BottomNav from "~/components/ui/BottomNav.vue";
 import { useUIStore } from "~/stores/ui";
 import { useBankStore } from "~/stores/banks";
@@ -25,9 +37,13 @@ import { useAuthStore } from "~/stores/auth";
 import { useTransactionStore } from "~/stores/useTransactionStore";
 import { useBankObserver } from "~/composables/useBankObserver";
 import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
+import { useBackHandlers } from "~/composables/useBackHandlers";
 
 const themeStore = useUIStore();
 onMounted(() => themeStore.initTheme());
+
+// Tombol Back Android: tutup dialog -> modal -> drawer, lalu biarkan sistem.
+useBackHandlers();
 
 // Akun & antrean notifikasi harus tersedia di SEMUA halaman autentikasi,
 // bukan hanya /dashboard. Tanpa ini, reload di /pending atau /transactions

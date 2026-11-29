@@ -24,7 +24,7 @@
         <p
           class="text-sm truncate transition-colors duration-500"
           :class="ui.isDark ? 'text-slate-300' : 'text-gray-600'">
-          {{ isOpen ? 'Geser ke bawah untuk menutup' : 'Geser ke atas untuk aksi cepat' }}
+          {{ hintText }}
         </p>
 
         <button
@@ -87,7 +87,15 @@ const {
   initObserver,
   toggle,
   isOpen,
+  isHalf,
 } = useDrawerUI()
+
+// Petunjuk mengikuti posisi sebenarnya (tiga tingkat), bukan hanya buka/tutup.
+const hintText = computed(() => {
+  if (!isOpen.value) return 'Geser ke atas untuk aksi cepat'
+  if (isHalf.value) return 'Geser ke atas untuk memperbesar'
+  return 'Geser ke bawah untuk menutup'
+})
 
 // Data kekayaan dimuat ulang saat drawer dibuka atau akun aktif berubah.
 const { refresh: refreshNetWorth } = useNetWorth()

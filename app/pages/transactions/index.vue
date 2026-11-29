@@ -15,7 +15,7 @@
       </template>
     </PageHeader>
 
-    <main class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-32">
+    <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
       <!-- Konten riwayat dipakai ulang apa adanya: total, efisiensi saldo,
            baris per tanggal, dan aksi edit. -->
       <DrawerHistory />
