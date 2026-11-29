@@ -32,11 +32,16 @@
 
 
 
+/* ID harus cocok dengan yang dipakai di form register:
+   #name, #email, #password, #confirm-password. Sebelumnya tertulis
+   #confirm-password-reg sehingga field konfirmasi tidak mendapat padding
+   yang sama dengan field lain (tingginya jadi beda). */
 #email,
 #password,
 #name,
 #email-reg,
 #password-reg,
+#confirm-password,
 #confirm-password-reg {
     outline: none;
     padding: 8px 10px;

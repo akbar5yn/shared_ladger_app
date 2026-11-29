@@ -61,8 +61,17 @@ onMounted(() => themeStore.initTheme());
   width: 100%;
   padding: 70px 30px;
   background-color: #f1f5f9;
-  height: 100vh;
+  /* min-height (bukan height) + dvh: saat keyboard terbuka dan halaman
+     di-scroll, latar tetap mengisi seluruh area sehingga tidak ada pita hitam
+     di bawah. 100vh tidak ikut menyesuaikan keyboard. */
+  min-height: 100dvh;
   transition: background-color 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Area scroll: konten bisa digulir saat keyboard memperkecil viewport. */
+.layout-wrapper {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .layout-wrapper.dark-mode {
@@ -70,7 +79,10 @@ onMounted(() => themeStore.initTheme());
 }
 
 .layer {
-  position: absolute;
+  /* Latar gelap/terang harus menutupi seluruh area scroll, bukan hanya
+     viewport. Dengan position: fixed, lapisan ini tidak ikut tergulir
+     sehingga tidak muncul pita hitam saat keyboard terbuka. */
+  position: fixed;
   inset: 0;
   transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
 }
