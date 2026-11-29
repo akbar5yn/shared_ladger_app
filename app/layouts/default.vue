@@ -16,8 +16,23 @@
 <script setup lang="ts">
 import Drawer from "~/components/dashboard/Drawer.vue";
 import { useUIStore } from "~/stores/ui";
+import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
+
 const themeStore = useUIStore();
 onMounted(() => themeStore.initTheme());
+
+// Saat pindah route: drawer turun dulu, lalu naik lagi setelah konten route
+// baru ter-mount. Jadi isi drawer selalu milik route aktif, tanpa skeleton.
+const route = useRoute();
+const { resetForRouteChange } = useDrawerUI();
+
+watch(
+  () => route.fullPath,
+  (to, from) => {
+    if (!from || to === from) return;
+    resetForRouteChange();
+  },
+);
 </script>
 
 <style lang="scss" scoped>
@@ -69,6 +84,14 @@ onMounted(() => themeStore.initTheme());
     .main-slot {
       height: 100vh;
       max-height: 100dvh;
+      /* Dashboard bisa lebih tinggi dari layar (kartu akun + transaksi masuk),
+         jadi area ini harus bisa di-scroll sendiri. Tanpa overflow, konten
+         meluber dan halaman terasa "tidak bisa di-scroll". */
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      /* Sisakan ruang untuk handle drawer yang menempel di dasar layar. */
+      padding-bottom: 3.5rem;
     }
   }
 }

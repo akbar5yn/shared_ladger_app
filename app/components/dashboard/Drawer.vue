@@ -1,7 +1,7 @@
 <template>
   <section
 id="drawer"
-    class="fixed inset-x-0 bottom-0 rounded-t-[40px] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden transition-all"
+    class="fixed inset-x-0 bottom-0 rounded-t-[28px] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden transition-all"
     :style="{
       top: isMounted ? `${currentTop}px` : '100vh',
       zIndex: 100,
@@ -13,13 +13,34 @@ id="drawer"
       ui.isDark ? 'bg-slate-900 text-white' : 'bg-white text-slate-900',
       isMounted ? 'opacity-100' : 'opacity-0',
     ]">
-    <div
-id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none select-none"
-      @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
-      <div class="w-16 h-1.5 bg-gray-200 rounded-full mx-auto" />
+    <!-- Header drawer. Saat tertutup hanya garis putih ini yang terlihat —
+         petunjuk bahwa panel bisa ditarik ke atas. Tap = buka, drag tetap ada. -->
+    <div id="drawer-header" class="pt-3 pb-2 select-none">
+      <!-- Baris: instruksi di kiri, tombol expand di kanan.
+           Seluruh baris tetap bisa di-drag; tombol panah hanya toggle. -->
+      <div
+        class="flex items-center justify-between gap-3 px-6 mt-2"
+        @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
+        <p
+          class="text-sm truncate transition-colors duration-500"
+          :class="ui.isDark ? 'text-slate-300' : 'text-gray-600'">
+          {{ isOpen ? 'Geser ke bawah untuk menutup' : 'Geser ke atas untuk lihat detail' }}
+        </p>
+
+        <button
+          type="button"
+          class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg transition active:scale-90"
+          :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'"
+          :aria-label="isOpen ? 'Tutup detail' : 'Buka detail'"
+          @touchstart.stop @touchend.stop @click="toggle">
+          <UIcon
+            :name="isOpen ? 'i-heroicons-chevron-down' : 'i-heroicons-chevron-up'"
+            class="text-base transition-transform duration-300" />
+        </button>
+      </div>
     </div>
 
-    <div class="flex-1 overflow-y-auto px-6 pb-20 no-scrollbar">
+    <div class="relative flex-1 overflow-y-auto px-6 pb-20 no-scrollbar">
       <DashboardNav />
       <slot>
         <!-- <div class="top-24 right-4 flex flex-col gap-2 opacity-50 hover:opacity-100">
@@ -31,7 +52,7 @@ id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none 
                 pkg: 'Aladin',
               })
             "
-            class="bg-red-500 text-white text-[10px] px-3 py-2 rounded-xl shadow-lg active:scale-95"
+            class="bg-red-500 text-white text-sm px-3 py-2 rounded-xl shadow-lg active:scale-95"
           >
             🔥 Test QRIS
           </button>
@@ -44,7 +65,7 @@ id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none 
                 pkg: 'Aladin',
               })
             "
-            class="bg-blue-500 text-white text-[10px] px-3 py-2 rounded-xl shadow-lg active:scale-95"
+            class="bg-blue-500 text-white text-sm px-3 py-2 rounded-xl shadow-lg active:scale-95"
           >
             📸 Test Uang Masuk
           </button>
@@ -57,7 +78,7 @@ id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none 
                 pkg: 'Aladin',
               })
             "
-            class="bg-purple-500 text-white text-[10px] px-3 py-2 rounded-xl shadow-lg active:scale-95"
+            class="bg-purple-500 text-white text-sm px-3 py-2 rounded-xl shadow-lg active:scale-95"
           >
             💸 Test TF Keluar
           </button>
@@ -69,7 +90,7 @@ id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none 
                 pkg: 'Aladin',
               })
             "
-            class="bg-slate-600 text-white text-[10px] px-3 py-2 rounded-xl shadow-lg active:scale-95"
+            class="bg-slate-600 text-white text-sm px-3 py-2 rounded-xl shadow-lg active:scale-95"
           >
             ⛽ Test Isi Bensin
           </button>
@@ -82,209 +103,84 @@ id="cursor-grab" class="pt-6 pb-3 cursor-grab active:cursor-grabbing touch-none 
                 pkg: 'Aladin',
               })
             "
-            class="bg-yellow-600 text-white text-[10px] px-3 py-2 rounded-xl shadow-lg active:scale-95"
+            class="bg-yellow-600 text-white text-sm px-3 py-2 rounded-xl shadow-lg active:scale-95"
           >
             ⚡ Test Tagihan
           </button>
         </div> -->
-        <div class="flex items-center justify-between mt-8 mb-4">
+        <!-- //SECTION isi drawer: ditentukan oleh navigasi aktif -->
+        <div class="flex items-center justify-between mt-2 mb-4">
           <h2
 class="text-lg font-bold transition-colors duration-700"
             :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            Recent Transactions
+            {{ activeSection === 'history' ? 'Riwayat' : 'Ringkasan' }}
           </h2>
           <div class="flex items-center gap-2">
             <button
-class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition-colors flex items-center gap-1 active:scale-95"
+class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 transition-colors flex items-center gap-1 active:scale-95"
               @click="openManualTransaction('income')">
               Income
               <UIcon name="i-heroicons-arrow-down-circle" class="text-sm" />
             </button>
             <button
-class="text-xs font-semibold text-rose-600 dark:text-rose-400 transition-colors flex items-center gap-1 active:scale-95"
+class="text-sm font-semibold text-rose-600 dark:text-rose-400 transition-colors flex items-center gap-1 active:scale-95"
               @click="openManualTransaction('expense')">
               Expense
               <UIcon name="i-heroicons-arrow-up-circle" class="text-sm" />
             </button>
           </div>
         </div>
-        <div class="space-y-4 mt-4">
-          <!-- //SECTION pending transaction list -->
-          <div
-v-for="item in transactionStore.pendingOfTransactions" :key="item.id"
-            class="flex flex-col p-4 rounded-2xl transition-colors gap-3 mb-4" :class="ui.isDark
-              ? 'bg-slate-800/50 hover:bg-slate-800'
-              : 'bg-[#fafafa] border-gray-200 border'
-              ">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0 flex-1">
-                <div class="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
-                  <UIcon :name="getTypeIcon(item.type)" class="text-amber-500 text-lg" />
-                </div>
-                <div class="min-w-0 flex-1">
-                  <p class="font-bold text-sm truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                    {{ item.title }}
-                  </p>
-                  <p class="text-[10px] text-gray-500 truncate">
-                    {{ formatDate(item.transactionDate) }} •
-                    {{ formatTime(item.transactionDate) }}
-                  </p>
-                </div>
-              </div>
-              <p
-class="font-bold text-sm shrink-0" :class="item.type === 'income' ? 'text-emerald-500' : 'text-red-500'
-                ">
-                {{ item.type === 'income' ? '+' : '-' }}Rp
-                {{ item.amount.toLocaleString('id-ID') }}
-              </p>
-            </div>
 
-            <p class="text-[11px] text-gray-500 line-clamp-2 px-1">
-              {{ item.description }}
-            </p>
+        <!-- Home: Summary of Monthly + advisor -->
+        <DrawerSummary v-if="activeSection === 'home'" />
 
-            <div class="relative flex flex-wrap gap-2 border-t pt-2 border-gray-100 dark:border-slate-700">
-              <!--ANCHOR OPTIONS -->
-              <button
-v-for="opt in item.dynamicOptions" :key="opt.value" :class="createColorFn(opt.color)(ui.isDark)"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg font-bold text-[10px] active:scale-95 transition-all shadow-sm flex-shrink-0"
-                @click="
-                  opt.value === 'other'
-                    ? openEditModal(item)
-                    : handleFinalConfirm({
-                      id: item.id,
-                      category: opt.value as TCategory,
-                      type: opt.type
-                    }, item.accountId)
-                  ">
-                <UIcon v-if="opt.icon" :name="opt.icon" class="shrink-0" />
-                <span class="truncate">{{ opt.label }}</span>
-              </button>
-              <!--ANCHOR TRASH BUTTON (PIN DI KANAN ATAS AREA) -->
-              <button
-class="absolute top-2 right-2 w-9 h-9 flex items-center justify-center rounded-lg active:scale-95"
-                :class="ui.isDark
-                  ? 'bg-gray-300 text-slate-900'
-                  : 'bg-slate-100 text-gray-500'
-                  " @click="deleteTransaction(item.accountId, item.id)">
-                <UIcon name="i-heroicons-trash" />
-              </button>
-            </div>
-          </div>
-
-          <!-- //SECTION Empty list -->
-          <div
-v-if="transactionStore.pendingOfTransactions.length === 0"
-            class="flex flex-col items-center justify-center py-16 px-10 text-center">
-            <div
-class="w-20 h-20 rounded-full flex items-center justify-center mb-4 transition-colors duration-700"
-              :class="ui.isDark ? 'bg-slate-800' : 'bg-gray-50'">
-              <UIcon
-name="i-heroicons-clock" class="text-5xl transition-colors duration-700"
-                :class="ui.isDark ? 'text-slate-600' : 'text-gray-300'" />
-            </div>
-
-            <h3
-class="font-bold text-sm mb-1 transition-colors duration-700"
-              :class="ui.isDark ? 'text-slate-400' : 'text-gray-600'">
-              Belum Ada Notif Masuk
-            </h3>
-            <p class="text-[10px] text-gray-400 max-w-[200px] leading-relaxed">
-              Transaksi dari Bank bakal otomatis muncul di sini buat lu
-              validasi.
-            </p>
-          </div>
-        </div>
+        <!-- History: riwayat transaksi saja -->
+        <DrawerHistory v-else />
       </slot>
     </div>
 
     <!-- //SECTION modal -->
     <ManualTransactionModal />
 
-    <UModal v-model:open="isEditModalOpen">
-      <template #content>
-        <UCard
-:ui="{
-          header: ui.isDark
-            ? 'bg-slate-800 border-slate-500'
-            : 'bg-gray-50 border-slate-700 text-slate-900',
-          root: ui.isDark
-            ? 'bg-slate-900 border-slate-800'
-            : 'bg-white border-gray-200',
-        }">
-          <template #header>
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold">Edit & Kategori Lainnya</h3>
-              <UButton
-color="neutral" variant="ghost" icon="i-heroicons-x-mark"
-                class="rounded-full bg-gray-200/50 dark:bg-slate-800" @click="() => { isEditModalOpen = false }" />
-            </div>
-          </template>
-
-          <div class="space-y-6">
-            <UFormField
-label="Ubah Catatan / Alasan" :ui="{
-              label: `font-bold transition-colors duration-500 ${ui.isDark ? 'text-slate-100' : 'text-slate-600'
-                }`,
-            }">
-              <UInput
-v-model="manualNote" icon="i-heroicons-pencil-square" class="w-full" :ui="{
-                base: `
-                    h-10 rounded-xl text-md border border-gray-800 focus:border-gray-500 
-                    ring-0 focus:ring-0 transition-all focus-visible:ring-0
-                    ${ui.isDark ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}
-                  `,
-              }" />
-            </UFormField>
-
-            <div class="mt-2">
-              <p
-class="text-[10px] mb-2 font-bold uppercase tracking-widest"
-                :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-                Pilih Kategori Yang Sesuai
-              </p>
-
-              <div class="grid grid-cols-2 gap-2">
-                <button
-v-for="item in transactionStore.allCategoryOptions" :key="item.label"
-                  :class="createColorFn(item.color)(ui.isDark)"
-                  class="flex items-center gap-2 p-3 rounded-xl font-bold text-xs active:scale-95 transition-all border border-transparent hover:border-current"
-                  @click="
-                    handleFinalConfirm({
-                      id: detailTransaction?.id,
-                      category: item.value as TCategory,
-                      type: item.type,
-                    }, detailTransaction?.accountId ?? '')
-                    ">
-                  <UIcon :name="item.icon" />
-                  {{ item.label }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </UCard>
-      </template>
-    </UModal>
+    <!-- Edit riwayat: dipakai tombol pensil di DrawerHistory -->
+    <EditTransactionModal />
 
     <ConfirmModal />
   </section>
+
+  <!-- Kunci interaksi SELURUH layar selama perpindahan section.
+       Dulu overlay hanya menutup isi drawer, sehingga saat drawer turun user
+       masih bisa menekan kartu akun di belakangnya dan mengganti akun. -->
+  <Teleport to="body">
+    <Transition name="switch-overlay">
+      <div
+        v-if="isSwitching"
+        class="fixed inset-0 z-[300] flex flex-col items-center justify-center gap-3"
+        :class="ui.isDark ? 'bg-slate-950/45' : 'bg-white/45'"
+        @click.stop.prevent @touchstart.stop.prevent @touchend.stop.prevent>
+        <UIcon name="i-heroicons-arrow-path" class="switch-spinner text-3xl text-amber-500" />
+        <p class="text-base font-semibold" :class="ui.isDark ? 'text-slate-100' : 'text-slate-700'">
+          Memuat…
+        </p>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
-import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
-import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import ManualTransactionModal from './ManualTransactionModal.vue'
+import EditTransactionModal from './EditTransactionModal.vue'
+import DrawerSummary from './drawer/DrawerSummary.vue'
+import DrawerHistory from './drawer/DrawerHistory.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
-import type { TCategory } from '~/types/ITransaction'
 
 
 /**
  * // ANCHOR 1. INITIALIZATION & STORES
  */
-const transactionStore = useTransactionStore()
 const ui = useUIStore()
 const route = useRoute()
 
@@ -303,182 +199,16 @@ const {
   initialHeight,
   isSpendingLocked,
   initObserver,
+  toggle,
+  activeSection,
+  isOpen,
+  isSwitching,
 } = useDrawerUI()
 
-const {
-  handleFinalConfirm,
-  openEditModal,
-  manualNote,
-  isEditModalOpen,
-  detailTransaction,
-  deleteTransaction
-} = useDrawerActions()
+// Modal edit riwayat dipasang di template (EditTransactionModal).
 
 // Tombol Income/Expense di header drawer membuka modal transaksi manual.
 const { open: openManualTransaction } = useManualTransaction()
-
-/**
- * ANCHOR 3. INTERFACES & CONFIGURATIONS
- */
-// interface ICategoryOption {
-//   label: string
-//   icon?: string
-//   value: TTransactionCategory
-//   type: 'income' | 'expense'
-//   color: (isDark: boolean) => string
-// }
-
-// const categoryOptions: Record<string, ICategoryOption[]> = {
-//   INCOME_AUTO: [
-//     {
-//       label: "Gaji",
-//       icon: "i-heroicons-banknotes",
-//       value: "Gaji/Income",
-//       type: "income",
-//       color: (isDark) =>
-//         isDark
-//           ? "bg-emerald-500/20 text-emerald-400"
-//           : "bg-emerald-500/10 text-emerald-600",
-//     },
-//   ],
-//   QRIS_AUTO: [
-//     {
-//       label: "Makan",
-//       icon: "i-heroicons-cake",
-//       value: "Makan/Minum",
-//       type: "expense",
-//       color: (isDark) =>
-//         isDark ? "bg-amber-200 text-black" : "bg-amber-200/40 text-amber-600",
-//     },
-//   ],
-//   TRANSFER_MANUAL: [
-//     {
-//       label: "Transfer",
-//       icon: "i-heroicons-paper-airplane",
-//       value: "Transfer",
-//       type: "expense",
-//       color: (isDark) =>
-//         isDark ? "bg-emerald-500 text-black" : "bg-emerald-300/30 text-emerald-600",
-//     },
-//   ],
-//   DEFAULT: [
-//     {
-//       label: "Lainnya",
-//       icon: "i-heroicons-ellipsis-horizontal-circle",
-//       value: "Lainnya",
-//       type: "expense",
-//       color: (isDark) =>
-//         isDark ? "bg-slate-700 text-slate-300" : "bg-slate-500/10 text-slate-600",
-//     },
-//   ],
-// };
-
-/**
- * ANCHOR 4. HELPER FUNCTIONS
- */
-
-const getTypeIcon = (type: string) => {
-  const map: Record<string, string> = {
-    income: 'i-heroicons-arrow-down-circle',
-    expense: 'i-heroicons-arrow-up-circle',
-  }
-
-  return map[type] || 'i-heroicons-question-mark-circle'
-}
-
-const createColorFn = (colorKey: string) => {
-  return (isDark: boolean): string => {
-    // Mapping style manual lu yang legendaris
-    const styleMap: Record<string, { dark: string; light: string }> = {
-      'emerald-income': {
-        dark: 'bg-emerald-500/20 text-emerald-400',
-        light: 'bg-emerald-500/10 text-emerald-600',
-      },
-      'amber-makan': {
-        dark: 'bg-amber-200 text-black',
-        light: 'bg-amber-200/40 text-amber-600',
-      },
-      'amber-jajan': {
-        dark: 'bg-amber-500 text-black',
-        light: 'bg-amber-500/30 text-amber-600',
-      },
-      'teal-belanja': {
-        dark: 'bg-teal-500 text-black',
-        light: 'bg-teal-500/10 text-teal-600',
-      },
-      'blue-transfer': {
-        dark: 'bg-emerald-500 text-black', // Lu tadi di style lama pake emerald buat TF kan?
-        light: 'bg-emerald-300/30 text-emerald-600',
-      },
-      'red-bill': {
-        dark: 'bg-red-400 text-black',
-        light: 'bg-red-400/20 text-red-600',
-      },
-      'indigo-invest': {
-        dark: 'bg-indigo-500 text-black',
-        light: 'bg-indigo-500/20 text-indigo-600',
-      },
-      'slate-transport': {
-        dark: 'bg-slate-700 text-slate-300',
-        light: 'bg-slate-500/10 text-slate-600',
-      },
-    }
-
-    const style =
-      styleMap[colorKey] ||
-      (styleMap['slate-transport'] as { dark: string; light: string })
-    return isDark ? style.dark : style.light
-  }
-}
-// const getDynamicOptions = (item: any): ICategoryOption[] => {
-//   const text = item.text.toLowerCase()
-//   const isIncome = item.type === 'income'
-//   const match = getSmartVisuals(text)
-
-//   const finalOptions: ICategoryOption[] = []
-
-//   // 1. Rekomendasi Utama (Pake createColorFn level atas)
-//   if (match) {
-//     finalOptions.push({
-//       label: match.label,
-//       icon: match.icon,
-//       value: match.label as TTransactionCategory,
-//       type: isIncome ? 'income' : 'expense',
-//       color: createColorFn(match.color), // Manggil fungsi yang pake styleMap
-//     })
-//   }
-
-//   // 2. Fallback / Defaults
-//   const fallbackKeys = isIncome ? ['salary', 'transfer'] : ['food', 'grocery']
-
-//   fallbackKeys.forEach((key) => {
-//     const d = ICON_LIBRARY[key]
-//     // Pastikan tidak duplikat dengan rekomendasi utama
-//     if (d && finalOptions.length < 3 && (!match || d.label !== match.label)) {
-//       finalOptions.push({
-//         label: d.label,
-//         icon: d.icon,
-//         value: d.label as TTransactionCategory,
-//         type: isIncome ? 'income' : 'expense',
-//         color: createColorFn(d.color),
-//       })
-//     }
-//   })
-
-//   // 3. Tombol Lainnya
-//   finalOptions.push({
-//     label: 'Lainnya',
-//     icon: 'i-heroicons-ellipsis-horizontal-circle',
-//     value: 'Lainnya',
-//     type: isIncome ? 'income' : 'expense',
-//     color: (isDark: boolean): string =>
-//       isDark
-//         ? 'bg-slate-800 text-slate-300 border border-slate-700'
-//         : 'bg-slate-100 text-slate-600 border border-slate-200',
-//   })
-
-//   return finalOptions
-// }
 
 /**
  * ANCHOR 5. WATCHERS & LIFECYCLE
@@ -503,6 +233,9 @@ watch(
     isSpendingLocked.value = false
   },
 )
+
+// Navigasi menentukan isi drawer (home = ringkasan, history = riwayat), jadi
+// tidak perlu lagi scroll ke section tertentu.
 
 onMounted(() => {
   initialHeight.value = window.innerHeight
@@ -539,5 +272,47 @@ section {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform-style: preserve-3d;
+}
+
+/* Overlay "Memuat": muncul dengan fade + sedikit zoom, hilang lebih cepat. */
+.switch-overlay-enter-active {
+  transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+}
+
+.switch-overlay-leave-active {
+  transition: opacity 0.18s ease-in, transform 0.18s ease-in;
+}
+
+.switch-overlay-enter-from,
+.switch-overlay-leave-to {
+  opacity: 0;
+  transform: scale(1.04);
+}
+
+/* Ikon berputar terus selama overlay tampil. */
+.switch-spinner {
+  animation: switch-spin 0.9s linear infinite;
+}
+
+@keyframes switch-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Hormati preferensi "kurangi gerakan" di perangkat. */
+@media (prefers-reduced-motion: reduce) {
+  .switch-overlay-enter-active,
+  .switch-overlay-leave-active {
+    transition-duration: 0.01ms;
+  }
+
+  .switch-spinner {
+    animation-duration: 2.5s;
+  }
 }
 </style>

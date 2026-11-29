@@ -32,6 +32,18 @@ class="text-xs font-medium transition-all duration-300" :class="[
           {{ menu.name }}
         </span>
       </div>
+
+      <!-- Logout: aksi, bukan tab. Dipisah dari deretan navigasi. -->
+      <div class="nav-item flex flex-col items-center gap-2 min-w-[70px] ml-auto" @click="handleLogout">
+        <div
+          class="icon-box flex items-center justify-center w-14 h-14 rounded-2xl border transition-all duration-300 active:scale-90"
+          :class="isDark ? 'border-rose-500/40 text-rose-400' : 'border-rose-200 text-rose-500'">
+          <UIcon name="i-heroicons-arrow-right-on-rectangle" class="text-2xl" />
+        </div>
+        <span class="text-xs font-medium" :class="isDark ? 'text-rose-400/80' : 'text-rose-500/80'">
+          Logout
+        </span>
+      </div>
     </div>
   </section>
 </template>
@@ -39,34 +51,55 @@ class="text-xs font-medium transition-all duration-300" :class="[
 <script setup lang="ts">
 import { useUIStore } from "~/stores/ui";
 import { useDrawerActions } from "~/composables/drawer/useDrawerActions";
+import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
+import { useHistoryLoader } from "~/composables/drawer/useHistoryLoader";
 
 const ui = useUIStore();
 const route = useRoute();
 const { handleLogout } = useDrawerActions()
+const { openSection, activeSection } = useDrawerUI()
+const { loadHistory } = useHistoryLoader()
 
+// Navigasi menentukan ISI drawer: Home -> ringkasan, History -> riwayat.
+// "Send" masih halaman terpisah (belum ada halamannya).
 const menus = [
-  { name: "Home", icon: "i-heroicons-home", path: "/dashboard" },
-  { name: "History", icon: "i-heroicons-clock", path: "/history" },
+  { name: "Home", icon: "i-heroicons-home", section: "home" as const },
+  { name: "History", icon: "i-heroicons-clock", section: "history" as const },
   { name: "Send", icon: "i-heroicons-paper-airplane", path: "/dashboard/send" },
-  { name: "Logout", icon: "i-heroicons-arrow-right-on-rectangle", path: "" },
 ];
 
+// Menu aktif mengikuti section drawer, bukan path route (karena Home & History
+// sama-sama berada di /dashboard).
 const activeMenu = computed(() => {
-  const currentMenu = menus.find((m) => m.path === route.path);
-  return currentMenu ? currentMenu.name : "Home";
+  if (route.path === "/dashboard") {
+    return activeSection.value === "history" ? "History" : "Home";
+  }
+  const currentMenu = menus.find(
+    (m) => "path" in m && m.path === route.path,
+  );
+  return currentMenu ? currentMenu.name : "";
 });
 
 const isDark = computed(() => ui.isDark);
 
 const setActive = async (name: string) => {
-  if (name === "Logout") {
-    handleLogout()
-    return
+  const menu = menus.find((m) => m.name === name);
+  if (!menu) return;
+
+  // Home / History: ganti isi drawer.
+  if ("section" in menu && menu.section) {
+    if (name === "Home") {
+      // Ringkasan tidak butuh fetch tambahan; datanya sudah ada di store.
+      await openSection("home");
+      return;
+    }
+    // Riwayat: muat dulu sebelum drawer dibuka lagi.
+    await openSection("history", loadHistory);
+    return;
   }
 
-  const targetPath = menus.find((m) => m.name === name)?.path;
-  if (targetPath) {
-    navigateTo(targetPath);
+  if ("path" in menu && menu.path) {
+    navigateTo(menu.path);
   }
 };
 </script>

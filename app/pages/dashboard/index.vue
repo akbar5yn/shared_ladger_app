@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="dashboard-page flex flex-col gap-3">
     <DashboardHeader id="main-header" />
     <main id="main-slot" class="main-index flex flex-col gap-2">
       <ClientOnly>
@@ -8,8 +8,9 @@
 
           <div v-else key="content" class="flex flex-col gap-2">
             <BalanceCard id="balance-card" />
-            <OverviewCard id="spending-card" />
-            <!-- <Drawer /> -->
+            <!-- Satu-satunya konten di luar drawer: notifikasi masuk yang
+                 belum dicatat. Riwayat & ringkasan ada di dalam drawer. -->
+            <RecentTransactionCard id="recent-card" />
           </div>
         </Transition>
       </ClientOnly>
@@ -25,7 +26,7 @@
 
 <script setup lang="ts">
 import BalanceCard from "~/components/dashboard/BalanceCard.vue";
-import OverviewCard from "~/components/dashboard/OverviewCard.vue";
+import RecentTransactionCard from "~/components/dashboard/RecentTransactionCard.vue";
 import ToastModal from "~/components/ui/modals/ToastModal.vue";
 import CreateAccountModal from "~/components/dashboard/CreateAccountModal.vue";
 import { useBankStore } from "~/stores/banks";
@@ -103,6 +104,25 @@ watch(
 </script>
 
 <style scoped>
+.dashboard-page {
+  /* Acuan tinggi untuk header absolute + area scroll. */
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Header tetap di atas; hanya area konten yang scroll. */
+.main-index {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  /* Ruang untuk header yang mengambang di atas + handle drawer di bawah. */
+  padding-top: 6rem;
+  padding-bottom: 4rem;
+}
+
 .fade-layout-enter-active,
 .fade-layout-leave-active {
   transition: all 0.4s ease;
