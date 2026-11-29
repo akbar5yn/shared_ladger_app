@@ -70,7 +70,11 @@ function run(label, command, commandArgs, options = {}) {
   if (result.status !== 0) {
     console.error(`\n${label} failed (exit ${result.status}).`)
     if (options.cwd?.endsWith('android')) {
-      console.error('If no device was found, enable USB debugging and check `adb devices`.')
+      console.error(
+        'If no device was found, enable USB debugging and check `adb devices`.\n' +
+          'If the install was rejected by the phone (INSTALL_FAILED_USER_RESTRICTED),\n' +
+          'allow "Install via USB" in Developer options and confirm the prompt on the device.',
+      )
     }
     process.exit(result.status ?? 1)
   }

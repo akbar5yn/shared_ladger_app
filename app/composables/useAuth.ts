@@ -130,10 +130,13 @@ export const useAuth = () => {
     }, 300)
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     useSocket().disconnect()
-    authStore.logout()
-    router.push('/login')
+    // logout() menghapus token/cookie secara async; tunggu selesai sebelum
+    // navigasi agar sesi tidak sempat tersimpan ulang oleh plugin persist.
+    await authStore.logout()
+    // Halaman login ada di /auth — /login tidak pernah ada dan jatuh ke 404.
+    await router.replace('/auth')
   }
 
   return {

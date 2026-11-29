@@ -4,15 +4,14 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { transactionService } from '~/services/transaction.service'
 import type { IConfirmTransaction, IDataTransaction } from '~/types/ITransaction';
 import { useUIStore } from '~/stores/ui';
-import { useAuthStore } from '~/stores/auth';
+import { useAuth } from '~/composables/useAuth';
 
 export const useDrawerActions = () => {
   const transactionStore = useTransactionStore()
-  const router = useRouter();
   const ui = useUIStore()
 
   const { notifyError, notifySuccess } = useNotifier()
-  const { logout } = useAuthStore();
+  const { logout } = useAuth();
 
   const isOcrModalOpen = ref(false)
   const isSaving = ref(false)
@@ -198,9 +197,11 @@ export const useDrawerActions = () => {
       variant: 'warning',
       icon: 'i-heroicons-arrow-right-on-rectangle',
 
-      onConfirm: () => {
-        logout()
-        router.replace("/");
+      onConfirm: async () => {
+        // Pakai logout dari useAuth: memutus socket, menghapus sesi, lalu
+        // mengarahkan ke /auth. Sebelumnya memanggil authStore.logout() mentah
+        // (socket tetap hidup) dan redirect ke "/" yang bukan halaman login.
+        await logout()
       }
     })
   }
