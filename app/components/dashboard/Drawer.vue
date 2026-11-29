@@ -94,12 +94,20 @@ class="text-lg font-bold transition-colors duration-700"
             :class="ui.isDark ? 'text-white' : 'text-slate-900'">
             Recent Transactions
           </h2>
-          <button
-            class="text-xs font-semibold text-amber-500 hover:text-amber-600 transition-colors flex items-center gap-1"
-            @click="uploadReceipt">
-            Upload Transaction
-            <UIcon name="i-heroicons-document-arrow-up" class="text-sm" />
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition-colors flex items-center gap-1 active:scale-95"
+              @click="openManualTransaction('income')">
+              Income
+              <UIcon name="i-heroicons-arrow-down-circle" class="text-sm" />
+            </button>
+            <button
+class="text-xs font-semibold text-rose-600 dark:text-rose-400 transition-colors flex items-center gap-1 active:scale-95"
+              @click="openManualTransaction('expense')">
+              Expense
+              <UIcon name="i-heroicons-arrow-up-circle" class="text-sm" />
+            </button>
+          </div>
         </div>
         <div class="space-y-4 mt-4">
           <!-- //SECTION pending transaction list -->
@@ -192,79 +200,7 @@ class="font-bold text-sm mb-1 transition-colors duration-700"
     </div>
 
     <!-- //SECTION modal -->
-    <UModal v-model:open="isOcrModalOpen">
-      <template #content>
-        <UCard
-:ui="{
-          root: `rounded-2xl border-none shadow-2xl ${ui.isDark ? 'bg-slate-900' : 'bg-white'
-            }`,
-          header: `border-b ${ui.isDark
-            ? 'bg-slate-800 border-slate-700'
-            : 'bg-gray-50 border-gray-100'
-            }`,
-          body: 'p-6',
-          footer: `p-4 ${ui.isDark ? 'bg-slate-800/50' : 'bg-gray-50/30'}`,
-        }">
-          <template #header>
-            <h3 class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-              Detail Struk Terdeteksi
-            </h3>
-          </template>
-
-          <div class="space-y-6">
-            <div
-              class="p-4 rounded-2xl flex flex-col items-center justify-center border border-dashed transition-colors"
-              :class="ui.isDark
-                ? 'bg-slate-800/50 border-slate-700'
-                : 'bg-slate-50 border-slate-200'
-                ">
-              <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">
-                Total Transaksi
-              </p>
-              <p class="text-3xl font-black text-amber-500">
-                Rp {{ ocrTempData.amount.toLocaleString('id-ID') }}
-              </p>
-              <div class="flex items-center gap-1 mt-2 text-gray-500 text-[10px]">
-                <UIcon name="i-heroicons-calendar-days" />
-                {{
-                  new Date(ocrTempData.timestamp).toLocaleString('id-ID', {
-                    dateStyle: 'long',
-                    timeStyle: 'short',
-                  })
-                }}
-              </div>
-            </div>
-
-            <UFormField
-label="Masukan catatan disini" class="font-bold"
-              :class="ui.isDark ? 'text-slate-200' : 'text-slate-700'">
-              <UInput
-v-model="ocrTempData.note" placeholder="Masukan catatan / alasan transaksi disini..."
-                icon="i-heroicons-pencil-square" autofocus class="w-full" :ui="{
-                  base: `
-                h-12 rounded-xl text-md border border-gray-800 focus:border-gray-500 
-                ring-0 focus:ring-0 transition-all focus-visible:ring-0
-                ${ui.isDark ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}
-              `,
-                }" />
-            </UFormField>
-          </div>
-
-          <template #footer>
-            <div class="flex justify-end gap-3">
-              <UButton
-color="neutral" variant="ghost" label="Batal" :class="ui.isDark
-                ? 'text-slate-400 hover:text-white'
-                : 'text-gray-500'
-                " @click="() => { isOcrModalOpen = false }" />
-              <UButton
-color="warning" label="Konfirmasi & Simpan" class="px-8 shadow-lg font-bold rounded-xl"
-                :loading="isSaving" />
-            </div>
-          </template>
-        </UCard>
-      </template>
-    </UModal>
+    <ManualTransactionModal />
 
     <UModal v-model:open="isEditModalOpen">
       <template #content>
@@ -340,6 +276,8 @@ import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
+import { useManualTransaction } from '~/composables/useManualTransaction'
+import ManualTransactionModal from './ManualTransactionModal.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
 import type { TCategory } from '~/types/ITransaction'
 
@@ -371,15 +309,14 @@ const {
 const {
   handleFinalConfirm,
   openEditModal,
-  uploadReceipt,
   manualNote,
   isEditModalOpen,
-  isOcrModalOpen,
-  isSaving,
-  ocrTempData,
   detailTransaction,
   deleteTransaction
 } = useDrawerActions()
+
+// Tombol Income/Expense di header drawer membuka modal transaksi manual.
+const { open: openManualTransaction } = useManualTransaction()
 
 /**
  * ANCHOR 3. INTERFACES & CONFIGURATIONS
