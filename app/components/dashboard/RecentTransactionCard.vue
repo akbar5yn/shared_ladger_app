@@ -1,10 +1,8 @@
 <template>
   <!-- Tanpa pembungkus card: daftar transaksi masuk tampil langsung di atas
-       background halaman, jadi lebih lega dan tidak dobel dengan kartu saldo.
-       `embedded` dipakai saat komponen ini menjadi section drawer (tanpa
-       gutter halaman, karena drawer sudah punya padding sendiri). -->
-  <div :class="embedded ? '' : 'card-wrapper'">
-    <div class="w-full" :class="embedded ? '' : 'mb-6'">
+       background halaman, jadi lebih lega dan tidak dobel dengan kartu saldo. -->
+  <div class="card-wrapper">
+    <div class="w-full mb-6">
       <div class="flex items-center justify-between mb-3">
         <div>
           <p class="text-[10px] uppercase tracking-widest font-bold" :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
@@ -129,16 +127,6 @@
         </div>
       </div>
 
-      <!-- Tombol ini hanya relevan di dashboard, bukan saat sudah di drawer. -->
-      <button
-        v-if="!embedded"
-        type="button"
-        class="mt-3 w-full py-2 rounded-xl text-[11px] font-bold transition active:scale-[0.98]"
-        :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
-        @click="openDrawer()">
-        Buka detail &amp; riwayat
-        <UIcon name="i-heroicons-chevron-up" class="ml-1" />
-      </button>
     </div>
   </div>
 </template>
@@ -149,27 +137,22 @@ import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { formatDate, formatTime } from '~/utils/format-helper'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
-import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 import { useNotifier } from '~/composables/useNotifier'
 import { useBankObserver } from '~/composables/useBankObserver'
 import { transactionService } from '~/services/transaction.service'
 import type { IDataTransaction, IDynamicOption } from '~/types/ITransaction'
 
-// Saat dipakai sebagai section drawer, gutter halaman tidak dipakai.
-withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
-
 const ui = useUIStore()
 const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
 
-// Validasi/buang notifikasi memakai aksi drawer yang sudah ada.
+// Konfirmasi/buang notifikasi memakai aksi yang sama dengan drawer.
 const { handleFinalConfirm, deleteTransaction } = useDrawerActions()
-const { openDrawer } = useDrawerUI()
 const { notifySuccess, notifyError } = useNotifier()
 const { getAccount, getPendingTransaction } = useBankObserver()
 
-// Yang tampil di section ini = notifikasi yang BELUM dicatat.
-// Riwayat yang sudah tercatat ada di section History.
+// Isi halaman /pending: notifikasi yang BELUM dicatat. Riwayat yang sudah
+// tercatat ada di halaman /transactions.
 const pending = computed(() => {
   const list = Array.isArray(transactionStore.pendingOfTransactions)
     ? transactionStore.pendingOfTransactions

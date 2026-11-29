@@ -16,15 +16,28 @@ export const useDrawerUI = () => {
     const startY = ref(0);
     const startTop = ref(0);
     const limits = useState<{ min: number; max: number }>('drawer_limits', () => ({ min: 80, max: 500 }));
+    // Tinggi bottom nav. Drawer harus berhenti DI ATAS nav (bukan menutupinya),
+    // supaya tab tetap bisa ditekan saat drawer terbuka.
+    const navHeight = useState<number>('drawer_navHeight', () => 0);
     const initialHeight = ref(0);
     let globalObserver: ResizeObserver | null = null;
+
+    // Kontainer scroll halaman. `#main-slot` hanya ada di /dashboard, jadi
+    // halaman lain harus jatuh ke container milik layout — tanpa fallback ini,
+    // limits tidak pernah terhitung dan drawer tersangkut di nilai default.
+    const findScroller = () =>
+        document.getElementById("main-slot") ??
+        document.querySelector<HTMLElement>(".glass-layer .main-slot");
 
     const updatePositions = () => {
         const h = initialHeight.value || window.innerHeight;
         const headerEl = document.getElementById("main-header");
-        const mainSlot = document.getElementById("main-slot");
+        const mainSlot = findScroller();
         // Header drawer: tinggi garis handle yang terlihat saat tertutup.
         const drawerHeader = document.getElementById("drawer-header");
+        // Bottom nav: ukur langsung (termasuk padding safe-area).
+        const navEl = document.getElementById("bottom-nav");
+        navHeight.value = navEl ? Math.round(navEl.getBoundingClientRect().height) : 0;
 
         if (headerEl) limits.value.min = headerEl.getBoundingClientRect().bottom + 10;
 
@@ -32,18 +45,18 @@ export const useDrawerUI = () => {
         if (drawerHeader) {
             const bottomInset = 16;
             const drawerHeaderHeight = drawerHeader.getBoundingClientRect().height ?? 0;
-            safeZone = window.innerHeight - drawerHeaderHeight - bottomInset;
+            safeZone = window.innerHeight - drawerHeaderHeight - bottomInset - navHeight.value;
         }
 
         if (mainSlot) {
             const spendingBottom = Math.floor(mainSlot.getBoundingClientRect().bottom);
             // Mode tertutup: hanya garis handle yang terlihat di dasar layar,
-            // jadi drawer praktis menempel bawah. Drawer dibuka lewat tap garis
-            // atau drag (atau tombol "Lihat semua detail" di dashboard).
+            // tepat di atas bottom nav.
             limits.value.max = spendingBottom > safeZone ? safeZone : spendingBottom;
 
             // Pastikan area dashboard tidak tertutup drawer sama sekali.
-            const closedTop = h - (drawerHeader?.getBoundingClientRect().height ?? 0);
+            const closedTop =
+                h - (drawerHeader?.getBoundingClientRect().height ?? 0) - navHeight.value;
             limits.value.max = Math.max(limits.value.max, closedTop);
 
             if (isSpendingLocked.value) {
@@ -107,74 +120,17 @@ export const useDrawerUI = () => {
 
     const closeDrawer = () => settleTo(false);
 
-    // Saat pindah route: tutup drawer tanpa animasi (langsung "turun"), lalu
-    // buka lagi setelah konten route baru ter-mount. Tujuannya supaya isi
-    // drawer selalu milik route yang aktif, tanpa perlu skeleton.
-    const resetForRouteChange = () => {
-        isSettling.value = true;
-        drawerOpen.value = false;
-        currentTop.value = limits.value.max;
-        nextTick(() => {
-            // Beri waktu satu frame + animasi singkat agar konten baru ter-render.
-            setTimeout(() => {
-                settleTo(true);
-            }, 120);
-        });
-    };
-
-    // Section aktif di dalam drawer. Drawer adalah wadah; navigasi yang
-    // menentukan ISINYA (bukan menumpuk semua section lalu di-scroll).
-    //   home    -> saldo, arus kas bulan ini, transaksi terakhir, advisor
-    //   pending -> notifikasi masuk yang belum dicatat (antrean)
-    //   history -> riwayat transaksi yang sudah tercatat
-    const activeSection = useState<'home' | 'pending' | 'history'>('drawer_activeSection', () => 'home');
-
-    // True selama perpindahan section (turun -> ganti isi -> naik). Dipakai UI
-    // untuk memblokir interaksi dan menampilkan skeleton, supaya user tidak
-    // menekan tombol milik konten lama yang sedang dibongkar.
-    const isSwitching = useState<boolean>('drawer_isSwitching', () => false);
-
-    // Pindah section: tutup drawer -> ganti isi (muat data bila perlu) ->
-    // buka lagi. Jadi terlihat drawer "berpindah konten", bukan diam.
-    const openSection = async (
-        section: 'home' | 'pending' | 'history',
-        load?: () => Promise<void>,
-    ) => {
-        // Section yang sama & drawer sudah terbuka: tidak perlu animasi.
-        if (drawerOpen.value && activeSection.value === section) return;
-
-        isSwitching.value = true;
-        const alreadyOpen = drawerOpen.value;
-
-        // 1. Turunkan dulu (kalau sedang terbuka) supaya perpindahan terlihat.
-        if (alreadyOpen) {
-            settleTo(false);
-            await new Promise((resolve) => setTimeout(resolve, 360));
-        }
-
-        // 2. Ganti isi drawer + muat datanya.
-        activeSection.value = section;
-        try {
-            await load?.();
-        } catch (e) {
-            console.error('[drawer] load section failed:', e);
-        }
-
-        // 3. Naikkan lagi, lalu lepas kunci setelah animasi buka selesai.
-        settleTo(true);
-        setTimeout(() => {
-            isSwitching.value = false;
-        }, 850);
-    };
+    // Navigasi halaman sekarang memakai route (BottomNav), jadi mesin section
+    // di dalam drawer tidak lagi dipakai — drawer berisi aksi kontekstual saja.
 
     const initObserver = () => {
         if (globalObserver) globalObserver.disconnect();
-        const mainSlot = document.getElementById("main-slot");
+        const mainSlot = findScroller();
         if (mainSlot) {
             globalObserver = new ResizeObserver(() => updatePositions());
             globalObserver.observe(mainSlot);
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, isSpendingLocked, initObserver, isOpen, toggle, openDrawer, closeDrawer, resetForRouteChange, openSection, activeSection, isSwitching };
+    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, toggle, openDrawer, closeDrawer };
 };

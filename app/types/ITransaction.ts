@@ -121,6 +121,8 @@ export interface IDataAccount {
   // Metadata akun (Tahap 1): tipe, pemisahan pribadi/bisnis, saldo awal.
   institution?: string | null
   accountType?: TAccountType
+  // Peran akun: fungsi (operasional/keamanan/kekayaan), bukan bentuk fisik.
+  role?: TAccountRole
   ownerScope?: TOwnerScope
   currency?: string
   openingBalance?: number
@@ -137,6 +139,8 @@ export type TAccountType =
   | 'other'
 
 export type TOwnerScope = 'personal' | 'business'
+
+export type TAccountRole = 'operational' | 'safety' | 'wealth' | 'none'
 
 export interface ICreateAccountPayload {
   name: string

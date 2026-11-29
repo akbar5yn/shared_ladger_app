@@ -1,9 +1,23 @@
-import { registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 
 // Interface untuk pemakaian di useBankObserver (pending notification queue).
 export interface NotificationStoragePlugin {
     getPendingNotifications(): Promise<{ data?: string }>
     removePendingNotification(options: { id: string }): Promise<void>
+}
+
+/**
+ * Penangkapan notifikasi hanya ada di build Android. Di web plugin ini ada
+ * sebagai proxy yang SELALU melempar "not implemented on web", jadi setiap
+ * pemanggilan harus dicek dulu — kalau tidak, halaman membanjiri console
+ * dengan error setiap dimuat.
+ */
+export const isNotificationStorageAvailable = (): boolean => {
+    try {
+        return Capacitor.isNativePlatform()
+    } catch {
+        return false
+    }
 }
 
 // Daftarkan plugin sekali saja. Pemanggil pakai getter ini supaya

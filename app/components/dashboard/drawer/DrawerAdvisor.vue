@@ -1,39 +1,44 @@
 <template>
+  <!-- Panel Advisor untuk halaman /advisor.
+       Metrik arus kas ada di dashboard (MonthlyFlow), target ada di hero
+       Kekayaan Bersih, dan rincian budget ada di Perencanaan — di sini hanya
+       yang benar-benar milik advisor: rekomendasi, cakupan dana darurat,
+       riwayat evaluasi, dan batasan (dokumen §3 Advisor). -->
   <section class="flex flex-col gap-4">
-    <!-- ============ 1. OVERVIEW ============ -->
-    <div class="flex items-start justify-between gap-3">
+    <div class="flex items-center justify-between">
       <div>
         <p
-class="text-sm uppercase tracking-widest font-bold"
+          class="text-sm uppercase tracking-widest font-bold"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Financial Advisor
+          Rekomendasi
         </p>
         <p class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
           {{ periodLabel }}
         </p>
       </div>
       <button
-class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
+        type="button"
+        class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition disabled:opacity-60"
         :class="isEvaluating || isLoading
           ? 'bg-slate-200 text-slate-400'
           : ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'"
         :disabled="isEvaluating || isLoading"
-        @click="onEvaluate">
+        @click="evaluate">
         {{ isEvaluating ? 'Menganalisis…' : 'Analisis' }}
       </button>
     </div>
 
     <!-- Error dari server (mis. rate limit 429) ditampilkan apa adanya. -->
     <div
-v-if="error"
+      v-if="error"
       class="rounded-2xl p-3 text-sm"
       :class="ui.isDark ? 'bg-rose-500/10 text-rose-300' : 'bg-rose-50 text-rose-600'">
       {{ error }}
     </div>
 
-    <!-- Belum cukup data: jangan pernah bilang "semua aman" (requirement/06) -->
+    <!-- Belum cukup data: jangan pernah bilang "semua aman". -->
     <div
-v-if="!hasSufficientData"
+      v-if="!hasSufficientData"
       class="rounded-2xl p-4 text-sm leading-relaxed"
       :class="ui.isDark ? 'bg-slate-800/60 text-slate-300' : 'bg-slate-50 text-slate-600'">
       <p class="font-bold mb-1">Belum cukup data untuk analisis ini</p>
@@ -46,120 +51,29 @@ v-if="!hasSufficientData"
     </div>
 
     <template v-else>
-      <!-- Overview metrics: null = tidak bisa dihitung, bukan 0 -->
-      <div class="grid grid-cols-2 gap-3">
-        <div class="rounded-2xl p-3" :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
-          <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">Arus kas bersih</p>
-          <p
-class="text-lg font-black"
-            :class="(metrics?.netCashFlow ?? 0) < 0 ? 'text-rose-500' : 'text-emerald-500'">
-            {{ transactionStore.formatIDR(metrics?.netCashFlow) }}
+      <!-- Cakupan dana darurat: metrik khas advisor. -->
+      <div
+        class="rounded-2xl p-4 flex items-center justify-between"
+        :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
+        <div>
+          <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+            Cakupan dana darurat
+          </p>
+          <p class="text-xs mt-0.5" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+            {{ transactionStore.formatIDR(metrics?.emergencyFundBalance) }} teralokasikan
           </p>
         </div>
-
-        <div class="rounded-2xl p-3" :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
-          <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">Saving rate</p>
-          <p class="text-lg font-black" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            {{ savingRateLabel }}
-          </p>
-        </div>
-
-        <div class="rounded-2xl p-3" :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
-          <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">Dana darurat</p>
-          <p class="text-lg font-black" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            {{ coverageLabel }}
-          </p>
-        </div>
-
-        <div class="rounded-2xl p-3" :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
-          <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">Pemakaian budget</p>
-          <p class="text-lg font-black" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            {{ budgetLabel }}
-          </p>
-        </div>
+        <p
+          class="text-lg font-black"
+          :class="coverageOk ? 'text-emerald-500' : 'text-amber-500'">
+          {{ coverageLabel }}
+        </p>
       </div>
 
-      <!-- ============ 3. FINANCIAL HEALTH ============ -->
-      <div class="flex flex-col gap-2">
-        <p class="text-sm font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
-          Kesehatan Keuangan
-        </p>
-
-        <!-- Budget per kategori -->
-        <div v-if="budgets.length" class="flex flex-col gap-2">
-          <div
-v-for="b in budgets" :key="b.budgetId"
-            class="flex flex-col gap-1">
-            <div class="flex justify-between text-sm">
-              <span :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
-                {{ categoryLabel(b.category) }}
-              </span>
-              <span :class="b.isOverBudget ? 'text-rose-500' : 'text-slate-400'">
-                {{ b.usagePercent === null ? '—' : `${Math.round(b.usagePercent)}%` }}
-              </span>
-            </div>
-            <div
-class="flex justify-between text-sm"
-              :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-              <span>{{ transactionStore.formatIDR(b.spent) }} / {{ transactionStore.formatIDR(b.amount) }}</span>
-              <span v-if="b.usagePercent !== null">
-                {{ b.isOverBudget ? 'melebihi' : 'sisa' }}
-                {{ transactionStore.formatIDR(Math.abs(b.amount - b.spent)) }}
-              </span>
-            </div>
-            <div
-class="w-full h-1.5 rounded-full overflow-hidden"
-              :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
-              <div
-class="h-full rounded-full transition-all duration-700"
-                :class="b.isOverBudget ? 'bg-rose-500' : 'bg-amber-400'"
-                :style="{ width: `${Math.min(b.usagePercent ?? 0, 100)}%` }" />
-            </div>
-          </div>
-        </div>
-        <p v-else class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Belum ada budget untuk periode ini.
-        </p>
-
-        <!-- Goal progress -->
-        <div v-if="goals.length" class="flex flex-col gap-2 mt-1">
-          <div
-v-for="g in goals" :key="g.id"
-            class="flex flex-col gap-1">
-            <div class="flex justify-between text-sm">
-              <span :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">{{ g.name }}</span>
-              <span class="text-amber-500">
-                {{ g.progressPercent === null ? '—' : `${g.progressPercent}%` }}
-              </span>
-            </div>
-            <div
-class="w-full h-1.5 rounded-full overflow-hidden"
-              :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
-              <div
-class="h-full rounded-full bg-amber-400 transition-all duration-700"
-                :style="{ width: `${Math.min(Math.max(g.progressPercent ?? 0, 0), 100)}%` }" />
-            </div>
-            <p class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-              {{ transactionStore.formatIDR(g.current) }} dari
-              {{ transactionStore.formatIDR(g.targetAmount) }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- ============ 2. PRIORITY RECOMMENDATIONS ============ -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <p class="text-sm font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
-            Perlu Perhatian
-          </p>
-          <span class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-            {{ recommendations.length }} aktif
-          </span>
-        </div>
-
+      <!-- Daftar rekomendasi -->
+      <div v-if="recommendations.length" class="flex flex-col gap-2">
         <div
-v-for="rec in recommendations" :key="rec.id"
+          v-for="rec in recommendations" :key="rec.id"
           class="rounded-2xl p-3 border flex flex-col gap-2"
           :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
           <div class="flex items-start justify-between gap-2">
@@ -167,20 +81,21 @@ v-for="rec in recommendations" :key="rec.id"
               {{ rec.title }}
             </p>
             <span
-class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
+              class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
               :class="severityClass(rec.severity)">
               {{ rec.severity }}
             </span>
           </div>
 
-          <!-- Requirement 06: jelaskan apa yang terdeteksi, mengapa, angka
-               pendukung, periode, dan tindakan. -->
+          <!-- Dokumen §3: jelaskan apa yang terdeteksi, mengapa, angka
+               pendukung, dan tindakan yang disarankan. -->
           <p class="text-sm leading-relaxed" :class="ui.isDark ? 'text-slate-400' : 'text-gray-600'">
             {{ rec.reason }}
           </p>
 
           <p
-v-if="rec.suggestedAction" class="text-sm leading-relaxed"
+            v-if="rec.suggestedAction"
+            class="text-sm leading-relaxed"
             :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
             <span class="font-bold">Saran:</span> {{ rec.suggestedAction }}
           </p>
@@ -189,64 +104,60 @@ v-if="rec.suggestedAction" class="text-sm leading-relaxed"
 class="flex flex-wrap gap-x-3 gap-y-1 text-sm"
             :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
             <span>{{ rec.ruleCode }}</span>
-            <span v-if="rec.expiresAt">
-              berlaku sampai {{ formatDate(rec.expiresAt) }}
-            </span>
-            <span v-if="evidenceSummary(rec)">
-              {{ evidenceSummary(rec) }}
-            </span>
+            <span v-if="rec.expiresAt">berlaku sampai {{ formatDate(rec.expiresAt) }}</span>
+            <span v-if="evidenceSummary(rec)">{{ evidenceSummary(rec) }}</span>
           </div>
 
           <div class="flex gap-2">
             <button
-class="flex-1 py-2 rounded-xl text-sm font-bold active:scale-95 transition"
+              type="button"
+              class="flex-1 py-2 rounded-xl text-sm font-bold active:scale-95 transition"
               :class="ui.isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-100 text-slate-700'"
               @click="complete(rec.id)">
               Tandai selesai
             </button>
             <button
-class="flex-1 py-2 rounded-xl text-sm font-bold text-slate-400 active:scale-95 transition"
+              type="button"
+              class="flex-1 py-2 rounded-xl text-sm font-bold text-slate-400 active:scale-95 transition"
               @click="dismiss(rec.id)">
               Abaikan
             </button>
           </div>
         </div>
-
-        <p
-v-if="!recommendations.length" class="text-sm"
-          :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Tidak ada rekomendasi aktif. Jalankan "Analisis" untuk mengevaluasi ulang.
-        </p>
       </div>
 
-      <!-- ============ 4. HISTORY ============ -->
-      <div class="flex flex-col gap-2">
-        <p class="text-sm font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
-          Riwayat Evaluasi
-        </p>
-
-        <div v-if="history.length" class="flex flex-col gap-1">
-          <div
-v-for="h in history.slice(0, 8)" :key="h.id"
-            class="flex justify-between text-sm py-1">
-            <span :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-              {{ h.ruleCode }} · v{{ h.ruleVersion }}
-            </span>
-            <span :class="evaluationClass(h.status)">
-              {{ evaluationLabel(h.status) }}
-            </span>
-          </div>
-        </div>
-        <p v-else class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Belum pernah dievaluasi.
-        </p>
-      </div>
+      <p v-else class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+        Tidak ada rekomendasi aktif. Jalankan "Analisis" untuk mengevaluasi ulang.
+      </p>
     </template>
 
-    <!-- Batasan advisor: tidak menjamin hasil, bukan penasihat profesional. -->
-    <p
-class="text-[11px] leading-relaxed"
-      :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
+    <!-- Riwayat evaluasi: data audit, terlipat (tersedia bila dibutuhkan). -->
+    <details class="flex flex-col">
+      <summary
+        class="text-sm font-bold cursor-pointer select-none list-none"
+        :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+        Riwayat Evaluasi ({{ history.length }})
+      </summary>
+
+      <div v-if="history.length" class="flex flex-col gap-1 mt-2">
+        <div
+          v-for="h in history.slice(0, 10)" :key="h.id"
+          class="flex justify-between text-sm py-1">
+          <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+            {{ h.ruleCode }} · v{{ h.ruleVersion }}
+          </span>
+          <span :class="evaluationClass(h.status)">
+            {{ evaluationLabel(h.status) }}
+          </span>
+        </div>
+      </div>
+      <p v-else class="text-sm mt-2" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
+        Belum pernah dievaluasi.
+      </p>
+    </details>
+
+    <!-- Batasan: advisor tidak menjalankan transaksi, bukan penasihat profesional. -->
+    <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
       Advisor menganalisis data yang kamu catat dan tidak menjalankan transaksi apa pun.
       Hasilnya bukan jaminan dan tidak menggantikan penasihat keuangan profesional.
     </p>
@@ -265,8 +176,6 @@ const transactionStore = useTransactionStore()
 const {
   metrics,
   recommendations,
-  budgets,
-  goals,
   history,
   isLoading,
   isEvaluating,
@@ -279,11 +188,9 @@ const {
   complete,
 } = useAdvisor()
 
+// Halaman /advisor hanya memuat komponen ini, jadi ia harus memicu muat
+// datanya sendiri (state dipakai bersama, jadi tidak dobel saat dari Beranda).
 onMounted(refresh)
-
-const onEvaluate = async () => {
-  await evaluate()
-}
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('id-ID', {
@@ -295,31 +202,22 @@ const formatDate = (iso: string) =>
 
 const periodLabel = computed(() => {
   const p = metrics.value?.period
-  if (!p) return 'Periode bulan ini'
+  if (!p) return '—'
   const label = new Date(p.start).toLocaleDateString('id-ID', {
     month: 'long',
     year: 'numeric',
     timeZone: 'Asia/Jakarta',
   })
-  // Periode berjalan belum selesai — jangan tampil seolah final.
-  return p.isComplete ? label : `${label} · belum selesai`
+  return p.isComplete ? label : `${label} · berjalan`
 })
 
-// null berarti tidak bisa dihitung, bukan 0.
-const savingRateLabel = computed(() => {
-  const v = metrics.value?.savingRate
-  return v === null || v === undefined ? 'Belum tersedia' : `${v.toFixed(1)}%`
-})
-
+// null = tidak bisa dihitung, bukan nol.
 const coverageLabel = computed(() => {
   const v = metrics.value?.emergencyCoverageMonths
   return v === null || v === undefined ? 'Belum tersedia' : `${v.toFixed(1)} bulan`
 })
 
-const budgetLabel = computed(() => {
-  const v = metrics.value?.budgetUsagePercent
-  return v === null || v === undefined ? 'Belum ada budget' : `${v.toFixed(0)}%`
-})
+const coverageOk = computed(() => (metrics.value?.emergencyCoverageMonths ?? 0) >= 3)
 
 // Angka pendukung langsung dari evidence, supaya rekomendasi bisa dijelaskan.
 const evidenceSummary = (rec: IAdvisorRecommendation) => {
@@ -343,24 +241,6 @@ const evidenceSummary = (rec: IAdvisorRecommendation) => {
   return parts.join(' · ')
 }
 
-const categoryLabel = (category: string) => {
-  const map: Record<string, string> = {
-    food: 'Makan',
-    grocery: 'Belanja',
-    transport: 'Transport',
-    bill: 'Tagihan',
-    cafe: 'Jajan',
-    shopping: 'Belanja',
-    snack: 'Jajan',
-    investment: 'Investasi',
-    salary: 'Gaji',
-    transfer: 'Transfer',
-    other: 'Lainnya',
-  }
-  return map[category] ?? category
-}
-
-// Severity tidak boleh hanya dibedakan lewat warna; labelnya tetap ditampilkan.
 const severityClass = (severity: string) => {
   if (severity === 'CRITICAL') return 'bg-rose-500/15 text-rose-500'
   if (severity === 'WARNING') return 'bg-amber-500/15 text-amber-500'

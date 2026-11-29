@@ -140,8 +140,12 @@ export const useTransactionStore = defineStore('transaction', {
     },
 
     async setMonthlyAdvisor(payload: IMonthlyAdvisorData) {
+      // Hanya menyimpan hasil analisis. Baris ini SEBELUMNYA memanggil
+      // updateActualBalance(payload.income, 'income'), yang menambah seluruh
+      // income bulan ke saldo pada SETIAP refresh advisor — tanpa mengurangi
+      // pengeluaran. Akibatnya saldo terus membengkak. Saldo dihitung server
+      // (BalanceService), jadi klien tidak boleh mengaritmetikanya di sini.
       this.advisorData = payload
-      this.updateActualBalance(payload.income, 'income')
     },
 
     setSummaryLoading(status: boolean) {

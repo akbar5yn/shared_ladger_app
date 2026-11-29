@@ -60,22 +60,28 @@ v-else :name="bankStore.currentBankTheme.logo" class="text-3xl mt-1"
           </div>
         </div>
 
+        <!-- Aksi utama dashboard: satu langkah berikutnya, dari advisor
+             berbasis aturan LINTAS AKUN. Sebelumnya blok ini berlabel "AI
+             Finance Status" berisi prediksi per-akun — bertentangan dengan
+             angka lintas akun di layar yang sama, dan menyalahi requirement
+             (tanpa AI/LLM). -->
         <div
-class="mt-5 rounded-2xl p-3 flex items-center justify-between transition-all duration-700" :class="ui.isDark
-          ? 'bg-slate-800/70'
-          : 'bg-slate-50'
-          ">
-          <div>
+          class="mt-5 rounded-2xl p-3 flex items-center justify-between transition-all duration-700"
+          :class="ui.isDark ? 'bg-slate-800/70' : 'bg-slate-50'">
+          <div class="min-w-0">
             <p class="text-[10px] uppercase tracking-wider text-slate-400">
-              AI Finance Status
+              Perlu Perhatian
             </p>
 
             <p class="text-xs font-medium mt-1 leading-relaxed" :class="ui.isDark ? 'text-white' : 'text-slate-800'">
-              {{ transactionStore.advisorData?.prediction ?? 'Belum ada analisis untuk dompet ini.' }}
+              {{ attentionText }}
             </p>
           </div>
 
-          <UIcon name="i-heroicons-sparkles" class="text-2xl text-amber-400" />
+          <UIcon
+            :name="topRecommendation ? 'i-heroicons-exclamation-triangle' : 'i-heroicons-check-badge'"
+            class="text-2xl shrink-0"
+            :class="topRecommendation ? 'text-amber-400' : 'text-emerald-400'" />
         </div>
       </div>
 
@@ -103,11 +109,32 @@ import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useBankStore } from '~/stores/banks' // 👈 Import bank store pilihanmu
 import { useAccountManager } from '~/composables/useAccountManager'
+import { useAdvisor } from '~/composables/useAdvisor'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 const bankStore = useBankStore() // 👈 Inisialisasi store
 const accountManager = useAccountManager()
+
+// State advisor dipakai bersama; MonthlyFlow di Beranda yang memicu muatnya.
+const { recommendations, hasSufficientData, missingData } = useAdvisor()
+
+// Urutan severity sudah ditentukan server (CRITICAL dulu).
+const topRecommendation = computed(() => recommendations.value[0] ?? null)
+
+const attentionText = computed(() => {
+  // Dokumen §8: data belum cukup jangan dipresentasikan sebagai aman.
+  if (!hasSufficientData.value) {
+    return missingData.value.length
+      ? `Belum cukup data. Kurang: ${missingData.value.join(', ')}.`
+      : 'Belum cukup data untuk analisis.'
+  }
+
+  const top = topRecommendation.value
+  if (top) return top.title
+
+  return 'Tidak ada rekomendasi aktif untuk periode ini.'
+})
 
 const transitionName = ref('bank-swipe-right')
 

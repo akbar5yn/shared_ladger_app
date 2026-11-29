@@ -1,8 +1,12 @@
 import { apiFetch, unwrap } from './http'
+import type { TAccountRole } from '~/types/ITransaction'
 
 // Tipe fund, budget, goal, dan advisor sesuai requirement/01-06.
 export type TFundType = 'living' | 'emergency' | 'sinking' | 'wealth'
-export type TAccountRole = 'operational' | 'safety' | 'wealth' | 'none'
+
+// Satu sumber untuk peran akun; dipakai ulang di sini agar tidak ada
+// definisi kembar (types/ITransaction.ts adalah pemiliknya).
+export type { TAccountRole } from '~/types/ITransaction'
 
 export interface IFund {
   id: string

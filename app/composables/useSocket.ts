@@ -16,12 +16,6 @@ import type { IDataTransaction } from '~/types/ITransaction'
 //   - ledger:pending  -> ada transaksi pending baru -> patch store
 // Chat (fase 2) akan pakai event/room terpisah, belum ditangani di sini.
 
-// Shared ref yang di-set History page agar socket bisa trigger re-fetch
-// history saat ada update realtime pada akun aktif. Dipanggil dari setup
-// (composable), jadi useState harus di dalam fungsi — bukan level modul.
-export const useHistoryReloader = () =>
-    useState<(() => Promise<void>) | null>('history_reloader', () => null)
-
 export const useSocket = () => {
     // useState harus dipanggil di dalam composable (context setup), bukan di
     // level modul — kalau tidak Nuxt error "composable called outside...".

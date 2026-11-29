@@ -77,15 +77,11 @@ v-else-if="recent.length === 0"
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
-import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
-import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
 import { formatDate, formatTime } from '~/utils/format-helper'
 import type { IDataTransaction } from '~/types/ITransaction'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
-const { openSection } = useDrawerUI()
-const { loadHistory } = useHistoryLoader()
 
 // Beranda hanya butuh 5 terbaru, bukan seluruh riwayat.
 const RECENT_LIMIT = 5
@@ -106,8 +102,10 @@ const recent = computed(() => {
     .slice(0, RECENT_LIMIT)
 })
 
+const router = useRouter()
+
 const openHistory = () => {
-  void openSection('history', loadHistory)
+  void router.push('/transactions')
 }
 
 // Arah uang ditentukan oleh tipe, bukan tanda nominal.

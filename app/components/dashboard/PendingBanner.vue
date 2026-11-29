@@ -33,20 +33,19 @@
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
-import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
-const { openSection } = useDrawerUI()
 
 const pendingCount = computed(() => {
   const list = transactionStore.pendingOfTransactions
   return Array.isArray(list) ? list.length : 0
 })
 
-// Membuka drawer langsung di bagian antrean, supaya user tidak perlu mencari.
+// Membuka halaman peninjauan notifikasi.
+const router = useRouter()
 const openPendingSection = () => {
-  void openSection('pending')
+  void router.push('/pending')
 }
 </script>
 

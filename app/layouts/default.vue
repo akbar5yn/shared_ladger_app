@@ -9,28 +9,58 @@
         <slot />
       </div>
       <Drawer />
+      <!-- Navigasi utama: tautan route, selalu terlihat di dasar layar.
+           Drawer berhenti di atasnya (lihat useDrawerUI.navHeight). -->
+      <BottomNav />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import Drawer from "~/components/dashboard/Drawer.vue";
+import BottomNav from "~/components/ui/BottomNav.vue";
 import { useUIStore } from "~/stores/ui";
+import { useBankStore } from "~/stores/banks";
+import { useAuthStore } from "~/stores/auth";
+import { useTransactionStore } from "~/stores/useTransactionStore";
+import { useBankObserver } from "~/composables/useBankObserver";
 import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
 
 const themeStore = useUIStore();
 onMounted(() => themeStore.initTheme());
 
-// Saat pindah route: drawer turun dulu, lalu naik lagi setelah konten route
-// baru ter-mount. Jadi isi drawer selalu milik route aktif, tanpa skeleton.
+// Akun & antrean notifikasi harus tersedia di SEMUA halaman autentikasi,
+// bukan hanya /dashboard. Tanpa ini, reload di /pending atau /transactions
+// menyisakan daftar kosong, dan badge nav selalu 0.
+const bankStore = useBankStore();
+const transactionStore = useTransactionStore();
+const { getAccount, getPendingTransaction } = useBankObserver();
+
+onMounted(async () => {
+  if (!useAuthStore().isLoggedIn) return;
+
+  if (!bankStore.accounts.length) {
+    await getAccount();
+  }
+
+  // Sudah termuat dari halaman lain? jangan dobel.
+  const pending = transactionStore.pendingOfTransactions;
+  if (bankStore.activeAccountId && Array.isArray(pending) && !pending.length) {
+    await getPendingTransaction(bankStore.activeAccountId);
+  }
+});
+
+// Pindah halaman: tutup drawer. Konten halaman tidak lagi bergantung pada
+// isi drawer (drawer berisi aksi cepat yang sama di semua halaman), jadi
+// tidak perlu animasi tutup-buka seperti sebelumnya.
 const route = useRoute();
-const { resetForRouteChange } = useDrawerUI();
+const { closeDrawer } = useDrawerUI();
 
 watch(
   () => route.fullPath,
   (to, from) => {
     if (!from || to === from) return;
-    resetForRouteChange();
+    closeDrawer();
   },
 );
 </script>
@@ -90,8 +120,9 @@ watch(
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      /* Sisakan ruang untuk handle drawer yang menempel di dasar layar. */
-      padding-bottom: 3.5rem;
+      /* Sisakan ruang untuk handle drawer (~3.5rem) + bottom nav (~4.5rem)
+         supaya konten terakhir tidak tersembunyi di balik keduanya. */
+      padding-bottom: 8rem;
     }
   }
 }

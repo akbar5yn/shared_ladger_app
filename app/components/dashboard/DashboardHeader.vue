@@ -15,9 +15,18 @@ src="/icons/user.png" alt="user_avatar" width="50" height="50"
         }}</span>
       </div>
     </div>
-    <div class="toggle-btn-wrapper">
+    <div class="toggle-btn-wrapper flex items-center gap-2">
+      <!-- Pengaturan: halaman konfigurasi (izin notifikasi, sumber, privasi). -->
       <button
-:class="[{ 'btn-is-dark': isDark, 'btn-is-light': !isDark }]"
+        class="w-10 h-10 flex items-center justify-center rounded-xl backdrop-blur-md border overflow-hidden transition-all duration-300 active:scale-90"
+        :class="[{ 'btn-is-dark': isDark, 'btn-is-light': !isDark }]"
+        aria-label="Pengaturan"
+        @click="goSettings">
+        <UIcon name="i-heroicons-cog-6-tooth" class="text-lg" />
+      </button>
+
+      <button
+        :class="[{ 'btn-is-dark': isDark, 'btn-is-light': !isDark }]"
         class="relative w-10 h-10 flex items-center justify-center rounded-xl backdrop-blur-md border overflow-hidden transition-all duration-300 active:scale-90"
         @click="toggleMode">
         <transition name="sun-moon">
@@ -60,6 +69,10 @@ const { userInfo } = useAuthStore();
 const themeStore = useUIStore();
 const router = useRouter();
 const imgLoaded = ref(false);
+
+const goSettings = () => {
+  void router.push("/settings");
+};
 
 // Header transparan saat halaman di posisi paling atas (tidak ada konten yang
 // lewat di belakangnya). Gradient baru aktif setelah konten di-scroll.

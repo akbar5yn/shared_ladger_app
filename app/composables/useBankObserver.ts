@@ -5,7 +5,7 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { isAllowedPackage } from '../../constant/package.helper'
 import type { TBankNotificationPayload } from '~/types/INotification';
 import { useBankStore } from '~/stores/banks';
-import { notificationStorage } from '~/services/notificationStorage';
+import { notificationStorage, isNotificationStorageAvailable } from '~/services/notificationStorage';
 
 const NotificationStorage = notificationStorage()
 let isObserved = false
@@ -35,6 +35,10 @@ export const useBankObserver = () => {
   }
 
   const checkPendingData = async (retryCount = 0) => {
+    // Hanya build Android yang punya penyimpanan notifikasi. Di web plugin
+    // selalu melempar "not implemented", jadi berhenti sebelum memanggil.
+    if (!isNotificationStorageAvailable()) return
+
     if (retryCount === 0) isLoadingGudang.value = true
     try {
       const result = await NotificationStorage.getPendingNotifications()
