@@ -20,9 +20,10 @@ export type TLoginFailed = {
   success: false
   message: string
   errors: {
-    Format: []
-    Email: []
-    Password: []
+    Format?: []
+    Email?: string[]
+    Password?: string[]
+    Name?: string[]
   }
 }
 

@@ -1,8 +1,7 @@
 import { registerPlugin } from '@capacitor/core'
 
-// Interface gabungan dari dua pemanggil lama (history page + useBankObserver).
+// Interface untuk pemakaian di useBankObserver (pending notification queue).
 export interface NotificationStoragePlugin {
-    triggerImport(): Promise<void>
     getPendingNotifications(): Promise<{ data?: string }>
     removePendingNotification(options: { id: string }): Promise<void>
 }

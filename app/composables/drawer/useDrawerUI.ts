@@ -1,65 +1,64 @@
 // composables/useDrawerUI.ts
 export const useDrawerUI = () => {
-    const currentTop = ref(500);
-    const isDragging = ref(false);
-    const isMounted = ref(false);
-    const isSpendingLocked = ref(false);
+    // State drawer dipakai bersama antar komponen (Drawer dan tombol
+    // "lihat detail" di dashboard). Tanpa useState, tiap pemanggilan membuat
+    // salinan baru sehingga openDrawer() dari luar tidak berefek.
+    const currentTop = useState<number>('drawer_currentTop', () => 500);
+    const isDragging = useState<boolean>('drawer_isDragging', () => false);
+    // True selama animasi buka/tutup dari tombol, supaya updatePositions tidak
+    // menimpa posisi yang sedang dituju.
+    const isSettling = useState<boolean>('drawer_isSettling', () => false);
+    // Status buka/tutup eksplisit (bukan diturunkan dari currentTop yang bisa
+    // berada di tengah animasi), supaya toggle tidak salah arah.
+    const drawerOpen = useState<boolean>('drawer_isOpen', () => false);
+    const isMounted = useState<boolean>('drawer_isMounted', () => false);
+    const isSpendingLocked = useState<boolean>('drawer_isSpendingLocked', () => false);
     const startY = ref(0);
     const startTop = ref(0);
-    const limits = reactive({ min: 80, max: 500 });
+    const limits = useState<{ min: number; max: number }>('drawer_limits', () => ({ min: 80, max: 500 }));
     const initialHeight = ref(0);
-    const route = useRoute();
     let globalObserver: ResizeObserver | null = null;
 
     const updatePositions = () => {
         const h = initialHeight.value || window.innerHeight;
         const headerEl = document.getElementById("main-header");
         const mainSlot = document.getElementById("main-slot");
-        const navWrapper = document.getElementById("navigation-wrapper");
-        const contentContainer = document.getElementById("content-container");
-        const cursorGrab = document.getElementById("cursor-grab");
+        // Header drawer: tinggi garis handle yang terlihat saat tertutup.
+        const drawerHeader = document.getElementById("drawer-header");
 
-        if (headerEl) limits.min = headerEl.getBoundingClientRect().bottom + 10;
+        if (headerEl) limits.value.min = headerEl.getBoundingClientRect().bottom + 10;
 
         let safeZone = h - 100;
-        if (navWrapper) {
+        if (drawerHeader) {
             const bottomInset = 16;
-            const drawerHandleHeight = cursorGrab?.getBoundingClientRect().height ?? 0;
-            safeZone = window.innerHeight - drawerHandleHeight - bottomInset;
+            const drawerHeaderHeight = drawerHeader.getBoundingClientRect().height ?? 0;
+            safeZone = window.innerHeight - drawerHeaderHeight - bottomInset;
         }
 
         if (mainSlot) {
             const spendingBottom = Math.floor(mainSlot.getBoundingClientRect().bottom);
-            limits.max = spendingBottom > safeZone ? safeZone : spendingBottom;
+            // Mode tertutup: hanya garis handle yang terlihat di dasar layar,
+            // jadi drawer praktis menempel bawah. Drawer dibuka lewat tap garis
+            // atau drag (atau tombol "Lihat semua detail" di dashboard).
+            limits.value.max = spendingBottom > safeZone ? safeZone : spendingBottom;
 
-            if (spendingBottom && navWrapper && cursorGrab && contentContainer) {
-                const navHeight = navWrapper.getBoundingClientRect().height;
-                const cursorGrabH = cursorGrab.getBoundingClientRect().height;
-                const stopTop = h - (navHeight + cursorGrabH);
+            // Pastikan area dashboard tidak tertutup drawer sama sekali.
+            const closedTop = h - (drawerHeader?.getBoundingClientRect().height ?? 0);
+            limits.value.max = Math.max(limits.value.max, closedTop);
 
-                if (spendingBottom >= stopTop) {
-                    limits.max = stopTop;
-                    if (!isSpendingLocked.value) {
-                        let margin = 0;
-                        if (route.name === "dashboard") {
-                            margin = 24;
-                        }
-                        const maxHeight =
-                            stopTop - contentContainer.getBoundingClientRect().top - margin;
-                        contentContainer.style.maxHeight = `${maxHeight}px`;
-                        contentContainer.style.overflow = "scroll";
-                        isSpendingLocked.value = true;
-                    }
-                } else {
-                    if (isSpendingLocked.value) {
-                        mainSlot.style.maxHeight = "";
-                        mainSlot.style.overflow = "";
-                        isSpendingLocked.value = false;
-                    }
-                }
+            if (isSpendingLocked.value) {
+                mainSlot.style.maxHeight = "";
+                mainSlot.style.overflow = "";
+                isSpendingLocked.value = false;
             }
         }
-        currentTop.value = limits.max;
+
+        // Hanya ikut posisi tertutup kalau drawer memang sedang tertutup.
+        // Kalau dipaksa selalu, toggle "tutup" akan berhenti di nilai hasil
+        // observasi (mis. 853) alih-alih batas bawah yang sebenarnya.
+        if (!isDragging.value && !isSettling.value && !isOpen.value) {
+            currentTop.value = limits.value.max;
+        }
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -76,13 +75,95 @@ export const useDrawerUI = () => {
         if (!touch) return;
         const deltaY = touch.clientY - startY.value;
         const newTop = startTop.value + deltaY;
-        if (newTop >= limits.min && newTop <= limits.max) currentTop.value = newTop;
+        if (newTop >= limits.value.min && newTop <= limits.value.max) currentTop.value = newTop;
     };
 
     const onTouchEnd = () => {
         isDragging.value = false;
-        const mid = (limits.min + limits.max) / 2;
-        currentTop.value = currentTop.value < mid ? limits.min : limits.max;
+        const mid = (limits.value.min + limits.value.max) / 2;
+        const open = currentTop.value < mid;
+        // Drag mengubah status juga, supaya toggle berikutnya tidak salah arah.
+        drawerOpen.value = open;
+        currentTop.value = open ? limits.value.min : limits.value.max;
+    };
+
+    // Buka/tutup drawer dengan sekali tap, tanpa perlu drag.
+    const isOpen = computed(() => drawerOpen.value);
+
+    const settleTo = (open: boolean) => {
+        isDragging.value = false;
+        isSettling.value = true;
+        drawerOpen.value = open;
+        currentTop.value = open ? limits.value.min : limits.value.max;
+        // Animasi CSS ~0.8s; setelah selesai, biarkan updatePositions bekerja lagi.
+        setTimeout(() => {
+            isSettling.value = false;
+        }, 850);
+    };
+
+    const toggle = () => settleTo(!drawerOpen.value);
+
+    const openDrawer = () => settleTo(true);
+
+    const closeDrawer = () => settleTo(false);
+
+    // Saat pindah route: tutup drawer tanpa animasi (langsung "turun"), lalu
+    // buka lagi setelah konten route baru ter-mount. Tujuannya supaya isi
+    // drawer selalu milik route yang aktif, tanpa perlu skeleton.
+    const resetForRouteChange = () => {
+        isSettling.value = true;
+        drawerOpen.value = false;
+        currentTop.value = limits.value.max;
+        nextTick(() => {
+            // Beri waktu satu frame + animasi singkat agar konten baru ter-render.
+            setTimeout(() => {
+                settleTo(true);
+            }, 120);
+        });
+    };
+
+    // Section aktif di dalam drawer. Drawer adalah wadah; navigasi yang
+    // menentukan ISINYA (bukan menumpuk semua section lalu di-scroll).
+    //   home    -> Summary of Monthly + advisor
+    //   history -> Riwayat transaksi saja
+    const activeSection = useState<'home' | 'history'>('drawer_activeSection', () => 'home');
+
+    // True selama perpindahan section (turun -> ganti isi -> naik). Dipakai UI
+    // untuk memblokir interaksi dan menampilkan skeleton, supaya user tidak
+    // menekan tombol milik konten lama yang sedang dibongkar.
+    const isSwitching = useState<boolean>('drawer_isSwitching', () => false);
+
+    // Pindah section: tutup drawer -> ganti isi (muat data bila perlu) ->
+    // buka lagi. Jadi terlihat drawer "berpindah konten", bukan diam.
+    const openSection = async (
+        section: 'home' | 'history',
+        load?: () => Promise<void>,
+    ) => {
+        // Section yang sama & drawer sudah terbuka: tidak perlu animasi.
+        if (drawerOpen.value && activeSection.value === section) return;
+
+        isSwitching.value = true;
+        const alreadyOpen = drawerOpen.value;
+
+        // 1. Turunkan dulu (kalau sedang terbuka) supaya perpindahan terlihat.
+        if (alreadyOpen) {
+            settleTo(false);
+            await new Promise((resolve) => setTimeout(resolve, 360));
+        }
+
+        // 2. Ganti isi drawer + muat datanya.
+        activeSection.value = section;
+        try {
+            await load?.();
+        } catch (e) {
+            console.error('[drawer] load section failed:', e);
+        }
+
+        // 3. Naikkan lagi, lalu lepas kunci setelah animasi buka selesai.
+        settleTo(true);
+        setTimeout(() => {
+            isSwitching.value = false;
+        }, 850);
     };
 
     const initObserver = () => {
@@ -94,5 +175,5 @@ export const useDrawerUI = () => {
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, isSpendingLocked, initObserver };
+    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, isSpendingLocked, initObserver, isOpen, toggle, openDrawer, closeDrawer, resetForRouteChange, openSection, activeSection, isSwitching };
 };

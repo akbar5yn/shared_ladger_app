@@ -1,5 +1,5 @@
 <template>
-  <header class="dashboard-header">
+  <header class="dashboard-header" :class="{ 'is-dark': isDark, 'is-scrolled': scrolled }">
     <div class="profile-wrapper flex items-center gap-5">
       <ClientOnly>
         <div class="img-wrapper relative w-14 h-14">
@@ -61,6 +61,31 @@ const themeStore = useUIStore();
 const router = useRouter();
 const imgLoaded = ref(false);
 
+// Header transparan saat halaman di posisi paling atas (tidak ada konten yang
+// lewat di belakangnya). Gradient baru aktif setelah konten di-scroll.
+const scrolled = ref(false);
+let scrollTarget: HTMLElement | null = null;
+let handleScroll: (() => void) | null = null;
+
+onMounted(() => {
+  scrollTarget = document.getElementById("main-slot");
+  if (!scrollTarget) return;
+
+  handleScroll = () => {
+    // Ambang kecil supaya getaran scroll (bounce) tidak membuat kedip.
+    scrolled.value = (scrollTarget?.scrollTop ?? 0) > 4;
+  };
+
+  scrollTarget.addEventListener("scroll", handleScroll, { passive: true });
+  handleScroll();
+});
+
+onUnmounted(() => {
+  if (scrollTarget && handleScroll) {
+    scrollTarget.removeEventListener("scroll", handleScroll);
+  }
+});
+
 // SECTION Computed
 const isDark = computed(() => themeStore.isDark);
 
@@ -109,10 +134,47 @@ const greeting = computed(() => {
 
 <style scoped lang="scss">
 .dashboard-header {
+  /* Header mengambang di atas area yang di-scroll, supaya konten yang lewat
+     di belakangnya tetap terlihat samar di bagian atas. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 15px;
+
+  /* Default: benar-benar transparan, di posisi paling atas tidak ada konten
+     yang lewat di belakang header. */
+  background: transparent;
+  transition: background 0.25s ease, backdrop-filter 0.25s ease;
+
+  /* Gradient hanya aktif saat konten di-scroll: 20% transparan di area profile
+     -> 80% solid di bawahnya, supaya konten yang lewat tetap terbaca. */
+  &.is-scrolled {
+    background: linear-gradient(
+      to bottom,
+      rgba(250, 250, 250, 0.2) 0%,
+      rgba(250, 250, 250, 0.8) 100%
+    );
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  &.is-dark {
+    background: transparent;
+
+    &.is-scrolled {
+      background: linear-gradient(
+        to bottom,
+        rgba(15, 23, 42, 0.2) 0%,
+        rgba(15, 23, 42, 0.8) 100%
+      );
+    }
+  }
 
   .img-wrapper {
     border-radius: 50%;

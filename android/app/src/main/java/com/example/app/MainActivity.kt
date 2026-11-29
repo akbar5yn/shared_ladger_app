@@ -1,16 +1,13 @@
 package com.example.app
 
-import android.app.NotificationManager
 import android.content.*
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.provider.MediaStore
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.util.Log
-import androidx.activity.result.contract.ActivityResultContracts
 import com.getcapacitor.*
 import com.getcapacitor.annotation.CapacitorPlugin
 import org.json.JSONArray
@@ -35,23 +32,6 @@ class NotificationStoragePlugin : Plugin() {
         }
         
         call.resolve(ret)
-    }
-
-    @PluginMethod
-    fun exportData(call: PluginCall) {
-        val data = call.getString("dataExport") ?: ""
-        if (data.isEmpty()) return call.reject("Datanya kosong, kaga ada yang bisa di-export!")
-
-        (activity as? MainActivity)?.let {
-            it.exportToDownloads(data)
-            call.resolve()
-        } ?: call.reject("MainActivity tidak ditemukan!")
-    }
-
-    @PluginMethod
-    fun triggerImport(call: PluginCall) {
-        (activity as? MainActivity)?.openFilePicker()
-        call.resolve()
     }
 
     @PluginMethod
@@ -106,25 +86,6 @@ class MainActivity : BridgeActivity() {
             """.trimIndent()
             
             bridge?.webView?.evaluateJavascript(jsCode, null)
-        }
-    }
-
-    private val filePickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let {
-            try {
-                val content = contentResolver.openInputStream(it)?.bufferedReader()?.use { it.readText() }
-                content?.let { rawData ->
-                    val escaped = rawData.replace("\\", "\\\\")
-                        .replace("'", "\\'")
-                        .replace("\n", "\\n")
-                        .replace("\r", "")
-
-                    val jsCode = "setTimeout(() => window.dispatchEvent(new CustomEvent('onImportData', { detail: { data: '$escaped' } })), 200)"
-                    bridge?.webView?.evaluateJavascript(jsCode, null)
-                }
-            } catch (e: Exception) {
-                Log.e(tag, "❌ Gagal baca file: ${e.message}")
-            }
         }
     }
 
@@ -208,27 +169,5 @@ class MainActivity : BridgeActivity() {
     override fun onStop() {
         super.onStop()
         try { unregisterReceiver(receiver) } catch (e: Exception) { }
-    }
-
-    fun openFilePicker() = filePickerLauncher.launch("application/json")
-
-    fun exportToDownloads(data: String) {
-        val isJson = data.trim().startsWith("{") || data.trim().startsWith("[")
-        val ext = if (isJson) "json" else "csv"
-        val mime = if (isJson) "application/json" else "text/csv"
-        val fileName = "${if (isJson) "BACKUP" else "LAPORAN"}_Ledger_${System.currentTimeMillis()}.$ext"
-
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/SharedLedger")
-            }
-        }
-
-        contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)?.let { uri ->
-            contentResolver.openOutputStream(uri)?.use { it.write(data.toByteArray()) }
-            Log.d(tag, "✅ File Berhasil: $fileName")
-        }
     }
 }

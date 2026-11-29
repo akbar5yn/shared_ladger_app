@@ -1,6 +1,6 @@
 import type { TBankNotificationPayload } from '~/types/INotification';
 import { apiFetch } from './http'
-import type { IConfirmTransaction, IConfirmTransactionResponse, IDataAccountResponse, IDataTransactionResponse, IDeletePendingResponse, IHistoryResponse, IIngestTransactionResponse, IMonthlyAdvisorResponse, IMonthlySummaryResponse } from '~/types/ITransaction'
+import type { IConfirmTransaction, IConfirmTransactionResponse, IDataAccountResponse, IDataTransactionResponse, IDeletePendingResponse, IHistoryResponse, IIngestTransactionResponse, IManualTransactionPayload, IMonthlyAdvisorResponse, IMonthlySummaryResponse } from '~/types/ITransaction'
 export function transactionService() {
   return {
     ingest(payload: TBankNotificationPayload): Promise<IIngestTransactionResponse> {
@@ -20,6 +20,18 @@ export function transactionService() {
       return apiFetch('/accounts', {
         method: 'POST',
         body: { name },
+      })
+    },
+
+    // Transaksi manual (bukan dari notifikasi bank): langsung confirmed dan
+    // mengubah saldo akun di server.
+    createManual(payload: IManualTransactionPayload, accountId: string): Promise<IConfirmTransactionResponse> {
+      return apiFetch('/transactions', {
+        method: 'POST',
+        body: payload,
+        headers: {
+          'x-account-id': accountId,
+        },
       })
     },
 
@@ -74,6 +86,17 @@ export function transactionService() {
     deletePendingTransaction(accountId: string, transactionId: string): Promise<IDeletePendingResponse> {
       return apiFetch(`/transactions/${transactionId}`, {
         method: 'DELETE',
+        headers: {
+          'x-account-id': accountId,
+        },
+      })
+    },
+
+    // Edit transaksi (dipakai halaman History). Saldo dikoreksi di server.
+    update(transactionId: string, payload: IManualTransactionPayload, accountId: string): Promise<IConfirmTransactionResponse> {
+      return apiFetch(`/transactions/${transactionId}`, {
+        method: 'PATCH',
+        body: payload,
         headers: {
           'x-account-id': accountId,
         },

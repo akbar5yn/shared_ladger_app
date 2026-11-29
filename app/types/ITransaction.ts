@@ -51,6 +51,16 @@ export interface IConfirmTransaction {
   type: 'income' | 'expense'
 }
 
+// Payload untuk mencatat transaksi manual dari UI (income/expense).
+export interface IManualTransactionPayload {
+  title: string
+  description?: string
+  amount: number
+  type: 'income' | 'expense'
+  category?: TCategory
+  transactionDate?: string
+}
+
 export interface IMonthlySummaryData {
   month: number
   year: number

@@ -1,18 +1,10 @@
 // stores/theme.ts
-import type { IDataTransaction } from '~/types/ITransaction';
-
-interface IImportData {
-    history?: IDataTransaction[];
-    actualBalance?: number;
-}
 
 export const useUIStore = defineStore('ui', {
     state: () => ({
         isDark: false,
         isLogoutModalOpen: false,
         isPageLoading: true,
-        isImportModalOpen: false,
-        importData: null as IImportData | null,
         isConfirmModalOpen: false,
         confirmModalConfig: {
             title: 'Apakah anda yakin?',
@@ -50,14 +42,6 @@ export const useUIStore = defineStore('ui', {
         },
         setPageLoading(status: boolean) {
             this.isPageLoading = status;
-        },
-        openImportModal(data: IImportData) {
-            this.importData = data;
-            this.isImportModalOpen = true;
-        },
-        closeImportModal() {
-            this.isImportModalOpen = false;
-            this.importData = null;
         }
     }
 })

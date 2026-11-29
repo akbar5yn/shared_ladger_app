@@ -157,19 +157,20 @@ class AppNotificationListener : NotificationListenerService() {
         prefs.edit().putString("pending_list", updatedList).apply()
     }
 
+    // Satu-satunya daftar sumber notifikasi yang diproses. Dipakai baik oleh
+    // onNotificationPosted maupun scan saat listener (re)connect, supaya kedua
+    // jalur tidak bisa berbeda (sebelumnya scan hanya bca+aladin, Telegram
+    // terlewat sampai ada notifikasi baru).
+    private val allowedAppKeywords = listOf("bca", "aladin", "telegram")
+
+    private fun isAllowedPackage(pkg: String): Boolean =
+        allowedAppKeywords.any { pkg.contains(it, ignoreCase = true) }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
         Log.d(tag, "🔔 Ada Notif Masuk dari: $pkg")
 
-        val allowedApps = listOf(
-            "bca",
-            "aladin",
-            "telegram"
-        )
-
-        val isAllowed = allowedApps.any { keyword ->
-            pkg.contains(keyword, ignoreCase = true)
-        }
+        val isAllowed = isAllowedPackage(pkg)
 
         // 🔥 LOG SEMUA NOTIF MASUK (DEBUG MODE)
         Log.d(tag, "📦 INCOMING NOTIF:")
@@ -206,7 +207,7 @@ class AppNotificationListener : NotificationListenerService() {
         Handler(Looper.getMainLooper()).postDelayed({
             activeNotifications?.forEach { sbn ->
                 val pkg = sbn.packageName ?: ""
-                if (pkg.contains("bca") || pkg.contains("aladin")) {
+                if (isAllowedPackage(pkg)) {
                     processAndBroadcast(sbn)
                 }
             }
