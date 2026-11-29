@@ -26,13 +26,15 @@
     <div class="space-y-2">
       <div class="flex justify-between items-end text-sm font-bold uppercase tracking-wider">
         <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">Efisiensi Saldo</span>
-        <span :class="usedPercent > 80 ? 'text-rose-500' : 'text-amber-500'">
+        <span v-if="usedPercent === null" class="text-slate-400">Belum tersedia</span>
+        <span v-else :class="usedPercent > 80 ? 'text-rose-500' : 'text-amber-500'">
           {{ usedPercent }}% Terpakai
         </span>
       </div>
 
       <div
-class="w-full h-2 rounded-full overflow-hidden"
+v-if="usedPercent !== null"
+        class="w-full h-2 rounded-full overflow-hidden"
         :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
         <div
           class="h-full transition-all duration-1000 ease-out rounded-full"
@@ -137,9 +139,10 @@ const totalExpense = computed(() => {
 })
 
 // Persentase saldo terpakai (pengeluaran terhadap saldo aktual).
-const usedPercent = computed(() => {
+// null = tidak bisa dihitung (saldo nol/negatif), bukan 0%.
+const usedPercent = computed<number | null>(() => {
   const balance = transactionStore.actualBalance || 0
-  if (balance <= 0) return 0
+  if (balance <= 0) return null
   return Math.min(100, Math.round((totalExpense.value / balance) * 100))
 })
 

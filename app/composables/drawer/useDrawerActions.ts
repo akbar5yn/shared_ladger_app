@@ -53,9 +53,11 @@ export const useDrawerActions = () => {
 
   async function handleDeletePendingTransaction(accountId: string, transactionId: string) {
     ui.openConfirmModal({
-      title: 'Hapus Transaksi?',
-      description: 'Notifikasi transaksi pending ini akan dibuang permanen dari gudang local maupun database server.',
-      confirmText: 'Hapus Permanen',
+      title: 'Batalkan Transaksi?',
+      // Sejak requirement/01, transaksi tidak lagi dihapus permanen: baris
+      // ditandai voided agar jejaknya tetap bisa diaudit.
+      description: 'Transaksi ini akan dibatalkan dan tidak lagi dihitung pada saldo maupun laporan. Riwayatnya tetap tersimpan.',
+      confirmText: 'Batalkan Transaksi',
       cancelText: 'Gak jadi, simpan deh',
       variant: 'danger',
       icon: 'i-heroicons-trash',
@@ -70,13 +72,13 @@ export const useDrawerActions = () => {
 
             // Trigger notifikasi sukses model kaca dropdown atas kita
             setTimeout(() => {
-              notifySuccess(res.data.message || 'Transaksi berhasil dihapus', 'success')
+              notifySuccess(res.data.message || 'Transaksi berhasil dibatalkan', 'success')
             }, 300)
           }
         } catch (err) {
-          console.error('Delete pending error', err)
+          console.error('Void pending error', err)
           setTimeout(() => {
-            notifyError('Gagal menghapus transaksi pending', 'error')
+            notifyError('Gagal membatalkan transaksi', 'error')
           }, 300)
         }
       }

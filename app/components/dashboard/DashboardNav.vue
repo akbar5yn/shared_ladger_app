@@ -55,30 +55,21 @@ import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
 import { useHistoryLoader } from "~/composables/drawer/useHistoryLoader";
 
 const ui = useUIStore();
-const route = useRoute();
 const { handleLogout } = useDrawerActions()
 const { openSection, activeSection } = useDrawerUI()
 const { loadHistory } = useHistoryLoader()
 
 // Navigasi menentukan ISI drawer: Home -> ringkasan, History -> riwayat.
-// "Send" masih halaman terpisah (belum ada halamannya).
 const menus = [
   { name: "Home", icon: "i-heroicons-home", section: "home" as const },
   { name: "History", icon: "i-heroicons-clock", section: "history" as const },
-  { name: "Send", icon: "i-heroicons-paper-airplane", path: "/dashboard/send" },
 ];
 
 // Menu aktif mengikuti section drawer, bukan path route (karena Home & History
 // sama-sama berada di /dashboard).
-const activeMenu = computed(() => {
-  if (route.path === "/dashboard") {
-    return activeSection.value === "history" ? "History" : "Home";
-  }
-  const currentMenu = menus.find(
-    (m) => "path" in m && m.path === route.path,
-  );
-  return currentMenu ? currentMenu.name : "";
-});
+const activeMenu = computed(() =>
+  activeSection.value === "history" ? "History" : "Home",
+);
 
 const isDark = computed(() => ui.isDark);
 
@@ -86,21 +77,14 @@ const setActive = async (name: string) => {
   const menu = menus.find((m) => m.name === name);
   if (!menu) return;
 
-  // Home / History: ganti isi drawer.
-  if ("section" in menu && menu.section) {
-    if (name === "Home") {
-      // Ringkasan tidak butuh fetch tambahan; datanya sudah ada di store.
-      await openSection("home");
-      return;
-    }
-    // Riwayat: muat dulu sebelum drawer dibuka lagi.
-    await openSection("history", loadHistory);
+  if (name === "Home") {
+    // Ringkasan tidak butuh fetch tambahan; datanya sudah ada di store.
+    await openSection("home");
     return;
   }
 
-  if ("path" in menu && menu.path) {
-    navigateTo(menu.path);
-  }
+  // Riwayat: muat dulu sebelum drawer dibuka lagi.
+  await openSection("history", loadHistory);
 };
 </script>
 

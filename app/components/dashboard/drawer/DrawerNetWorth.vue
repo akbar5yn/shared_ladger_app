@@ -20,19 +20,22 @@
       </div>
     </div>
 
-    <!-- Progres target Rp100 juta (tanpa proyeksi return) -->
+    <!-- Progres target (requirement/03 Goal Progress).
+         Nilai aktual boleh melebihi 100%; hanya bar yang dibatasi. -->
     <div v-if="goal" class="flex flex-col gap-2">
       <div class="flex justify-between items-end text-sm font-bold">
         <span :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
-          Target {{ transactionStore.formatIDR(goal.target) }}
+          {{ goal.name }} · {{ transactionStore.formatIDR(goal.target) }}
         </span>
-        <span class="text-amber-500">{{ goal.progressPercent }}%</span>
+        <span class="text-amber-500">
+          {{ goal.progressPercent === null ? '—' : `${goal.progressPercent}%` }}
+        </span>
       </div>
 
       <div class="w-full h-2.5 rounded-full overflow-hidden" :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
         <div
 class="h-full rounded-full bg-amber-400 transition-all duration-700"
-          :style="{ width: `${goal.progressPercent}%` }" />
+          :style="{ width: `${Math.min(Math.max(goal.progressPercent ?? 0, 0), 100)}%` }" />
       </div>
 
       <div class="flex justify-between text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
