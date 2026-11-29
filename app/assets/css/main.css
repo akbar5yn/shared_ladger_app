@@ -54,6 +54,30 @@ body {
     /* Firefox */
 }
 
+/* =========================================================
+   SKALA Z-INDEX (dokumen §5: urutan lapisan harus eksplisit)
+   Sebelumnya UModal tidak punya z-index sama sekali dan hanya
+   mengandalkan urutan DOM, sedangkan toast (999) berada di dalam
+   container ber-z-index negatif sehingga bisa tertutup modal.
+   Nilai di bawah adalah satu-satunya acuan; jangan menulis angka
+   z-index lain di komponen.
+   ========================================================= */
+:root {
+    --z-page: 0;
+    --z-header: 20;
+    --z-nav: 110;
+    /* overlay kunci saat isi drawer berganti */
+    --z-drawer-switch: 300;
+    --z-modal: 400;
+    /* Drawer DI ATAS modal: selector kategori/akun/fund dibuka dari dalam
+       form, sehingga harus terlihat menutupi modal, bukan sebaliknya. */
+    --z-drawer: 420;
+    /* dialog konfirmasi di atas segalanya kecuali toast */
+    --z-confirm: 450;
+    /* selalu paling atas */
+    --z-toast: 600;
+}
+
 .glasses-light {
     background: rgba(255, 255, 255, 0.7);
     backdrop-filter: blur(20px);

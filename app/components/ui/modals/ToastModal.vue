@@ -1,6 +1,6 @@
 <template>
     <div
-class="fixed top-0 left-0 w-full z-[999] pointer-events-none"
+class="fixed top-0 left-0 w-full z-[600] pointer-events-none"
         :style="{ paddingTop: 'env(safe-area-inset-top, 0px)' }">
         <transition
 enter-active-class="transition-all duration-500 cubic-bezier(0.16, 1, 0.3, 1)"

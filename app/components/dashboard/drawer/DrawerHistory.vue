@@ -92,7 +92,14 @@ class="text-sm font-bold shrink-0"
           </p>
 
           <button
-type="button" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg active:scale-95"
+            type="button" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg active:scale-95"
+            :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-500'"
+            aria-label="Detail transaksi" @click="openDetail(item)">
+            <UIcon name="i-heroicons-chevron-right" class="text-sm" />
+          </button>
+
+          <button
+            type="button" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg active:scale-95"
             :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-500'"
             aria-label="Edit transaksi" @click="openEdit(item)">
             <UIcon name="i-heroicons-pencil-square" class="text-sm" />
@@ -111,12 +118,22 @@ import { formatTime } from '~/utils/format-helper'
 import { ICON_LIBRARY } from '~/utils/useIconMapper'
 import { useEditTransaction } from '~/composables/useEditTransaction'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import type { IDataTransaction } from '~/types/ITransaction'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
 const { open: openEdit } = useEditTransaction()
+const { openContext } = useDrawerContext()
+
+// Detail transaksi dibuka di drawer (dokumen §4F).
+const openDetail = (item: IDataTransaction) => {
+  openContext('tx-detail', {
+    payload: { transactionId: item.id },
+    full: true,
+  })
+}
 
 // Loader dipakai bersama dengan navigasi History (lihat useHistoryLoader).
 const { loadHistory } = useHistoryLoader()

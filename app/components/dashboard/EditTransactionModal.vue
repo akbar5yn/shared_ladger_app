@@ -6,7 +6,7 @@
          isinya bisa digulir, jadi semua field tetap terjangkau saat keyboard
          terbuka. Tanpa max-height + overflow, isi terpotong dan tidak bisa
          di-scroll. */
-      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col',
+      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[400]',
     }"
   >
     <template #content>

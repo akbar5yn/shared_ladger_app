@@ -4,7 +4,7 @@
     :ui="{
       /* Tinggi dibatasi (dvh mengikuti keyboard) dan isi bisa digulir, supaya
          semua field tetap terjangkau saat keyboard terbuka. */
-      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col',
+      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[400]',
     }"
     @update:open="onOpenChange"
   >
@@ -83,9 +83,19 @@
 
           <!-- Kategori -->
           <div>
-            <p class="text-xs font-bold mb-2" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
-              Kategori (opsional)
-            </p>
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
+                Kategori (opsional)
+              </p>
+              <!-- Buka selector kategori di drawer: daftar lebih lengkap dan
+                   bisa dicari, tanpa memenuhi modal. -->
+              <button
+                type="button"
+                class="text-[11px] font-bold text-amber-500 active:scale-95 transition"
+                @click="openCategoryPicker">
+                Lihat semua
+              </button>
+            </div>
             <div class="flex flex-wrap gap-2">
               <button
                 v-for="cat in categories" :key="cat.value" type="button"
@@ -122,6 +132,7 @@
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useManualTransaction } from '~/composables/useManualTransaction'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import type { TCategory } from '~/types/ITransaction'
 
 const ui = useUIStore()
@@ -194,6 +205,24 @@ const setType = (type: 'income' | 'expense') => {
 
 const toggleCategory = (value: TCategory) => {
   form.category = form.category === value ? undefined : value
+}
+
+// Selector kategori di drawer (dokumen §4C). Nilainya dikembalikan lewat
+// onPick, jadi modal tidak perlu memuat daftar kategori sendiri.
+const { openContext } = useDrawerContext()
+
+const openCategoryPicker = () => {
+  openContext('category-picker', {
+    payload: {
+      pickerType: form.type,
+      pickerFor: 'manual-transaction',
+    },
+    full: true,
+    onPick: (value) => {
+      form.category = value as TCategory
+      markDirty()
+    },
+  })
 }
 
 // Sinkronkan input teks -> angka (hanya digit, buang titik/koma/spasi).

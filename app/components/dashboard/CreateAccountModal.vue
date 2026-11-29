@@ -1,7 +1,7 @@
 <template>
     <UModal
 v-model:open="isOpen" :ui="{
-        content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden',
+        content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden z-[400]',
     }">
         <template #content>
             <UCard

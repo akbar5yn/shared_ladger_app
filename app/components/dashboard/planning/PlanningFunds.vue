@@ -21,7 +21,7 @@
 
     <!-- Kosong -->
     <div
-v-else-if="!funds.length" class="py-8 text-center text-sm"
+      v-else-if="!funds.length" class="py-8 text-center text-sm"
       :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
       Belum ada dana tujuan.
     </div>
@@ -31,25 +31,45 @@ v-else-if="!funds.length" class="py-8 text-center text-sm"
     <ul v-else class="flex flex-col gap-2">
       <li
         v-for="fund in funds" :key="fund.id"
-        class="rounded-xl p-3 border flex items-center justify-between gap-3"
+        class="rounded-xl p-3 border flex flex-col gap-2"
         :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-        <div class="min-w-0">
-          <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            {{ fund.name }}
-          </p>
-          <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-            {{ typeLabel(fund.fundType) }}
-          </p>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+              {{ fund.name }}
+            </p>
+            <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+              {{ typeLabel(fund.fundType) }}
+            </p>
+          </div>
+
+          <div class="text-right shrink-0">
+            <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+              {{ transactionStore.formatIDR(fund.allocatedBalance) }}
+            </p>
+            <p v-if="fund.targetAmount" class="text-[11px] text-amber-500">
+              / {{ transactionStore.formatIDR(fund.targetAmount) }}
+            </p>
+          </div>
         </div>
 
-        <div class="text-right shrink-0">
-          <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            {{ transactionStore.formatIDR(fund.allocatedBalance) }}
-          </p>
-          <p v-if="fund.targetAmount" class="text-[11px] text-amber-500">
-            / {{ transactionStore.formatIDR(fund.targetAmount) }}
-          </p>
+        <!-- Progres ke target bila fund punya target -->
+        <div
+          v-if="fund.targetAmount"
+          class="w-full h-1.5 rounded-full overflow-hidden"
+          :class="ui.isDark ? 'bg-slate-900' : 'bg-slate-200'">
+          <div
+            class="h-full rounded-full bg-amber-400 transition-all duration-700"
+            :style="{ width: `${percent(fund.allocatedBalance, fund.targetAmount)}%` }" />
         </div>
+
+        <button
+          type="button"
+          class="mt-0.5 py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition"
+          :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
+          @click="openAllocate(fund.id)">
+          Atur alokasi
+        </button>
       </li>
     </ul>
 
@@ -57,6 +77,8 @@ v-else-if="!funds.length" class="py-8 text-center text-sm"
       Fund adalah tujuan penggunaan uang, bukan rekening. Menambah alokasi tidak
       menambah total aset dan tidak mencatat pengeluaran.
     </p>
+
+    <AllocateModal ref="allocateModal" />
   </section>
 </template>
 
@@ -64,6 +86,7 @@ v-else-if="!funds.length" class="py-8 text-center text-sm"
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useNetWorth } from '~/composables/useNetWorth'
+import AllocateModal from '~/components/dashboard/AllocateModal.vue'
 import type { TFundType } from '~/services/fund.service'
 
 const ui = useUIStore()
@@ -72,6 +95,18 @@ const transactionStore = useTransactionStore()
 const { funds, unallocated, isLoading, refresh } = useNetWorth()
 
 onMounted(refresh)
+
+const allocateModal = ref<{ open: (fundId?: string) => void } | null>(null)
+
+const openAllocate = (fundId: string) => {
+  allocateModal.value?.open(fundId)
+}
+
+// Persen dibatasi 100 untuk bar; nilai aslinya boleh melebihi.
+const percent = (current: number, target: number) => {
+  if (!target || target <= 0) return 0
+  return Math.min(Math.round((current / target) * 100), 100)
+}
 
 const typeLabel = (type: TFundType) => {
   const map: Record<TFundType, string> = {

@@ -90,6 +90,21 @@ export const useBankStore = defineStore('banks', {
             this.atAddCard = status
         },
 
+        /**
+         * Pilih akun berdasarkan ID (dipakai Account picker di drawer).
+         * `nextBank`/`prevBank` hanya menggeser satu langkah, sehingga memilih
+         * akun ketiga dari daftar butuh banyak swipe. Di sini index langsung
+         * ditentukan supaya aktif dan tampilan kartu tetap sinkron.
+         */
+        setActiveById(id: string): boolean {
+            const index = this.accounts.findIndex((a) => a.id === id)
+            if (index === -1) return false
+            this.currentIndex = index
+            this.atAddCard = false
+            this.updateActiveId()
+            return true
+        },
+
         nextBank(): 'right' | 'none' {
             // Jangan wrap-around: stop di akun terakhir (index 0..length-1).
             // Boundary "tambah akun" ditangani oleh BalanceCard lewat isAtLastAccount.

@@ -6,7 +6,7 @@
       top: isMounted ? `${currentTop}px` : '100vh',
       // Berhenti DI ATAS bottom nav supaya tab tetap bisa ditekan.
       bottom: `${navHeight}px`,
-      zIndex: 100,
+      zIndex: 420,
       transform: `translateZ(0)`,
       transition: isDragging
         ? 'none'
@@ -40,10 +40,16 @@
       </div>
     </div>
 
-    <!-- Isi drawer: aksi kontekstual (dokumen §4A), bukan ringkasan halaman. -->
+    <!-- Isi drawer ditentukan oleh KONTEKS aktif (dokumen §4). Hanya satu
+         konteks pada satu waktu; tidak ada drawer bersarang. -->
     <div class="relative flex-1 overflow-y-auto px-6 pb-6 no-scrollbar">
       <slot>
-        <DrawerQuickActions />
+        <DrawerQuickActions v-if="context === 'quick-actions'" />
+        <DrawerCategoryPicker v-else-if="context === 'category-picker'" />
+        <DrawerAccountPicker v-else-if="context === 'account-picker'" />
+        <DrawerFundPicker v-else-if="context === 'fund-picker'" />
+        <DrawerTxDetail v-else-if="context === 'tx-detail'" />
+        <DrawerFilter v-else-if="context === 'filter'" />
       </slot>
     </div>
 
@@ -69,10 +75,19 @@ import ManualTransactionModal from './ManualTransactionModal.vue'
 import EditTransactionModal from './EditTransactionModal.vue'
 import TransferModal from './TransferModal.vue'
 import DrawerQuickActions from './drawer/DrawerQuickActions.vue'
+import DrawerCategoryPicker from './drawer/DrawerCategoryPicker.vue'
+import DrawerAccountPicker from './drawer/DrawerAccountPicker.vue'
+import DrawerFundPicker from './drawer/DrawerFundPicker.vue'
+import DrawerTxDetail from './drawer/DrawerTxDetail.vue'
+import DrawerFilter from './drawer/DrawerFilter.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
+
+// Konteks menentukan isi drawer; bukan lagi halaman yang menentukannya.
+const { context } = useDrawerContext()
 
 const {
   currentTop,

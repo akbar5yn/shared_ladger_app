@@ -38,6 +38,7 @@ import { useTransactionStore } from "~/stores/useTransactionStore";
 import { useBankObserver } from "~/composables/useBankObserver";
 import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
 import { useBackHandlers } from "~/composables/useBackHandlers";
+import { useDrawerContext } from "~/composables/drawer/useDrawerContext";
 
 const themeStore = useUIStore();
 onMounted(() => themeStore.initTheme());
@@ -66,16 +67,18 @@ onMounted(async () => {
   }
 });
 
-// Pindah halaman: tutup drawer. Konten halaman tidak lagi bergantung pada
-// isi drawer (drawer berisi aksi cepat yang sama di semua halaman), jadi
-// tidak perlu animasi tutup-buka seperti sebelumnya.
+// Pindah halaman: tutup drawer DAN kosongkan konteksnya. Tanpa reset,
+// drawer akan menampilkan konteks milik halaman sebelumnya (mis. detail
+// transaksi ikut terbawa ke Beranda).
 const route = useRoute();
 const { closeDrawer } = useDrawerUI();
+const { reset: resetDrawerContext } = useDrawerContext();
 
 watch(
   () => route.fullPath,
   (to, from) => {
     if (!from || to === from) return;
+    resetDrawerContext();
     closeDrawer();
   },
 );

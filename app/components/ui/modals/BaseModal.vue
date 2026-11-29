@@ -3,12 +3,12 @@
     <Transition name="fade">
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center px-4 pb-15"
+        class="fixed inset-0 z-[450] flex items-end sm:items-center justify-center px-4 pb-15"
       >
         <div
           class="absolute inset-0 bg-black/75 transition-opacity"
           @click="closeModal"
-        ></div>
+        />
 
         <Transition name="pop" appear>
           <div

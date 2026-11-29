@@ -156,21 +156,27 @@ export const useDrawerUI = () => {
         }, 850);
     };
 
-    // Toggle: CLOSED -> HALF -> FULL -> CLOSED, supaya satu tap memberi dua
-    // tingkat kedalaman tanpa harus drag presisi.
+    /**
+     * Tombol panah: CLOSED -> FULL -> CLOSED.
+     *
+     * Sebelumnya tombol ini memutar tiga tingkat (CLOSED -> HALF -> FULL ->
+     * CLOSED), sehingga tap pertama hanya membuka setengah dan user harus
+     * menekan dua kali untuk melihat isi penuh. Itu terasa seperti bug.
+     * Tiga tingkat tetap ada untuk DRAG (dilepas di tengah = HALF), tapi
+     * tombol melompat langsung ke penuh karena itu yang diharapkan.
+     */
     const toggle = () => {
         if (!drawerOpen.value) {
-            settleTo(true, 'half');
-            return;
-        }
-        if (isHalf.value) {
             settleTo(true, 'full');
             return;
         }
         settleTo(false);
     };
 
-    const openDrawer = () => settleTo(true, 'half');
+    const openDrawer = () => settleTo(true, 'full');
+
+    // Membuka di posisi setengah (dipakai bila pemanggil ingin pratinjau).
+    const openHalf = () => settleTo(true, 'half');
 
     // Membuka penuh untuk konten detail (mis. daftar panjang).
     const openFull = () => settleTo(true, 'full');
@@ -189,5 +195,5 @@ export const useDrawerUI = () => {
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, snapTops, toggle, openDrawer, openFull, closeDrawer };
+    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, snapTops, toggle, openDrawer, openHalf, openFull, closeDrawer };
 };

@@ -5,13 +5,24 @@
       title="Akun"
       subtitle="Di mana uang kamu berada.">
       <template #action>
-        <button
-          type="button"
-          class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
-          :class="ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white'"
-          @click="accountManager.open()">
-          Tambah
-        </button>
+        <div class="flex items-center gap-2">
+          <!-- Pilih akun aktif lewat drawer, bukan harus menggeser kartu di
+               Beranda satu per satu. -->
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
+            :class="ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'"
+            @click="openAccountPicker">
+            Akun aktif
+          </button>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
+            :class="ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white'"
+            @click="accountManager.open()">
+            Tambah
+          </button>
+        </div>
       </template>
     </PageHeader>
 
@@ -92,6 +103,7 @@ import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAccountManager } from '~/composables/useAccountManager'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import CreateAccountModal from '~/components/dashboard/CreateAccountModal.vue'
 import type { TAccountType } from '~/types/ITransaction'
 import type { TAccountRole } from '~/services/fund.service'
@@ -102,8 +114,17 @@ const ui = useUIStore()
 const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
 const accountManager = useAccountManager()
+const { openContext } = useDrawerContext()
 
 const accounts = computed(() => bankStore.accounts ?? [])
+
+// Picker akun di drawer (dokumen §4D) untuk mengubah akun aktif.
+const openAccountPicker = () => {
+  openContext('account-picker', {
+    payload: { pickerFor: 'set-active' },
+    full: true,
+  })
+}
 
 const typeLabel = (t?: TAccountType) => {
   const map: Record<string, string> = {
