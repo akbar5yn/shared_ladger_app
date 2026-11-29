@@ -137,8 +137,11 @@ class="text-sm font-semibold text-rose-600 dark:text-rose-400 transition-colors 
           </div>
         </div>
 
-        <!-- Home: Summary of Monthly + advisor -->
-        <DrawerSummary v-if="activeSection === 'home'" />
+        <!-- Home: ringkasan kekayaan + budget bulanan -->
+        <template v-if="activeSection === 'home'">
+          <DrawerNetWorth class="mb-6" />
+          <DrawerSummary />
+        </template>
 
         <!-- History: riwayat transaksi saja -->
         <DrawerHistory v-else />
@@ -178,13 +181,16 @@ class="text-sm font-semibold text-rose-600 dark:text-rose-400 transition-colors 
 
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
+import { useBankStore } from '~/stores/banks'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useTransferModal } from '~/composables/useTransferModal'
+import { useNetWorth } from '~/composables/useNetWorth'
 import ManualTransactionModal from './ManualTransactionModal.vue'
 import EditTransactionModal from './EditTransactionModal.vue'
 import TransferModal from './TransferModal.vue'
 import DrawerSummary from './drawer/DrawerSummary.vue'
+import DrawerNetWorth from './drawer/DrawerNetWorth.vue'
 import DrawerHistory from './drawer/DrawerHistory.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
 
@@ -193,6 +199,7 @@ import ConfirmModal from '../ui/modals/ConfirmModal.vue'
  * // ANCHOR 1. INITIALIZATION & STORES
  */
 const ui = useUIStore()
+const bankStore = useBankStore()
 const route = useRoute()
 
 /**
@@ -223,6 +230,18 @@ const { open: openManualTransaction } = useManualTransaction()
 
 // Tombol Transfer membuka modal pindah dana antar akun.
 const { open: openTransfer } = useTransferModal()
+
+// Data kekayaan (akun + fund + net worth) dimuat saat drawer dibuka, dan
+// dimuat ulang tiap kali akun aktif berubah.
+const { refresh: refreshNetWorth } = useNetWorth()
+
+watch(isOpen, (open) => {
+  if (open) refreshNetWorth()
+})
+
+watch(() => bankStore.activeAccountId, () => {
+  if (isOpen.value) refreshNetWorth()
+})
 
 /**
  * ANCHOR 5. WATCHERS & LIFECYCLE

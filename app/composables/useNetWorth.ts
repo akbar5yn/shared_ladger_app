@@ -1,0 +1,53 @@
+import {
+  fundService,
+  netWorthService,
+  type IFund,
+  type INetWorthSummary,
+} from '~/services/fund.service'
+
+// Satu sumber data untuk panel net worth & fund di drawer.
+export const useNetWorth = () => {
+  const summary = useState<INetWorthSummary | null>('netWorth_summary', () => null)
+  const isLoading = useState<boolean>('netWorth_loading', () => false)
+
+  const refresh = async () => {
+    isLoading.value = true
+    try {
+      // Fund default dibuat sekali kalau user belum punya (Living/Emergency/
+      // Sinking/Wealth). Server mengabaikan kalau sudah ada.
+      await fundService().ensureDefaults()
+      summary.value = await netWorthService().summary()
+    } catch (e) {
+      console.error('Gagal memuat net worth', e)
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  const funds = computed<IFund[]>(() => summary.value?.funds ?? [])
+
+  const emergencyFund = computed(() => summary.value?.emergencyFund ?? 0)
+  const sinkingFund = computed(() => summary.value?.sinkingFund ?? 0)
+  const unallocated = computed(() => summary.value?.unallocated ?? 0)
+  const netWorth = computed(() => summary.value?.financialNetWorth ?? 0)
+  const goal = computed(() => summary.value?.goal ?? null)
+
+  // Alokasi: memberi label tujuan pada uang yang sudah ada (bukan pengeluaran).
+  const allocate = async (fundId: string, accountId: string, amount: number) => {
+    await fundService().setAllocation(fundId, { accountId, amount })
+    await refresh()
+  }
+
+  return {
+    summary,
+    isLoading,
+    funds,
+    emergencyFund,
+    sinkingFund,
+    unallocated,
+    netWorth,
+    goal,
+    refresh,
+    allocate,
+  }
+}
