@@ -181,9 +181,7 @@ function onTouchEnd(e: TouchEvent) {
 </script>
 
 <style scoped lang="scss">
-.card-wrapper {
-  padding: 0 15px;
-}
+
 
 /* Animasi Perpindahan Kartu Swipe */
 .bank-swipe-right-enter-active,

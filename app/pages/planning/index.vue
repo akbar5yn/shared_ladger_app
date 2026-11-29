@@ -7,7 +7,7 @@
 
     <!-- Tab internal, bukan route terpisah — satu tanggung jawab halaman
          agar tidak membanjiri bottom nav (dokumen §9). -->
-    <div class="flex gap-2 -mx-1 px-1 overflow-x-auto no-scrollbar" role="tablist">
+    <div class="flex gap-2 -mx-1 px-4 overflow-x-auto no-scrollbar" role="tablist">
       <button
         v-for="t in tabs" :key="t.id"
         type="button"
