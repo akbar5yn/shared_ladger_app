@@ -1,6 +1,6 @@
-import { apiFetch } from './http'
+import { apiFetch, unwrap } from './http'
 
-// Tipe fund & net worth sesuai target-aplikasi.md.
+// Tipe fund, budget, goal, dan advisor sesuai requirement/01-06.
 export type TFundType = 'living' | 'emergency' | 'sinking' | 'wealth'
 export type TAccountRole = 'operational' | 'safety' | 'wealth' | 'none'
 
@@ -70,13 +70,22 @@ export interface ILiability {
   createdAt: string
 }
 
+// Parameter periode dipakai konsisten oleh semua service.
+const periodQuery = (month?: number, year?: number) => {
+  const q = new URLSearchParams()
+  if (month) q.set('month', String(month))
+  if (year) q.set('year', String(year))
+  const qs = q.toString()
+  return qs ? `?${qs}` : ''
+}
+
 export const fundService = () => ({
   list(): Promise<IFund[]> {
-    return apiFetch('/funds', { method: 'GET' })
+    return unwrap(apiFetch('/funds', { method: 'GET' }))
   },
 
   ensureDefaults() {
-    return apiFetch('/funds/ensure-defaults', { method: 'POST' })
+    return unwrap(apiFetch('/funds/ensure-defaults', { method: 'POST' }))
   },
 
   create(payload: {
@@ -86,7 +95,7 @@ export const fundService = () => ({
     targetAmount?: number
     targetDate?: string
   }): Promise<IFund> {
-    return apiFetch('/funds', { method: 'POST', body: payload })
+    return unwrap(apiFetch('/funds', { method: 'POST', body: payload }))
   },
 
   update(
@@ -100,11 +109,11 @@ export const fundService = () => ({
       isActive: boolean
     }>,
   ): Promise<IFund> {
-    return apiFetch(`/funds/${id}`, { method: 'PATCH', body: payload })
+    return unwrap(apiFetch(`/funds/${id}`, { method: 'PATCH', body: payload }))
   },
 
   remove(id: string) {
-    return apiFetch(`/funds/${id}`, { method: 'DELETE' })
+    return unwrap(apiFetch(`/funds/${id}`, { method: 'DELETE' }))
   },
 
   // Alokasi bukan pengeluaran: hanya memberi label tujuan pada uang di akun.
@@ -112,28 +121,32 @@ export const fundService = () => ({
     fundId: string,
     payload: { accountId: string; amount: number; note?: string },
   ): Promise<IFundAllocation> {
-    return apiFetch(`/funds/${fundId}/allocations`, {
-      method: 'POST',
-      body: payload,
-    })
+    return unwrap(
+      apiFetch(`/funds/${fundId}/allocations`, {
+        method: 'POST',
+        body: payload,
+      }),
+    )
   },
 
   allocations(): Promise<IFundAllocation[]> {
-    return apiFetch('/funds/allocations', { method: 'GET' })
+    return unwrap(apiFetch('/funds/allocations', { method: 'GET' }))
   },
 
   logs(limit = 50) {
-    return apiFetch(`/funds/allocations/logs?limit=${limit}`, { method: 'GET' })
+    return unwrap(
+      apiFetch(`/funds/allocations/logs?limit=${limit}`, { method: 'GET' }),
+    )
   },
 })
 
 export const netWorthService = () => ({
   summary(): Promise<INetWorthSummary> {
-    return apiFetch('/net-worth', { method: 'GET' })
+    return unwrap(apiFetch('/net-worth', { method: 'GET' }))
   },
 
   liabilities(): Promise<ILiability[]> {
-    return apiFetch('/net-worth/liabilities', { method: 'GET' })
+    return unwrap(apiFetch('/net-worth/liabilities', { method: 'GET' }))
   },
 
   createLiability(payload: {
@@ -142,21 +155,32 @@ export const netWorthService = () => ({
     dueDate?: string
     note?: string
   }): Promise<ILiability> {
-    return apiFetch('/net-worth/liabilities', { method: 'POST', body: payload })
+    return unwrap(
+      apiFetch('/net-worth/liabilities', { method: 'POST', body: payload }),
+    )
   },
 
   updateLiability(
     id: string,
-    payload: Partial<{ name: string; amount: number; dueDate: string; note: string }>,
+    payload: Partial<{
+      name: string
+      amount: number
+      dueDate: string
+      note: string
+    }>,
   ): Promise<ILiability> {
-    return apiFetch(`/net-worth/liabilities/${id}`, {
-      method: 'PATCH',
-      body: payload,
-    })
+    return unwrap(
+      apiFetch(`/net-worth/liabilities/${id}`, {
+        method: 'PATCH',
+        body: payload,
+      }),
+    )
   },
 
   removeLiability(id: string) {
-    return apiFetch(`/net-worth/liabilities/${id}`, { method: 'DELETE' })
+    return unwrap(
+      apiFetch(`/net-worth/liabilities/${id}`, { method: 'DELETE' }),
+    )
   },
 })
 
@@ -190,19 +214,15 @@ export interface IBudgetUsageResponse {
 
 export const budgetService = () => ({
   list(month?: number, year?: number): Promise<IBudget[]> {
-    const q = new URLSearchParams()
-    if (month) q.set('month', String(month))
-    if (year) q.set('year', String(year))
-    const qs = q.toString()
-    return apiFetch(`/budgets${qs ? `?${qs}` : ''}`, { method: 'GET' })
+    return unwrap(
+      apiFetch(`/budgets${periodQuery(month, year)}`, { method: 'GET' }),
+    )
   },
 
   usage(month?: number, year?: number): Promise<IBudgetUsageResponse> {
-    const q = new URLSearchParams()
-    if (month) q.set('month', String(month))
-    if (year) q.set('year', String(year))
-    const qs = q.toString()
-    return apiFetch(`/budgets/usage${qs ? `?${qs}` : ''}`, { method: 'GET' })
+    return unwrap(
+      apiFetch(`/budgets/usage${periodQuery(month, year)}`, { method: 'GET' }),
+    )
   },
 
   create(payload: {
@@ -212,15 +232,18 @@ export const budgetService = () => ({
     amount: number
     periodType?: string
   }): Promise<IBudget> {
-    return apiFetch('/budgets', { method: 'POST', body: payload })
+    return unwrap(apiFetch('/budgets', { method: 'POST', body: payload }))
   },
 
-  update(id: string, payload: Partial<{ amount: number; isActive: boolean }>): Promise<IBudget> {
-    return apiFetch(`/budgets/${id}`, { method: 'PATCH', body: payload })
+  update(
+    id: string,
+    payload: Partial<{ amount: number; isActive: boolean }>,
+  ): Promise<IBudget> {
+    return unwrap(apiFetch(`/budgets/${id}`, { method: 'PATCH', body: payload }))
   },
 
   remove(id: string) {
-    return apiFetch(`/budgets/${id}`, { method: 'DELETE' })
+    return unwrap(apiFetch(`/budgets/${id}`, { method: 'DELETE' }))
   },
 })
 
@@ -236,17 +259,18 @@ export interface IFinancialGoal {
   startDate: string
   targetDate: string | null
   status: string
-  current?: number
-  progressPercent?: number | null
+  // Dihitung server dari Financial Net Worth, bukan disimpan.
+  current: number
+  progressPercent: number | null
 }
 
 export const goalService = () => ({
   list(): Promise<IFinancialGoal[]> {
-    return apiFetch('/goals', { method: 'GET' })
+    return unwrap(apiFetch('/goals', { method: 'GET' }))
   },
 
   ensureDefault() {
-    return apiFetch('/goals/ensure-default', { method: 'POST' })
+    return unwrap(apiFetch('/goals/ensure-default', { method: 'POST' }))
   },
 
   create(payload: {
@@ -255,18 +279,23 @@ export const goalService = () => ({
     metricType?: string
     targetDate?: string
   }): Promise<IFinancialGoal> {
-    return apiFetch('/goals', { method: 'POST', body: payload })
+    return unwrap(apiFetch('/goals', { method: 'POST', body: payload }))
   },
 
   update(
     id: string,
-    payload: Partial<{ name: string; targetAmount: number; targetDate: string; status: string }>,
+    payload: Partial<{
+      name: string
+      targetAmount: number
+      targetDate: string
+      status: string
+    }>,
   ): Promise<IFinancialGoal> {
-    return apiFetch(`/goals/${id}`, { method: 'PATCH', body: payload })
+    return unwrap(apiFetch(`/goals/${id}`, { method: 'PATCH', body: payload }))
   },
 
   remove(id: string) {
-    return apiFetch(`/goals/${id}`, { method: 'DELETE' })
+    return unwrap(apiFetch(`/goals/${id}`, { method: 'DELETE' }))
   },
 })
 
@@ -308,7 +337,18 @@ export interface IAdvisorRecommendation {
   suggestedAction: string
   evidence: Record<string, unknown>
   status: 'ACTIVE' | 'DISMISSED' | 'COMPLETED' | 'EXPIRED'
+  expiresAt: string | null
   createdAt: string
+}
+
+export interface IAdvisorEvaluation {
+  id: string
+  ruleCode: string
+  ruleVersion: number
+  snapshotId: string
+  status: 'MATCHED' | 'NOT_MATCHED' | 'SKIPPED' | 'ERROR'
+  evidence: Record<string, unknown>
+  evaluatedAt: string
 }
 
 export interface IAdvisorEvaluateResult {
@@ -320,50 +360,58 @@ export interface IAdvisorEvaluateResult {
 
 export const advisorService = () => ({
   overview(month?: number, year?: number): Promise<IAdvisorMetrics> {
-    const q = new URLSearchParams()
-    if (month) q.set('month', String(month))
-    if (year) q.set('year', String(year))
-    const qs = q.toString()
-    return apiFetch(`/advisor/overview${qs ? `?${qs}` : ''}`, { method: 'GET' })
+    return unwrap(
+      apiFetch(`/advisor/overview${periodQuery(month, year)}`, {
+        method: 'GET',
+      }),
+    )
   },
 
   metrics(month?: number, year?: number): Promise<IAdvisorMetrics> {
-    const q = new URLSearchParams()
-    if (month) q.set('month', String(month))
-    if (year) q.set('year', String(year))
-    const qs = q.toString()
-    return apiFetch(`/advisor/metrics${qs ? `?${qs}` : ''}`, { method: 'GET' })
+    return unwrap(
+      apiFetch(`/advisor/metrics${periodQuery(month, year)}`, { method: 'GET' }),
+    )
   },
 
   recommendations(status?: string): Promise<IAdvisorRecommendation[]> {
-    return apiFetch(
-      `/advisor/recommendations${status ? `?status=${status}` : ''}`,
-      { method: 'GET' },
+    return unwrap(
+      apiFetch(`/advisor/recommendations${status ? `?status=${status}` : ''}`, {
+        method: 'GET',
+      }),
     )
   },
 
   recommendation(id: string): Promise<IAdvisorRecommendation> {
-    return apiFetch(`/advisor/recommendations/${id}`, { method: 'GET' })
+    return unwrap(
+      apiFetch(`/advisor/recommendations/${id}`, { method: 'GET' }),
+    )
   },
 
   updateRecommendation(
     id: string,
     status: 'ACTIVE' | 'DISMISSED' | 'COMPLETED',
   ): Promise<IAdvisorRecommendation> {
-    return apiFetch(`/advisor/recommendations/${id}`, {
-      method: 'PATCH',
-      body: { status },
-    })
+    return unwrap(
+      apiFetch(`/advisor/recommendations/${id}`, {
+        method: 'PATCH',
+        body: { status },
+      }),
+    )
   },
 
-  history() {
-    return apiFetch('/advisor/history', { method: 'GET' })
+  history(): Promise<IAdvisorEvaluation[]> {
+    return unwrap(apiFetch('/advisor/history', { method: 'GET' }))
   },
 
   evaluate(month?: number, year?: number): Promise<IAdvisorEvaluateResult> {
-    return apiFetch('/advisor/evaluate', {
-      method: 'POST',
-      body: { month: month ? String(month) : undefined, year: year ? String(year) : undefined },
-    })
+    return unwrap(
+      apiFetch('/advisor/evaluate', {
+        method: 'POST',
+        body: {
+          month: month ? String(month) : undefined,
+          year: year ? String(year) : undefined,
+        },
+      }),
+    )
   },
 })

@@ -7,6 +7,13 @@
       <span v-if="isLoading" class="text-sm text-slate-400">memuat…</span>
     </div>
 
+    <!-- Gagal memuat: jangan tampilkan Rp0 seolah-olah saldo nol. -->
+    <div
+v-if="error" class="rounded-2xl p-3 text-sm"
+      :class="ui.isDark ? 'bg-rose-500/10 text-rose-300' : 'bg-rose-50 text-rose-600'">
+      {{ error }}
+    </div>
+
     <!-- Financial Net Worth = aset finansial pribadi − liabilitas.
          Saldo fund TIDAK ditambahkan (target-aplikasi.md §60). -->
     <div class="rounded-2xl p-4" :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
@@ -85,7 +92,13 @@ import type { TFundType } from '~/services/fund.service'
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-const { summary, isLoading, funds, unallocated, netWorth, goal } = useNetWorth()
+const { summary, isLoading, error, funds, unallocated, netWorth, goal, refresh } =
+  useNetWorth()
+
+// Konten drawer sudah ter-mount sejak awal (hanya posisinya yang di luar layar),
+// jadi watch(isOpen) di Drawer tidak cukup: kalau drawer tidak pernah dibuka,
+// panel ini akan tampil Rp0 padahal datanya ada. Muat langsung di sini.
+onMounted(refresh)
 
 const fundTypeLabel = (type: TFundType) => {
   const map: Record<TFundType, string> = {

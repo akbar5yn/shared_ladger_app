@@ -9,9 +9,11 @@ import {
 export const useNetWorth = () => {
   const summary = useState<INetWorthSummary | null>('netWorth_summary', () => null)
   const isLoading = useState<boolean>('netWorth_loading', () => false)
+  const error = useState<string | null>('netWorth_error', () => null)
 
   const refresh = async () => {
     isLoading.value = true
+    error.value = null
     try {
       // Fund default dibuat sekali kalau user belum punya (Living/Emergency/
       // Sinking/Wealth). Server mengabaikan kalau sudah ada.
@@ -19,6 +21,7 @@ export const useNetWorth = () => {
       summary.value = await netWorthService().summary()
     } catch (e) {
       console.error('Gagal memuat net worth', e)
+      error.value = 'Gagal memuat data kekayaan.'
     } finally {
       isLoading.value = false
     }
@@ -41,6 +44,7 @@ export const useNetWorth = () => {
   return {
     summary,
     isLoading,
+    error,
     funds,
     emergencyFund,
     sinkingFund,

@@ -6,8 +6,34 @@ import { getApiBase } from '~/composables/useApiBase'
 
 type ApiOptions = FetchOptions<'json'>
 
-export const apiFetch = async <T>(url: string, options: ApiOptions = {}) => {
+/**
+ * Envelope yang dipasang backend secara global:
+ *   sukses -> { success: true, data }
+ *   gagal  -> { success: false, message, errors }
+ */
+export interface IApiEnvelope<T> {
+  success: boolean
+  data: T
+  message?: string
+  errors?: Record<string, string[]>
+}
 
+/**
+ * Ambil `data` dari envelope.
+ *
+ * `apiFetch` mengembalikan envelope mentah (perilaku lama yang sudah dipakai
+ * banyak service), jadi service baru wajib membukanya di sini. Tanpa ini,
+ * pemanggil menerima `{success, data}` dan membaca `undefined` — persis bug
+ * yang membuat panel net worth menampilkan Rp0.
+ */
+export const unwrap = async <T>(
+  promise: Promise<unknown>,
+): Promise<T> => {
+  const res = (await promise) as IApiEnvelope<T>
+  return res?.data as T
+}
+
+export const apiFetch = async <T>(url: string, options: ApiOptions = {}) => {
   const { value } = await Preferences.get({ key: 'auth_token' })
   const token = value
 
