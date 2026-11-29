@@ -90,6 +90,17 @@ export function transactionService() {
           'x-account-id': accountId,
         },
       })
+    },
+
+    // Edit transaksi (dipakai halaman History). Saldo dikoreksi di server.
+    update(transactionId: string, payload: IManualTransactionPayload, accountId: string): Promise<IConfirmTransactionResponse> {
+      return apiFetch(`/transactions/${transactionId}`, {
+        method: 'PATCH',
+        body: payload,
+        headers: {
+          'x-account-id': accountId,
+        },
+      })
     }
   }
 }

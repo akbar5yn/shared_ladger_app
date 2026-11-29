@@ -160,6 +160,15 @@ class="font-bold text-sm" :class="item.type === 'income' ? 'text-green-600' : 't
                         }) }}
                       </p>
                     </div>
+
+                    <button
+type="button" class="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg active:scale-95"
+                      :class="ui.isDark
+                        ? 'bg-slate-800 text-slate-300'
+                        : 'bg-slate-100 text-slate-500'
+                        " aria-label="Edit transaksi" @click="openEdit(item)">
+                      <UIcon name="i-heroicons-pencil-square" class="text-base" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -176,6 +185,7 @@ class="font-bold text-sm" :class="item.type === 'income' ? 'text-green-600' : 't
 
     <ClientOnly>
       <ModalImport />
+      <EditTransactionModal />
       <ToastModal />
     </ClientOnly>
   </div>
@@ -185,6 +195,8 @@ class="font-bold text-sm" :class="item.type === 'income' ? 'text-green-600' : 't
 import DashboardHeader from "~/components/dashboard/DashboardHeader.vue";
 import ToastModal from "~/components/ui/modals/ToastModal.vue";
 import ModalImport from "~/components/ui/modals/ModalImport.vue";
+import EditTransactionModal from "~/components/dashboard/EditTransactionModal.vue";
+import { useEditTransaction } from "~/composables/useEditTransaction";
 import { notificationStorage } from "~/services/notificationStorage";
 import { useUIStore } from "~/stores/ui";
 import { useTransactionStore } from "~/stores/useTransactionStore";
@@ -227,7 +239,9 @@ const loadHistory = async () => {
 };
 
 // 3. EDIT HISTORY MODAL STATE
-// (removed: modal edit localStorage sudah tidak dipakai sejak migrasi backend)
+// Edit riwayat dikerjakan lewat backend (PATCH /transactions/:id) supaya saldo
+// akun ikut dikoreksi oleh server, bukan dihitung ulang di client.
+const { open: openEdit } = useEditTransaction()
 
 // 4. COMPUTED PROPERTIES
 // Pengelompokan riwayat berdasarkan tanggal (terbaru di atas).
