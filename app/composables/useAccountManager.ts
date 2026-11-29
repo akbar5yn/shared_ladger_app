@@ -2,6 +2,7 @@ import { transactionService } from '~/services/transaction.service'
 import { useBankObserver } from '~/composables/useBankObserver'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
+import { isProductionBuild } from '~/utils/app-env'
 
 // Daftar bank yang didukung backend (nama akun harus mengandung keyword ini,
 // cek detectBank di backend: aladin, bca, bni, telegram).
@@ -9,18 +10,34 @@ export interface ISupportedBank {
     name: string // keyword untuk backend (account.name)
     label: string // teks yang ditampilkan ke user
     icon: string
+    // Sumber testing (telegram). Disembunyikan di build production karena
+    // notifikasi chat bisa dipakai memalsukan transaksi. Backend juga menolak
+    // ingest dari bank ini saat NODE_ENV=production.
+    isTest?: boolean
 }
 
-export const SUPPORTED_BANKS: ISupportedBank[] = [
-    { name: 'telegram', label: 'Telegram', icon: 'i-heroicons-paper-airplane' },
+const ALL_BANKS: ISupportedBank[] = [
+    { name: 'telegram', label: 'Telegram', icon: 'i-heroicons-paper-airplane', isTest: true },
     { name: 'aladin', label: 'Aladin', icon: 'i-heroicons-banknotes' },
     { name: 'bca', label: 'BCA', icon: 'i-heroicons-building-library' },
     { name: 'bni', label: 'BNI', icon: 'i-heroicons-building-office-2' },
 ]
 
+// Production: tanpa sumber testing. Staging/dev: tetap ada untuk pengujian.
+export const SUPPORTED_BANKS: ISupportedBank[] = ALL_BANKS.filter(
+    (bank) => !(bank.isTest && isProductionBuild),
+)
+
+// Nama yang cocok dengan sumber testing (dipakai untuk menolak input manual).
+const isTestBankName = (name: string): boolean =>
+    ALL_BANKS.some(
+        (bank) => bank.isTest && name.toLowerCase().includes(bank.name),
+    )
+
 export const useAccountManager = () => {
     const isOpen = useState<boolean>('accountManager_isOpen', () => false)
     const isCreating = useState<boolean>('accountManager_isCreating', () => false)
+    const { notifyError } = useNotifier()
 
     const bankStore = useBankStore()
     const transactionStore = useTransactionStore()
@@ -35,6 +52,13 @@ export const useAccountManager = () => {
         bankStore.accounts.some((a) => a.name.toLowerCase().includes(name.toLowerCase()))
 
     const createOne = async (name: string) => {
+        // Jaga-jaga: di production nama sumber testing tidak boleh dibuat,
+        // termasuk lewat input "Akun Lainnya".
+        if (isProductionBuild && isTestBankName(name)) {
+            notifyError('Sumber ini tidak tersedia di production', 'error')
+            return
+        }
+
         try {
             await createAccount(name)
         } catch {

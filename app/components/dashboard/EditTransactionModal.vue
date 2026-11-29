@@ -1,15 +1,21 @@
 <template>
   <UModal
     v-model:open="isOpen"
-    :ui="{ content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden' }"
+    :ui="{
+      /* dvh mengikuti keyboard: modal dibatasi tinggi layar yang tersisa dan
+         isinya bisa digulir, jadi semua field tetap terjangkau saat keyboard
+         terbuka. Tanpa max-height + overflow, isi terpotong dan tidak bisa
+         di-scroll. */
+      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col',
+    }"
   >
     <template #content>
       <UCard
         :ui="{
-          root: `border-none shadow-2xl ${ui.isDark ? 'bg-slate-900' : 'bg-white'}`,
-          header: `px-6 py-5 border-b ${ui.isDark ? 'bg-slate-800/40 border-slate-800' : 'bg-gray-50 border-gray-100'}`,
-          body: 'p-5',
-          footer: `px-6 py-4 border-none ${ui.isDark ? 'bg-slate-800/40' : 'bg-gray-50'}`,
+          root: `border-none shadow-2xl flex flex-col min-h-0 ${ui.isDark ? 'bg-slate-900' : 'bg-white'}`,
+          header: `px-6 py-5 border-b shrink-0 ${ui.isDark ? 'bg-slate-800/40 border-slate-800' : 'bg-gray-50 border-gray-100'}`,
+          body: 'p-5 overflow-y-auto min-h-0',
+          footer: `px-6 py-4 border-none shrink-0 ${ui.isDark ? 'bg-slate-800/40' : 'bg-gray-50'}`,
         }"
       >
         <template #header>
