@@ -2,10 +2,10 @@
   <section id="navigation-wrapper" class="navigation-wrapper">
     <div id="nav-container" class="nav-container flex justify-center overflow-x-auto pb-4 no-scrollbar">
       <div
-v-for="menu in menus" :key="menu.name" class="nav-item flex flex-col items-center gap-2 min-w-[70px]"
+        v-for="menu in menus" :key="menu.name" class="nav-item flex flex-col items-center gap-2 min-w-[70px]"
         @click="setActive(menu.name)">
         <div
-          class="icon-box flex items-center border justify-center w-14 h-14 rounded-2xl transition-all duration-300 active:scale-90"
+          class="icon-box relative flex items-center border justify-center w-14 h-14 rounded-2xl transition-all duration-300 active:scale-90"
           :class="[
             {
               'border-gray-500/50 glasses-nav': !isDark && activeMenu !== menu.name,
@@ -18,17 +18,24 @@ v-for="menu in menus" :key="menu.name" class="nav-item flex flex-col items-cente
               : '',
           ]">
           <UIcon
-:name="menu.icon" class="text-2xl transition-all duration-300" :class="[
-            {
-              'font-light': isDark,
-              'text-amber-500': activeMenu === menu.name,
-            },
-          ]" />
+            :name="menu.icon" class="text-2xl transition-all duration-300" :class="[
+              {
+                'font-light': isDark,
+                'text-amber-500': activeMenu === menu.name,
+              },
+            ]" />
+
+          <!-- Badge antrean: jumlah notifikasi yang belum dicatat. -->
+          <span
+            v-if="menu.section === 'pending' && pendingCount > 0"
+            class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+            {{ pendingCount }}
+          </span>
         </div>
         <span
-class="text-xs font-medium transition-all duration-300" :class="[
-          { 'text-slate-300': isDark, 'text-amber-500': activeMenu === menu.name },
-        ]">
+          class="text-xs font-medium transition-all duration-300" :class="[
+            { 'text-slate-300': isDark, 'text-amber-500': activeMenu === menu.name },
+          ]">
           {{ menu.name }}
         </span>
       </div>
@@ -50,26 +57,39 @@ class="text-xs font-medium transition-all duration-300" :class="[
 
 <script setup lang="ts">
 import { useUIStore } from "~/stores/ui";
+import { useTransactionStore } from "~/stores/useTransactionStore";
 import { useDrawerActions } from "~/composables/drawer/useDrawerActions";
 import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
 import { useHistoryLoader } from "~/composables/drawer/useHistoryLoader";
 
 const ui = useUIStore();
+const transactionStore = useTransactionStore();
 const { handleLogout } = useDrawerActions()
 const { openSection, activeSection } = useDrawerUI()
 const { loadHistory } = useHistoryLoader()
 
-// Navigasi menentukan ISI drawer: Home -> ringkasan, History -> riwayat.
+// Navigasi menentukan ISI drawer, satu bagian sekaligus:
+//   Beranda -> saldo, arus kas, transaksi terakhir, advisor
+//   Masuk   -> antrean notifikasi yang belum dicatat
+//   Riwayat -> transaksi yang sudah tercatat
 const menus = [
-  { name: "Home", icon: "i-heroicons-home", section: "home" as const },
-  { name: "History", icon: "i-heroicons-clock", section: "history" as const },
+  { name: "Beranda", icon: "i-heroicons-home", section: "home" as const },
+  { name: "Masuk", icon: "i-heroicons-inbox-arrow-down", section: "pending" as const },
+  { name: "Riwayat", icon: "i-heroicons-clock", section: "history" as const },
 ];
 
-// Menu aktif mengikuti section drawer, bukan path route (karena Home & History
-// sama-sama berada di /dashboard).
-const activeMenu = computed(() =>
-  activeSection.value === "history" ? "History" : "Home",
-);
+const pendingCount = computed(() => {
+  const list = transactionStore.pendingOfTransactions
+  return Array.isArray(list) ? list.length : 0
+})
+
+// Menu aktif mengikuti section drawer, bukan path route (karena semua bagian
+// berada di /dashboard).
+const activeMenu = computed(() => {
+  if (activeSection.value === "pending") return "Masuk";
+  if (activeSection.value === "history") return "Riwayat";
+  return "Beranda";
+});
 
 const isDark = computed(() => ui.isDark);
 
@@ -77,14 +97,14 @@ const setActive = async (name: string) => {
   const menu = menus.find((m) => m.name === name);
   if (!menu) return;
 
-  if (name === "Home") {
-    // Ringkasan tidak butuh fetch tambahan; datanya sudah ada di store.
-    await openSection("home");
+  if (menu.section === "history") {
+    // Riwayat butuh data lengkap; muat dulu sebelum drawer dibuka lagi.
+    await openSection("history", loadHistory);
     return;
   }
 
-  // Riwayat: muat dulu sebelum drawer dibuka lagi.
-  await openSection("history", loadHistory);
+  // Beranda & Masuk memakai data yang sudah ada di store.
+  await openSection(menu.section);
 };
 </script>
 

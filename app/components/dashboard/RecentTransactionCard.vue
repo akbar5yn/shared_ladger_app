@@ -1,8 +1,10 @@
 <template>
   <!-- Tanpa pembungkus card: daftar transaksi masuk tampil langsung di atas
-       background halaman, jadi lebih lega dan tidak dobel dengan kartu saldo. -->
-  <div class="card-wrapper">
-    <div class="w-full mb-6">
+       background halaman, jadi lebih lega dan tidak dobel dengan kartu saldo.
+       `embedded` dipakai saat komponen ini menjadi section drawer (tanpa
+       gutter halaman, karena drawer sudah punya padding sendiri). -->
+  <div :class="embedded ? '' : 'card-wrapper'">
+    <div class="w-full" :class="embedded ? '' : 'mb-6'">
       <div class="flex items-center justify-between mb-3">
         <div>
           <p class="text-[10px] uppercase tracking-widest font-bold" :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
@@ -35,8 +37,9 @@
       <div v-else-if="pending.length === 0" class="py-8 flex flex-col items-center gap-2 text-center">
         <UIcon name="i-heroicons-inbox" class="text-3xl text-slate-300" />
         <p class="text-xs italic text-slate-400">Belum ada notifikasi transaksi masuk.</p>
-        <p class="text-[10px] text-slate-400 max-w-[220px] leading-relaxed">
-          Notifikasi dari bank akan muncul di sini untuk kamu catat.
+        <p class="text-[10px] text-slate-400 max-w-[240px] leading-relaxed">
+          Notifikasi dari aplikasi bank di HP akan muncul di sini untuk kamu catat.
+          Kalau sedang memakai versi web, penangkapan notifikasi memang tidak tersedia.
         </p>
       </div>
 
@@ -126,7 +129,9 @@
         </div>
       </div>
 
+      <!-- Tombol ini hanya relevan di dashboard, bukan saat sudah di drawer. -->
       <button
+        v-if="!embedded"
         type="button"
         class="mt-3 w-full py-2 rounded-xl text-[11px] font-bold transition active:scale-[0.98]"
         :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
@@ -150,6 +155,9 @@ import { useBankObserver } from '~/composables/useBankObserver'
 import { transactionService } from '~/services/transaction.service'
 import type { IDataTransaction, IDynamicOption } from '~/types/ITransaction'
 
+// Saat dipakai sebagai section drawer, gutter halaman tidak dipakai.
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const ui = useUIStore()
 const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
@@ -160,8 +168,8 @@ const { openDrawer } = useDrawerUI()
 const { notifySuccess, notifyError } = useNotifier()
 const { getAccount, getPendingTransaction } = useBankObserver()
 
-// Yang tampil di dashboard = notifikasi yang BELUM dicatat.
-// Riwayat yang sudah tercatat ada di drawer.
+// Yang tampil di section ini = notifikasi yang BELUM dicatat.
+// Riwayat yang sudah tercatat ada di section History.
 const pending = computed(() => {
   const list = Array.isArray(transactionStore.pendingOfTransactions)
     ? transactionStore.pendingOfTransactions

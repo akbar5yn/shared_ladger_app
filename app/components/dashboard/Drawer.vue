@@ -137,14 +137,18 @@ class="text-sm font-semibold text-rose-600 dark:text-rose-400 transition-colors 
           </div>
         </div>
 
-        <!-- Home: ringkasan kekayaan + budget bulanan + advisor -->
+        <!-- Navigasi mengubah ISI drawer, satu bagian sekaligus. -->
         <template v-if="activeSection === 'home'">
+          <DrawerRecent class="mb-6" />
           <DrawerNetWorth class="mb-6" />
           <DrawerSummary class="mb-6" />
           <DrawerAdvisor />
         </template>
 
-        <!-- History: riwayat transaksi saja -->
+        <!-- Antrean notifikasi yang belum dicatat -->
+        <RecentTransactionCard v-else-if="activeSection === 'pending'" embedded />
+
+        <!-- Riwayat transaksi saja -->
         <DrawerHistory v-else />
       </slot>
     </div>
@@ -193,6 +197,8 @@ import TransferModal from './TransferModal.vue'
 import DrawerSummary from './drawer/DrawerSummary.vue'
 import DrawerNetWorth from './drawer/DrawerNetWorth.vue'
 import DrawerAdvisor from './drawer/DrawerAdvisor.vue'
+import DrawerRecent from './drawer/DrawerRecent.vue'
+import RecentTransactionCard from './RecentTransactionCard.vue'
 import DrawerHistory from './drawer/DrawerHistory.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
 

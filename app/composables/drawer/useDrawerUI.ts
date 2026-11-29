@@ -124,9 +124,10 @@ export const useDrawerUI = () => {
 
     // Section aktif di dalam drawer. Drawer adalah wadah; navigasi yang
     // menentukan ISINYA (bukan menumpuk semua section lalu di-scroll).
-    //   home    -> Summary of Monthly + advisor
-    //   history -> Riwayat transaksi saja
-    const activeSection = useState<'home' | 'history'>('drawer_activeSection', () => 'home');
+    //   home    -> saldo, arus kas bulan ini, transaksi terakhir, advisor
+    //   pending -> notifikasi masuk yang belum dicatat (antrean)
+    //   history -> riwayat transaksi yang sudah tercatat
+    const activeSection = useState<'home' | 'pending' | 'history'>('drawer_activeSection', () => 'home');
 
     // True selama perpindahan section (turun -> ganti isi -> naik). Dipakai UI
     // untuk memblokir interaksi dan menampilkan skeleton, supaya user tidak
@@ -136,7 +137,7 @@ export const useDrawerUI = () => {
     // Pindah section: tutup drawer -> ganti isi (muat data bila perlu) ->
     // buka lagi. Jadi terlihat drawer "berpindah konten", bukan diam.
     const openSection = async (
-        section: 'home' | 'history',
+        section: 'home' | 'pending' | 'history',
         load?: () => Promise<void>,
     ) => {
         // Section yang sama & drawer sudah terbuka: tidak perlu animasi.

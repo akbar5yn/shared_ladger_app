@@ -8,9 +8,11 @@
 
           <div v-else key="content" class="flex flex-col gap-2">
             <BalanceCard id="balance-card" />
-            <!-- Satu-satunya konten di luar drawer: notifikasi masuk yang
-                 belum dicatat. Riwayat & ringkasan ada di dalam drawer. -->
-            <RecentTransactionCard id="recent-card" />
+            <!-- Di luar drawer hanya banner tipis, dan itu pun hanya muncul
+                 kalau ada notifikasi menunggu. Kalau kosong, ruangnya hilang
+                 supaya halaman tidak terasa kosong melompong. Antrean penuh
+                 ada di drawer bagian "Masuk". -->
+            <PendingBanner id="pending-banner" />
           </div>
         </Transition>
       </ClientOnly>
@@ -26,7 +28,7 @@
 
 <script setup lang="ts">
 import BalanceCard from "~/components/dashboard/BalanceCard.vue";
-import RecentTransactionCard from "~/components/dashboard/RecentTransactionCard.vue";
+import PendingBanner from "~/components/dashboard/PendingBanner.vue";
 import ToastModal from "~/components/ui/modals/ToastModal.vue";
 import CreateAccountModal from "~/components/dashboard/CreateAccountModal.vue";
 import { useBankStore } from "~/stores/banks";
