@@ -104,11 +104,45 @@ export interface IMonthlyAdvisorData {
 }
 
 export interface IDataAccount {
-  id: string,
-  userId: number,
-  name: string,
-  balance: number,
+  id: string
+  userId: number
+  name: string
+  balance: number
+  // Metadata akun (Tahap 1): tipe, pemisahan pribadi/bisnis, saldo awal.
+  institution?: string | null
+  accountType?: TAccountType
+  ownerScope?: TOwnerScope
+  currency?: string
+  openingBalance?: number
+  isActive?: boolean
   createdAt: Date
+}
+
+export type TAccountType =
+  | 'bank'
+  | 'cash'
+  | 'e_wallet'
+  | 'investment'
+  | 'business'
+  | 'other'
+
+export type TOwnerScope = 'personal' | 'business'
+
+export interface ICreateAccountPayload {
+  name: string
+  institution?: string
+  accountType?: TAccountType
+  ownerScope?: TOwnerScope
+  openingBalance?: number
+}
+
+// Transfer antar akun: bukan income/expense (skill-ladger.md prinsip #3).
+export interface ITransferPayload {
+  fromAccountId: string
+  toAccountId: string
+  amount: number
+  description?: string
+  transactionDate?: string
 }
 
 // Response dari GET /transactions/confirmed (riwayat transaksi terkonfirmasi).

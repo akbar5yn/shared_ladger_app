@@ -82,13 +82,24 @@ v-model="customName" placeholder="Misal: Dana, Gopay, OVO"
                                     base: `h-10 rounded-xl text-md border border-gray-800 focus:border-gray-500 ring-0 focus:ring-0 transition-all focus-visible:ring-0 ${ui.isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-900'
                                         }`,
                                 }" class="flex-1" @keyup.enter="createCustom" />
-                            <UButton
-color="warning" label="Buat" :loading="isCreating" :disabled="!customName.trim()"
-                                class="rounded-xl font-bold h-10 px-4" @click="createCustom" />
                         </div>
-                        <p class="text-[10px] text-slate-400 leading-relaxed">
+
+                        <!-- Saldo awal: penting agar angka dasar tidak mulai dari 0
+                             dan net worth bisa diukur (skill-ladger.md §3). -->
+                        <UInput
+v-model="customOpeningBalance" placeholder="Saldo awal (opsional), mis. 500.000"
+                            inputmode="numeric" icon="i-heroicons-banknotes" :ui="{
+                                base: `h-10 rounded-xl text-md border border-gray-800 focus:border-gray-500 ring-0 focus:ring-0 transition-all focus-visible:ring-0 ${ui.isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-900'
+                                    }`,
+                            }" class="w-full" />
+
+                        <UButton
+color="warning" label="Buat Akun" :loading="isCreating" :disabled="!customName.trim()"
+                            class="rounded-xl font-bold h-10" block @click="createCustom" />
+
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
                             Catatan: akun ini bisa dibuat untuk tracking saldo manual. Auto-ingest notifikasi
-                            hanya berjalan untuk Telegram, Aladin, BCA, dan BNI.
+                            hanya berjalan untuk sumber yang didukung.
                         </p>
                     </div>
                 </div>
@@ -121,11 +132,25 @@ const accountManager = useAccountManager()
 const { isOpen, isCreating } = accountManager
 
 const customName = ref('')
+const customOpeningBalance = ref('')
+
+// Input teks -> angka rupiah (hanya digit, abaikan titik/koma).
+const parseAmount = (raw: string): number => {
+    const digits = raw.replace(/\D/g, '')
+    return digits ? Number(digits) : 0
+}
 
 const createCustom = async () => {
     const name = customName.value.trim()
     if (!name) return
-    await accountManager.createOne(name)
+
+    const openingBalance = parseAmount(customOpeningBalance.value)
+
+    await accountManager.createOne(name, {
+        openingBalance: openingBalance > 0 ? openingBalance : undefined,
+    })
+
     customName.value = ''
+    customOpeningBalance.value = ''
 }
 </script>

@@ -1,6 +1,6 @@
 import type { TBankNotificationPayload } from '~/types/INotification';
 import { apiFetch } from './http'
-import type { IConfirmTransaction, IConfirmTransactionResponse, IDataAccountResponse, IDataTransactionResponse, IDeletePendingResponse, IHistoryResponse, IIngestTransactionResponse, IManualTransactionPayload, IMonthlyAdvisorResponse, IMonthlySummaryResponse } from '~/types/ITransaction'
+import type { IConfirmTransaction, IConfirmTransactionResponse, ICreateAccountPayload, IDataAccountResponse, IDataTransactionResponse, IDeletePendingResponse, IHistoryResponse, IIngestTransactionResponse, IManualTransactionPayload, IMonthlyAdvisorResponse, IMonthlySummaryResponse, ITransferPayload } from '~/types/ITransaction'
 export function transactionService() {
   return {
     ingest(payload: TBankNotificationPayload): Promise<IIngestTransactionResponse> {
@@ -16,10 +16,28 @@ export function transactionService() {
       })
     },
 
-    createAccount(name: string): Promise<IDataAccountResponse> {
+    // Pembuatan akun kini menerima metadata (tipe, scope) dan saldo awal.
+    createAccount(payload: ICreateAccountPayload): Promise<IDataAccountResponse> {
       return apiFetch('/accounts', {
         method: 'POST',
-        body: { name },
+        body: payload,
+      })
+    },
+
+    // Rekonsiliasi: samakan saldo dengan kenyataan; server mencatat selisih
+    // sebagai transaksi adjustment.
+    reconcileAccount(accountId: string, actualBalance: number, note?: string) {
+      return apiFetch(`/accounts/${accountId}/reconcile`, {
+        method: 'POST',
+        body: { actualBalance, note },
+      })
+    },
+
+    // Transfer antar akun sendiri. Tidak dihitung sebagai income/expense.
+    transfer(payload: ITransferPayload): Promise<IConfirmTransactionResponse> {
+      return apiFetch('/transactions/transfer', {
+        method: 'POST',
+        body: payload,
       })
     },
 

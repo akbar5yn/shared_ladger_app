@@ -3,6 +3,7 @@ import { useBankObserver } from '~/composables/useBankObserver'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { isProductionBuild } from '~/utils/app-env'
+import type { TAccountType, TOwnerScope } from '~/types/ITransaction'
 
 // Daftar bank yang didukung backend (nama akun harus mengandung keyword ini,
 // cek detectBank di backend: aladin, bca, bni, telegram).
@@ -51,7 +52,10 @@ export const useAccountManager = () => {
     const isCreated = (name: string): boolean =>
         bankStore.accounts.some((a) => a.name.toLowerCase().includes(name.toLowerCase()))
 
-    const createOne = async (name: string) => {
+    const createOne = async (
+        name: string,
+        options: { openingBalance?: number; accountType?: TAccountType; ownerScope?: TOwnerScope } = {},
+    ) => {
         // Jaga-jaga: di production nama sumber testing tidak boleh dibuat,
         // termasuk lewat input "Akun Lainnya".
         if (isProductionBuild && isTestBankName(name)) {
@@ -60,11 +64,28 @@ export const useAccountManager = () => {
         }
 
         try {
-            await createAccount(name)
+            await createAccount({
+                name,
+                ...options,
+            })
         } catch {
             // abaikan kalau sudah ada / gagal, akan diverifikasi via refreshAccount
         } finally {
             await refreshAccount()
+        }
+    }
+
+    // Rekonsiliasi saldo akun: server mencatat selisih sebagai adjustment.
+    const reconcile = async (accountId: string, actualBalance: number, note?: string) => {
+        isCreating.value = true
+        try {
+            await transactionService().reconcileAccount(accountId, actualBalance, note)
+            await refreshAccount()
+        } catch (e) {
+            console.error('Reconcile error', e)
+            notifyError('Gagal menyesuaikan saldo', 'error')
+        } finally {
+            isCreating.value = false
         }
     }
 
@@ -88,5 +109,5 @@ export const useAccountManager = () => {
         }
     }
 
-    return { isOpen, isCreating, open, close, isCreated, createOne, createSelected, refreshAccount, SUPPORTED_BANKS }
+    return { isOpen, isCreating, open, close, isCreated, createOne, createSelected, refreshAccount, reconcile, SUPPORTED_BANKS }
 }

@@ -117,6 +117,12 @@ class="text-lg font-bold transition-colors duration-700"
           </h2>
           <div class="flex items-center gap-2">
             <button
+class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 transition-colors flex items-center gap-1 active:scale-95"
+              @click="openTransfer()">
+              Transfer
+              <UIcon name="i-heroicons-arrows-right-left" class="text-sm" />
+            </button>
+            <button
 class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 transition-colors flex items-center gap-1 active:scale-95"
               @click="openManualTransaction('income')">
               Income
@@ -145,6 +151,9 @@ class="text-sm font-semibold text-rose-600 dark:text-rose-400 transition-colors 
     <!-- Edit riwayat: dipakai tombol pensil di DrawerHistory -->
     <EditTransactionModal />
 
+    <!-- Transfer antar akun (bukan income/expense) -->
+    <TransferModal />
+
     <ConfirmModal />
   </section>
 
@@ -171,8 +180,10 @@ class="text-sm font-semibold text-rose-600 dark:text-rose-400 transition-colors 
 import { useUIStore } from '~/stores/ui'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 import { useManualTransaction } from '~/composables/useManualTransaction'
+import { useTransferModal } from '~/composables/useTransferModal'
 import ManualTransactionModal from './ManualTransactionModal.vue'
 import EditTransactionModal from './EditTransactionModal.vue'
+import TransferModal from './TransferModal.vue'
 import DrawerSummary from './drawer/DrawerSummary.vue'
 import DrawerHistory from './drawer/DrawerHistory.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
@@ -209,6 +220,9 @@ const {
 
 // Tombol Income/Expense di header drawer membuka modal transaksi manual.
 const { open: openManualTransaction } = useManualTransaction()
+
+// Tombol Transfer membuka modal pindah dana antar akun.
+const { open: openTransfer } = useTransferModal()
 
 /**
  * ANCHOR 5. WATCHERS & LIFECYCLE
