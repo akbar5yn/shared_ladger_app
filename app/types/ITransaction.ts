@@ -28,19 +28,29 @@ export interface IDynamicOption {
   type: 'income' | 'expense'
 }
 
+export interface ITransferCandidate {
+  counterpartId: string
+  counterpartAccountId: string
+  counterpartAccountName: string
+  counterpartTitle: string
+}
+
 export interface IDataTransaction {
   id: string
   accountId: string
   title: string
   description: string
   amount: number
-  type: 'income' | 'expense'
+  type: 'income' | 'expense' | 'transfer' | 'adjustment'
   category: TCategory | null
   status: 'pending' | 'confirmed'
   transactionDate: Date
   createdAt: Date
   updatedAt: Date
   dynamicOptions?: IDynamicOption[]
+  // Diisi server untuk pending yang punya pasangan nominal sama (diduga
+  // transfer antar rekening sendiri).
+  transferCandidate?: ITransferCandidate | null
 }
 
 

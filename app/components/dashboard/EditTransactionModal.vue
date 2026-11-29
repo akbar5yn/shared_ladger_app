@@ -180,7 +180,9 @@ watch(
     if (!open || !target.value) return
     const t = target.value
 
-    form.type = t.type
+    // Transfer/adjustment tidak bisa diedit lewat form ini (bukan
+    // income/expense); abaikan supaya tipe form tetap valid.
+    form.type = t.type === 'income' || t.type === 'expense' ? t.type : 'expense'
     form.title = t.title ?? ''
     form.description = t.description ?? ''
     form.amount = Number(t.amount) || 0

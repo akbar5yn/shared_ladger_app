@@ -41,6 +41,14 @@ export function transactionService() {
       })
     },
 
+    // Tandai dua pending (keluar + masuk) sebagai transfer antar rekening.
+    convertPairToTransfer(outgoingId: string, incomingId: string) {
+      return apiFetch('/transactions/transfer/from-pair', {
+        method: 'POST',
+        body: { outgoingId, incomingId },
+      })
+    },
+
     // Transaksi manual (bukan dari notifikasi bank): langsung confirmed dan
     // mengubah saldo akun di server.
     createManual(payload: IManualTransactionPayload, accountId: string): Promise<IConfirmTransactionResponse> {

@@ -132,7 +132,11 @@ export const useTransactionStore = defineStore('transaction', {
 
       this.history.unshift(confirmedTx)
 
-      this.updateActualBalance(tx.amount, tx.type)
+      // Transfer/adjustment bukan income/expense, jadi tidak menggeser saldo
+      // lokal dengan cara yang sama (server yang menghitung).
+      if (tx.type === 'income' || tx.type === 'expense') {
+        this.updateActualBalance(tx.amount, tx.type)
+      }
     },
 
     async setMonthlyAdvisor(payload: IMonthlyAdvisorData) {

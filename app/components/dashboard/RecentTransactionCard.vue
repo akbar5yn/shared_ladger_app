@@ -82,6 +82,35 @@
             {{ item.description }}
           </p>
 
+          <!-- Ada pasangan nominal sama di akun lain: mungkin ini transfer
+               antar rekening sendiri, bukan pengeluaran. -->
+          <div
+            v-if="item.transferCandidate && !dismissed.has(item.id)"
+            class="rounded-xl p-2.5 flex flex-col gap-2"
+            :class="ui.isDark ? 'bg-indigo-500/10' : 'bg-indigo-50'">
+            <p class="text-xs leading-relaxed" :class="ui.isDark ? 'text-indigo-300' : 'text-indigo-700'">
+              Ada dana masuk dengan nominal sama di
+              <span class="font-bold">{{ item.transferCandidate.counterpartAccountName }}</span>.
+              Mungkin ini pindah dana antar rekening sendiri?
+            </p>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="flex-1 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition"
+                :class="ui.isDark ? 'bg-indigo-500 text-white' : 'bg-indigo-600 text-white'"
+                @click="markAsTransfer(item)">
+                Ya, pindah dana
+              </button>
+              <button
+                type="button"
+                class="flex-1 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition"
+                :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-white text-slate-600'"
+                @click="dismissPair(item.id)">
+                Bukan
+              </button>
+            </div>
+          </div>
+
           <!-- Pilih kategori -> transaksi langsung dicatat -->
           <div
             class="flex flex-wrap gap-1.5 border-t pt-2"
@@ -116,6 +145,9 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { formatDate, formatTime } from '~/utils/format-helper'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
+import { useNotifier } from '~/composables/useNotifier'
+import { useBankObserver } from '~/composables/useBankObserver'
+import { transactionService } from '~/services/transaction.service'
 import type { IDataTransaction, IDynamicOption } from '~/types/ITransaction'
 
 const ui = useUIStore()
@@ -125,6 +157,8 @@ const transactionStore = useTransactionStore()
 // Validasi/buang notifikasi memakai aksi drawer yang sudah ada.
 const { handleFinalConfirm, deleteTransaction } = useDrawerActions()
 const { openDrawer } = useDrawerUI()
+const { notifySuccess, notifyError } = useNotifier()
+const { getAccount, getPendingTransaction } = useBankObserver()
 
 // Yang tampil di dashboard = notifikasi yang BELUM dicatat.
 // Riwayat yang sudah tercatat ada di drawer.
@@ -144,6 +178,29 @@ const confirm = (item: IDataTransaction, opt: IDynamicOption) => {
     { id: item.id, category: opt.value, type: opt.type },
     item.accountId,
   )
+}
+
+// User menolak saran: sembunyikan tawaran untuk baris ini saja (tanpa ubah data).
+const dismissed = ref<Set<string>>(new Set())
+const dismissPair = (id: string) => {
+  dismissed.value = new Set(dismissed.value).add(id)
+}
+
+// Tandai dua pending sebagai transfer antar rekening sendiri.
+const markAsTransfer = async (item: IDataTransaction) => {
+  const pair = item.transferCandidate
+  if (!pair) return
+
+  try {
+    await transactionService().convertPairToTransfer(item.id, pair.counterpartId)
+    await getAccount()
+    // Muat ulang pending + riwayat akun aktif.
+    await getPendingTransaction(item.accountId)
+    notifySuccess('Ditandai sebagai pindah dana', 'success')
+  } catch (e) {
+    console.error('Convert pair error', e)
+    notifyError('Gagal menandai pindah dana', 'error')
+  }
 }
 
 // Warna tombol kategori (sama seperti yang dipakai di drawer).
