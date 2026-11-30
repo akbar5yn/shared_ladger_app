@@ -130,6 +130,7 @@ import {
   INCOME_CATEGORIES,
 } from '~/composables/useManualTransaction'
 import type { TCategory } from '~/types/ITransaction'
+import { formatThousands, normalizeDigits } from '~/utils/amount'
 
 const ui = useUIStore()
 const { isOpen, isSaving, target, close, save } = useEditTransaction()
@@ -198,9 +199,9 @@ watch(
 )
 
 watch(amountInput, (raw) => {
-  const digits = raw.replace(/\D/g, '')
+  const digits = normalizeDigits(raw)
   form.amount = digits ? Number(digits) : 0
-  const pretty = digits ? Number(digits).toLocaleString('id-ID') : ''
+  const pretty = formatThousands(digits)
   if (pretty !== raw) amountInput.value = pretty
 })
 

@@ -134,6 +134,7 @@ import { useBankStore } from '~/stores/banks'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import type { TCategory } from '~/types/ITransaction'
+import { formatThousands, normalizeDigits } from '~/utils/amount'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -225,12 +226,12 @@ const openCategoryPicker = () => {
   })
 }
 
-// Sinkronkan input teks -> angka (hanya digit, buang titik/koma/spasi).
+// Sinkronkan input teks -> angka memakai helper bersama (satu sumber format
+// untuk seluruh aplikasi, supaya input nominal tidak berbeda antar layar).
 watch(amountInput, (raw) => {
-  const digits = raw.replace(/\D/g, '')
+  const digits = normalizeDigits(raw)
   form.amount = digits ? Number(digits) : 0
-  // Tampilkan kembali dengan pemisah ribuan saat mengetik.
-  const pretty = digits ? Number(digits).toLocaleString('id-ID') : ''
+  const pretty = formatThousands(digits)
   if (pretty !== raw) amountInput.value = pretty
 })
 

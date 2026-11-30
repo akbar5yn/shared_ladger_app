@@ -139,6 +139,7 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useNetWorth } from '~/composables/useNetWorth'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotifier } from '~/composables/useNotifier'
+import { formatThousands, normalizeDigits } from '~/utils/amount'
 import type { IFund } from '~/services/fund.service'
 
 const ui = useUIStore()
@@ -243,8 +244,10 @@ const pickAccount = () => {
 }
 
 watch(amountInput, (raw) => {
-  const digits = raw.replace(/\D/g, '')
-  if (digits !== raw) amountInput.value = digits
+  // Format ribuan saat mengetik, simpan digit murni di model.
+  const digits = normalizeDigits(raw)
+  const pretty = formatThousands(digits)
+  if (pretty !== raw) amountInput.value = pretty
   if (digits) isDirty.value = true
 })
 

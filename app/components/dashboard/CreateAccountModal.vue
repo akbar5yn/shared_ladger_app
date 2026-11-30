@@ -91,7 +91,7 @@ v-model="customOpeningBalance" placeholder="Saldo awal (opsional), mis. 500.000"
                             inputmode="numeric" icon="i-heroicons-banknotes" :ui="{
                                 base: `h-10 rounded-xl text-md border border-gray-800 focus:border-gray-500 ring-0 focus:ring-0 transition-all focus-visible:ring-0 ${ui.isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-900'
                                     }`,
-                            }" class="w-full" />
+                            }" class="w-full" @input="onOpeningBalanceInput" />
 
                         <UButton
 color="warning" label="Buat Akun" :loading="isCreating" :disabled="!customName.trim()"
@@ -124,6 +124,7 @@ import { ref } from 'vue'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useAccountManager } from '~/composables/useAccountManager'
+import { applyAmountFormat, formatThousands, parseAmount } from '~/utils/amount'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -134,10 +135,11 @@ const { isOpen, isCreating } = accountManager
 const customName = ref('')
 const customOpeningBalance = ref('')
 
-// Input teks -> angka rupiah (hanya digit, abaikan titik/koma).
-const parseAmount = (raw: string): number => {
-    const digits = raw.replace(/\D/g, '')
-    return digits ? Number(digits) : 0
+// Format ribuan saat mengetik, model menyimpan string berformat (parseAmount
+// yang membacanya jadi angka). Helper bersama agar tidak berbeda dari input
+// nominal lain.
+const onOpeningBalanceInput = (event: Event) => {
+    customOpeningBalance.value = formatThousands(applyAmountFormat(event))
 }
 
 const createCustom = async () => {

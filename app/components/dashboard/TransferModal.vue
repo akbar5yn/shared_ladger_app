@@ -107,6 +107,7 @@ import { useBankObserver } from '~/composables/useBankObserver'
 import { useSummary } from '~/composables/useSummary'
 import { transactionService } from '~/services/transaction.service'
 import { useTransferModal } from '~/composables/useTransferModal'
+import { formatThousands, normalizeDigits } from '~/utils/amount'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -178,9 +179,9 @@ watch(isOpen, (open) => {
 })
 
 watch(amountInput, (raw) => {
-  const digits = raw.replace(/\D/g, '')
+  const digits = normalizeDigits(raw)
   amount.value = digits ? Number(digits) : 0
-  const pretty = digits ? Number(digits).toLocaleString('id-ID') : ''
+  const pretty = formatThousands(digits)
   if (pretty !== raw) amountInput.value = pretty
 })
 

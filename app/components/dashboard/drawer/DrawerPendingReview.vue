@@ -137,14 +137,14 @@ class="text-sm font-bold truncate"
             Nominal
           </p>
           <input
-            :value="draft.amountInput"
+            :value="draft.amountInput ? formatThousands(draft.amountInput) : ''"
             inputmode="numeric"
             type="text"
             class="w-full h-11 px-3 rounded-xl text-sm outline-none border"
             :class="ui.isDark
               ? 'bg-slate-800 text-white border-slate-700'
               : 'bg-white text-slate-900 border-gray-200'"
-            @input="updateDraft({ amountInput: ($event.target as HTMLInputElement).value })">
+            @input="onAmountChange">
         </div>
       </div>
 
@@ -180,6 +180,7 @@ import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 import { useNotifier } from '~/composables/useNotifier'
 import { formatDate, formatTime } from '~/utils/format-helper'
+import { applyAmountFormat, formatThousands } from '~/utils/amount'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
@@ -245,6 +246,11 @@ const draft = computed<PendingDraft>(() => {
 const updateDraft = (patch: Partial<Omit<PendingDraft, 'id'>>) => {
   const base = draftState.value ?? draft.value
   draftState.value = { ...base, ...patch }
+}
+
+// Nominal: tampilkan berformat, simpan digit murni.
+const onAmountChange = (event: Event) => {
+  updateDraft({ amountInput: applyAmountFormat(event) })
 }
 
 // Simpan draft lebih dulu agar id notifikasi tetap tercatat saat konteks

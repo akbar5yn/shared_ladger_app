@@ -182,6 +182,7 @@ import { useUIStore } from '~/stores/ui'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotifier } from '~/composables/useNotifier'
 import { useManualTransaction } from '~/composables/useManualTransaction'
+import { applyAmountFormat } from '~/utils/amount'
 import {
   budgetService,
   fundService,
@@ -266,8 +267,9 @@ const emitRefresh = () => {
 }
 
 const onAmountInput = (e: Event) => {
-  const raw = (e.target as HTMLInputElement).value
-  const digits = raw.replace(/\D/g, '')
+  // Format ribuan saat mengetik, simpan digit murni agar validasi & kirim
+  // tidak perlu membersihkan pemisah lagi.
+  const digits = applyAmountFormat(e)
   form.amountInput = digits
   isDirty.value = true
 }
