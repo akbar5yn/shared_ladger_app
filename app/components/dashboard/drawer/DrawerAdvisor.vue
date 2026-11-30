@@ -36,6 +36,15 @@
       {{ error }}
     </div>
 
+    <!-- Hasil analisis terakhir: tanpa ini menekan "Analisis" terasa tidak
+         melakukan apa pun ketika tidak ada rekomendasi baru. -->
+    <div
+      v-if="lastResult"
+      class="rounded-2xl p-3 text-sm"
+      :class="ui.isDark ? 'bg-slate-800/60 text-slate-300' : 'bg-slate-50 text-slate-600'">
+      {{ lastResult }}
+    </div>
+
     <!-- Belum cukup data: jangan pernah bilang "semua aman". -->
     <div
       v-if="!hasSufficientData"
@@ -180,6 +189,7 @@ const {
   isLoading,
   isEvaluating,
   error,
+  lastResult,
   hasSufficientData,
   missingData,
   refresh,

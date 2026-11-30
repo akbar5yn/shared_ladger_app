@@ -1,10 +1,19 @@
 <template>
-  <div class="container-bg">
-    <div class="layer light-layer" :class="{ 'hidden-layer': themeStore.isDark }"/>
+  <!-- Pembungkus polos: TIDAK boleh diberi position/z-index/transform, karena
+       itu akan membuat stacking context baru dan mengurung anak-anaknya lagi. -->
+  <div>
+    <div class="container-bg">
+      <div class="layer light-layer" :class="{ 'hidden-layer': themeStore.isDark }"/>
 
-    <div class="layer dark-layer" :class="{ 'active-layer': themeStore.isDark }"/>
+      <div class="layer dark-layer" :class="{ 'active-layer': themeStore.isDark }"/>
+    </div>
 
-    <div class="glass-layer" :style="{ paddingTop: 'env(safe-area-inset-top, 0px)' }">
+    <!-- Konten aplikasi SENGAJA bersaudara dengan .container-bg, bukan anaknya.
+         .container-bg memakai z-index negatif agar latar berada di belakang
+         konten; kalau konten berada di dalamnya, seluruh UI ikut terkurung di
+         lapisan negatif itu dan modal yang di-teleport ke <body> (z 450) selalu
+         menang — drawer tidak akan pernah bisa tampil di atas modal. -->
+    <div class="glass-layer" :class="{ 'glass-blur': themeStore.isDark }" :style="{ paddingTop: 'env(safe-area-inset-top, 0px)' }">
       <!-- Probe tak terlihat: menerjemahkan env(safe-area-inset-bottom) ke px
            yang bisa dibaca JS (useDrawerUI), karena tidak ada API JS-nya. -->
       <div
@@ -125,25 +134,28 @@ watch(
   .dark-layer.active-layer {
     opacity: 1;
   }
+}
 
-  .glass-layer {
-    width: 100%;
-    min-height: 100dvh;
-    transition: all 0.8s ease;
+/* Konten aplikasi. Sengaja bukan anak .container-bg (lihat komentar template):
+   kalau berada di dalam konteks z-index:-2, drawer tidak akan pernah bisa
+   berada di atas modal. */
+.glass-layer {
+  width: 100%;
+  min-height: 100dvh;
+  transition: all 0.8s ease;
 
-    .main-slot {
-      height: 100vh;
-      max-height: 100dvh;
-      /* Dashboard bisa lebih tinggi dari layar (kartu akun + transaksi masuk),
-         jadi area ini harus bisa di-scroll sendiri. Tanpa overflow, konten
-         meluber dan halaman terasa "tidak bisa di-scroll". */
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      /* Sisakan ruang untuk handle drawer (~3.5rem) + bottom nav (~4.5rem)
-         supaya konten terakhir tidak tersembunyi di balik keduanya. */
-      padding-bottom: 8rem;
-    }
+  .main-slot {
+    height: 100vh;
+    max-height: 100dvh;
+    /* Dashboard bisa lebih tinggi dari layar (kartu akun + transaksi masuk),
+       jadi area ini harus bisa di-scroll sendiri. Tanpa overflow, konten
+       meluber dan halaman terasa "tidak bisa di-scroll". */
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    /* Sisakan ruang untuk handle drawer (~3.5rem) + bottom nav (~4.5rem)
+       supaya konten terakhir tidak tersembunyi di balik keduanya. */
+    padding-bottom: 8rem;
   }
 }
 
@@ -152,8 +164,10 @@ watch(
   opacity: 0;
 }
 
-/* Glass effect saat Dark Mode */
-.active-layer~.glass-layer {
+/* Glass effect saat Dark Mode.
+   Sebelumnya memakai sibling selector `.active-layer ~ .glass-layer`; setelah
+   .container-bg dipisah, pasangannya adalah class langsung dari template. */
+.glass-blur {
   background: rgba(0, 0, 0, 0.1);
   backdrop-filter: blur(6px);
 }

@@ -6,7 +6,14 @@
       top: isMounted ? `${currentTop}px` : '100vh',
       // Berhenti DI ATAS bottom nav supaya tab tetap bisa ditekan.
       bottom: `${navHeight}px`,
-      zIndex: 420,
+      // Skala z-index: nav 110 < modal 450 < drawer-terbuka 470.
+      // Drawer HARUS di atas modal saat TERBUKA karena dipakai sebagai pemilih
+      // dari dalam modal (mis. modal Atur Alokasi Dana -> pilih akun).
+      // Sebelumnya drawer 420 < modal 450, sehingga drawer tertutup modal dan
+      // user harus menutup modal lebih dulu.
+      // Saat tertutup tetap 420: hanya strip handle yang tersisa, dan strip itu
+      // tidak perlu (bahkan mengganggu) mengambang di atas backdrop modal.
+      zIndex: isOpen ? 470 : 420,
       transform: `translateZ(0)`,
       transition: isDragging
         ? 'none'

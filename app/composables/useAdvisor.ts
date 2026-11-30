@@ -24,6 +24,14 @@ export const useAdvisor = () => {
   const isLoading = useState<boolean>('advisor_loading', () => false)
   const isEvaluating = useState<boolean>('advisor_evaluating', () => false)
   const error = useState<string | null>('advisor_error', () => null)
+  /**
+   * Hasil evaluasi terakhir, dalam bahasa manusia.
+   *
+   * Sebelumnya `evaluate()` tidak memberi umpan balik apa pun: kalau semua
+   * rule SKIPPED (data belum cukup), layar tidak berubah sama sekali dan
+   * tombol tampak "tidak melakukan apa-apa".
+   */
+  const lastResult = useState<string | null>('advisor_lastResult', () => null)
 
   const refresh = async () => {
     isLoading.value = true
@@ -57,9 +65,26 @@ export const useAdvisor = () => {
   const evaluate = async () => {
     isEvaluating.value = true
     error.value = null
+    lastResult.value = null
     try {
-      await advisorService().evaluate()
+      const result = await advisorService().evaluate()
       await refresh()
+
+      // Ringkas hasilnya agar perubahan (atau ketiadaan perubahan) terlihat.
+      const created = result?.recommendationsCreated ?? 0
+      const skipped = (result?.evaluations ?? []).filter(
+        (e) => e.status === 'SKIPPED',
+      ).length
+
+      if (created > 0) {
+        lastResult.value = `Analisis selesai: ${created} rekomendasi baru.`
+      } else if (skipped > 0) {
+        lastResult.value =
+          'Analisis selesai, tetapi belum ada rekomendasi baru. Sebagian aturan dilewati karena data belum cukup.'
+      } else {
+        lastResult.value =
+          'Analisis selesai: tidak ada temuan baru pada periode ini.'
+      }
     } catch (e: unknown) {
       const err = e as { data?: { message?: string }; message?: string }
       error.value =
@@ -111,6 +136,7 @@ export const useAdvisor = () => {
     isLoading,
     isEvaluating,
     error,
+    lastResult,
     dataCompleteness,
     hasSufficientData,
     missingData,
