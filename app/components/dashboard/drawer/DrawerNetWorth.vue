@@ -1,10 +1,13 @@
 <template>
   <section class="flex flex-col gap-4">
     <!-- ===== HERO =====
-         Financial Net Worth dipilih sebagai hero karena tujuan produk ini
-         adalah mencapai Rp100 juta (dokumen §3). Target HANYA ditampilkan di
-         sini — sebelumnya angka yang sama muncul tiga kali di layar. -->
+         Hanya ditampilkan bila ada UTANG.
+         Tanpa utang, "Kekayaan Bersih" = "Total Uang" persis, sehingga
+         menampilkannya berarti mengulang angka yang sudah ada di kartu
+         paling atas Beranda (dokumen §3: hindari metrik duplikat). Dengan
+         utang, angkanya benar-benar berbeda dan layak punya tempat sendiri. -->
     <div
+      v-if="hasLiabilities"
       class="rounded-3xl p-5 border"
       :class="ui.isDark
         ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-amber-500/20'
@@ -32,11 +35,8 @@
         {{ transactionStore.formatIDR(netWorth) }}
       </h2>
 
-      <!-- Komposisi hanya ditampilkan kalau ada utang. Tanpa utang, "Aset"
-           selalu identik dengan angka hero — menampilkannya hanya mengulang
-           angka yang sama (dokumen §3: hindari metrik duplikat). -->
+      <!-- Komposisi: aset dan utang, supaya selisihnya bisa ditelusuri. -->
       <div
-        v-if="(summary?.totalLiabilities ?? 0) > 0"
         class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
         <span>Aset {{ transactionStore.formatIDR(summary?.totalAccountBalance ?? 0) }}</span>
@@ -114,6 +114,9 @@ const showGoalTarget = false
 
 const { summary, isLoading, error, funds, netWorth, goal, refresh } =
   useNetWorth()
+
+// Tanpa utang, "Kekayaan Bersih" identik dengan "Total Uang" di kartu atas.
+const hasLiabilities = computed(() => (summary.value?.totalLiabilities ?? 0) > 0)
 
 // Ringkasan dana diarahkan ke konsep Protected Money, bukan "tujuan".
 // Yang ditampilkan hanya dana yang memang terlindungi, karena itulah yang

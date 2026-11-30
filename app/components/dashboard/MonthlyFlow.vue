@@ -5,11 +5,21 @@
        yang sama saling bertentangan (dokumen §3: hindari metrik duplikat). -->
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
-      <p
-        class="text-sm uppercase tracking-widest font-bold"
-        :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-        Bulan Ini
-      </p>
+      <div class="min-w-0">
+        <p
+          class="text-sm uppercase tracking-widest font-bold"
+          :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
+          Bulan Ini
+        </p>
+        <!--
+          Lingkup ditulis. Angka di bawah adalah arus kas SEMUA akun pada
+          bulan kalender, bukan saldo satu rekening — berbeda dari kartu
+          "Uang di rekening ini" di atas.
+        -->
+        <p class="text-[10px] mt-0.5" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          Semua akun · arus kas bulan kalender
+        </p>
+      </div>
       <span class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         {{ periodLabel }}
       </span>
@@ -80,16 +90,25 @@
         class="rounded-2xl p-3 flex flex-col gap-2"
         :class="ui.isDark ? 'bg-slate-800/40' : 'bg-white border border-slate-200'">
         <div class="flex items-center justify-between">
-          <div>
+          <div class="min-w-0">
             <p class="text-xs" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-              Pemakaian budget
+              Pemakaian anggaran
             </p>
-            <p class="text-sm font-bold" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
+            <!--
+              Dasar perhitungan ditulis, karena inilah pertanyaan yang muncul:
+              "pemakaian budget itu dari perhitungan apa?".
+              Pembilang = pengeluaran pada kategori yang PUNYA anggaran saja;
+              bukan seluruh pengeluaran.
+            -->
+            <p class="text-[10px] leading-relaxed" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+              Hanya kategori yang dianggarkan, bukan semua pengeluaran
+            </p>
+            <p class="text-sm font-bold mt-0.5" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
               {{ transactionStore.formatIDR(metrics?.totalBudgetExpense) }}
               dari {{ transactionStore.formatIDR(metrics?.totalBudgetAmount) }}
             </p>
           </div>
-          <p class="text-lg font-black" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
+          <p class="text-lg font-black shrink-0" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
             {{ Math.round(metrics?.budgetUsagePercent ?? 0) }}%
           </p>
         </div>
