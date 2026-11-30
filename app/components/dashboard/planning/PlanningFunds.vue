@@ -4,7 +4,7 @@
       <p
         class="text-sm uppercase tracking-widest font-bold"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-        Dana per Tujuan
+        Dana
       </p>
       <div class="flex items-center gap-2">
         <span class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
@@ -82,9 +82,36 @@
             :style="{ width: `${percent(fund.allocatedBalance, fund.targetAmount)}%` }" />
         </div>
 
+        <!--
+          Protected Money. Ini kontrol yang menentukan apakah uang pada dana
+          ini boleh dipakai untuk pengeluaran harian. Tanpa tombol ini, angka
+          "Dilindungi" di Beranda hanya bisa berubah dari sisi server.
+        -->
         <button
           type="button"
-          class="mt-0.5 py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition"
+          class="mt-0.5 flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg text-[11px] font-bold active:scale-[0.98] transition"
+          :class="fund.isProtected
+            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+            : (ui.isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500')"
+          :aria-pressed="fund.isProtected"
+          :disabled="togglingId === fund.id"
+          @click="toggleProtected(fund)">
+          <span class="flex items-center gap-1.5">
+            <UIcon
+              :name="fund.isProtected ? 'i-heroicons-lock-closed' : 'i-heroicons-lock-open'"
+              class="text-sm" />
+            {{ fund.isProtected ? 'Dilindungi — tidak dipakai harian' : 'Bisa dipakai harian' }}
+          </span>
+          <span
+            class="w-8 h-4 rounded-full p-0.5 flex items-center transition-colors"
+            :class="fund.isProtected ? 'bg-emerald-500 justify-end' : (ui.isDark ? 'bg-slate-700 justify-start' : 'bg-slate-300 justify-start')">
+            <span class="w-3 h-3 rounded-full bg-white block" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition"
           :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
           @click="openAllocate(fund.id)">
           Atur alokasi
@@ -93,8 +120,9 @@
     </ul>
 
     <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
-      Fund adalah tujuan penggunaan uang, bukan rekening. Menambah alokasi tidak
-      menambah total aset dan tidak mencatat pengeluaran.
+      Dana bukan rekening: ini label pada uang yang sudah ada di akun. Menandai
+      dana sebagai terlindungi membuat uangnya tidak ikut dihitung sebagai uang
+      yang bisa dipakai harian — saldo akun tidak berubah.
     </p>
 
     <AllocateModal ref="allocateModal" />
@@ -108,7 +136,9 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useNetWorth } from '~/composables/useNetWorth'
 import AllocateModal from '~/components/dashboard/AllocateModal.vue'
 import PlanningCrudModal from './PlanningCrudModal.vue'
-import type { IFund, TFundType } from '~/services/fund.service'
+import { fundService } from '~/services/fund.service'
+import { useBuffer } from '~/composables/useBuffer'
+import type { INetWorthFund, TFundType } from '~/services/fund.service'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
@@ -126,7 +156,7 @@ const crudModal = ref<{
   open: (kind: 'fund' | 'budget' | 'goal', options?: unknown) => void
 } | null>(null)
 
-const openCrud = (fund?: IFund) => {
+const openCrud = (fund?: INetWorthFund) => {
   crudModal.value?.open(
     'fund',
     fund
@@ -147,6 +177,26 @@ const allocateModal = ref<{ open: (fundId?: string) => void } | null>(null)
 
 const openAllocate = (fundId: string) => {
   allocateModal.value?.open(fundId)
+}
+
+// Menandai protected TIDAK mengubah saldo atau alokasi: hanya klasifikasi.
+// Karena itu cukup PATCH satu field, lalu muat ulang angka buffer di Beranda.
+const togglingId = ref<string | null>(null)
+const { load: loadBuffer } = useBuffer()
+
+const toggleProtected = async (fund: INetWorthFund) => {
+  if (togglingId.value) return
+  togglingId.value = fund.id
+  try {
+    await fundService().update(fund.id, { isProtected: !fund.isProtected })
+    await refresh()
+    // Angka Protected/Bisa dipakai di Beranda ikut berubah.
+    await loadBuffer()
+  } catch (e) {
+    console.error('Gagal mengubah status perlindungan dana', e)
+  } finally {
+    togglingId.value = null
+  }
 }
 
 // Persen dibatasi 100 untuk bar; nilai aslinya boleh melebihi.

@@ -64,7 +64,11 @@ const tabs: { to: string; label: string; icon: string; badge?: boolean }[] = [
   // Ikon harus ada di koleksi icon yang dimuat aplikasi. `pie-chart` TIDAK
   // tersedia (muncul "failed to load icon" di console), jadi pakai
   // `chart-bar-square` yang sudah terbukti dipakai komponen lain.
-  { to: '/planning', label: 'Perencanaan', icon: 'i-heroicons-chart-bar-square' },
+  //
+  // Label "Dana", bukan "Perencanaan": halaman ini sekarang menjawab "uang
+  // mana yang dilindungi dan mana yang bisa dipakai", bukan perencanaan
+  // tujuan jangka panjang.
+  { to: '/planning', label: 'Dana', icon: 'i-heroicons-chart-bar-square' },
 ]
 
 const pendingCount = computed(() => {

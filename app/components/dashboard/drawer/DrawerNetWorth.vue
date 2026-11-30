@@ -43,8 +43,14 @@
         <span>Utang {{ transactionStore.formatIDR(summary?.totalLiabilities ?? 0) }}</span>
       </div>
 
-      <!-- Progres ke target. Nilai aktual boleh >100%; hanya bar yang dibatasi. -->
-      <div v-if="goal" class="mt-4">
+      <!--
+        Progres ke target kekayaan disembunyikan (The Money Buffer).
+        Fokus Beranda bergeser dari "kejar target 100 juta" ke "apakah uang
+        cukup sampai gajian". Datanya tidak dihapus: `goal` tetap tersedia di
+        useNetWorth, blok ini tinggal dihidupkan lagi bila fitur tujuan
+        dikembalikan.
+      -->
+      <div v-if="goal && showGoalTarget" class="mt-4">
         <div class="flex justify-between items-end text-sm mb-1.5">
           <span class="font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
             Target {{ transactionStore.formatIDR(goal.target) }}
@@ -71,7 +77,7 @@
 
     <!-- ===== Ringkasan dana =====
          Hanya ringkasan di sini (dokumen §3: "Fund allocation summary").
-         Rincian per fund ada di halaman Perencanaan supaya tidak duplikat. -->
+         Rincian per fund ada di halaman Dana supaya tidak duplikat. -->
     <button
       type="button"
       class="rounded-2xl p-4 border flex items-center justify-between gap-3 text-left active:scale-[0.99] transition"
@@ -79,11 +85,11 @@
       @click="goPlanning">
       <div class="min-w-0">
         <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-          Dana per Tujuan
+          Uang yang dilindungi
         </p>
         <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          {{ funds.length }} dana · belum dialokasikan
-          {{ transactionStore.formatIDR(unallocated) }}
+          {{ protectedFunds.length }} dana terlindungi
+          {{ transactionStore.formatIDR(protectedTotal) }}
         </p>
       </div>
       <UIcon name="i-heroicons-chevron-right" class="text-slate-400 shrink-0" />
@@ -99,8 +105,23 @@ import { useNetWorth } from '~/composables/useNetWorth'
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-const { summary, isLoading, error, funds, unallocated, netWorth, goal, refresh } =
+/**
+ * Set false untuk menyembunyikan target kekayaan dari Beranda tanpa menghapus
+ * data atau kode. Goal adalah konsep lama yang akan dikembalikan setelah
+ * fondasi The Money Buffer solid.
+ */
+const showGoalTarget = false
+
+const { summary, isLoading, error, funds, netWorth, goal, refresh } =
   useNetWorth()
+
+// Ringkasan dana diarahkan ke konsep Protected Money, bukan "tujuan".
+// Yang ditampilkan hanya dana yang memang terlindungi, karena itulah yang
+// memengaruhi angka "Bisa dipakai" di Beranda.
+const protectedFunds = computed(() => funds.value.filter((f) => f.isProtected))
+const protectedTotal = computed(() =>
+  protectedFunds.value.reduce((sum, f) => sum + f.allocatedBalance, 0),
+)
 
 // Konten halaman sudah ter-mount, jadi muat langsung (bukan menunggu drawer).
 onMounted(refresh)

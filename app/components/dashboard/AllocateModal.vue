@@ -141,7 +141,7 @@ import { useNetWorth } from '~/composables/useNetWorth'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotifier } from '~/composables/useNotifier'
 import { formatThousands, normalizeDigits } from '~/utils/amount'
-import type { IFund } from '~/services/fund.service'
+import type { INetWorthFund } from '~/services/fund.service'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -159,7 +159,7 @@ const accountId = ref<string | null>(null)
 const amountInput = ref('')
 const error = ref('')
 
-const selectedFund = computed<IFund | null>(
+const selectedFund = computed<INetWorthFund | null>(
   () => funds.value.find((f) => f.id === fundId.value) ?? null,
 )
 const selectedAccount = computed(

@@ -1,7 +1,7 @@
 import {
   fundService,
   netWorthService,
-  type IFund,
+  type INetWorthFund,
   type INetWorthSummary,
 } from '~/services/fund.service'
 
@@ -27,7 +27,14 @@ export const useNetWorth = () => {
     }
   }
 
-  const funds = computed<IFund[]>(() => summary.value?.funds ?? [])
+  /**
+   * Ringkasan fund dari /net-worth.
+   *
+   * Tipe item adalah `INetWorthFund`: bentuknya lebih ramping dari `IFund`
+   * (tidak membawa `description`/`isActive`) tetapi sudah memuat `isProtected`
+   * — field yang menentukan apakah alokasi dihitung sebagai Protected Money.
+   */
+  const funds = computed<INetWorthFund[]>(() => summary.value?.funds ?? [])
 
   const emergencyFund = computed(() => summary.value?.emergencyFund ?? 0)
   const sinkingFund = computed(() => summary.value?.sinkingFund ?? 0)
