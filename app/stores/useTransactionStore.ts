@@ -1,5 +1,5 @@
 
-import type { IDataTransaction, IDataTransactionResponse, IDynamicOption, IMonthlyAdvisorData } from '~/types/ITransaction';
+import type { IDataTransaction, IDynamicOption, IMonthlyAdvisorData } from '~/types/ITransaction';
 
 interface CapStorage {
   getItem(key: string): Promise<string | null>;
@@ -79,24 +79,15 @@ export const useTransactionStore = defineStore('transaction', {
 
     // SECTION action setelah implement service 
 
-    async setPendingTransaction(payload: IDataTransactionResponse) {
-      this.pendingOfTransactions = payload.data.transactions
-      this.allCategoryOptions = payload.data.allCategoryOptions
-      await this.saveToDisk()
-      console.log(this.pendingOfTransactions, 'cekkk')
-    },
+    // setPendingTransaction / addPending dihapus (fase 6).
+    // Keduanya melayani alur "notifikasi langsung menjadi transaksi pending"
+    // yang sudah digantikan antrean notifikasi (useNotifications). Tidak ada
+    // pemanggil tersisa; menyisakannya membuat pembaca berikutnya mengira
+    // antrean pending masih bersumber dari transaksi.
 
-    // Set riwayat transaksi terkonfirmasi dari backend (page History).
+    // Set riwayat transaksi terkonfirmasi dari backend (halaman Transaksi).
     setHistory(transactions: IDataTransaction[]) {
       this.history = Array.isArray(transactions) ? transactions : []
-      this.saveToDisk()
-    },
-
-    // Tambah satu transaksi pending (dari event realtime) tanpa duplikat.
-    addPending(tx: IDataTransaction) {
-      if (!tx?.id) return
-      if (this.pendingOfTransactions.some((t) => t.id === tx.id)) return
-      this.pendingOfTransactions.unshift(tx)
       this.saveToDisk()
     },
 

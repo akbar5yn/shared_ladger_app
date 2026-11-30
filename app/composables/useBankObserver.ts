@@ -25,10 +25,12 @@ export const useBankObserver = () => {
   const sendToIngest = async (item: TBankNotificationPayload, source: string) => {
     try {
       if (!isAllowedPackage(item.pkg)) {
-        console.warn('BLOCKED INGEST:', item.pkg)
+        // Hanya nama paket yang dicatat — isi notifikasi tidak pernah di-log
+        // (dokumen §10).
+        console.warn('INGEST: paket tidak diizinkan', item.pkg)
         return
       }
-      console.log('source:', source)
+      appLog(`[INGEST] source=${source} pkg=${item.pkg}`)
 
       return await notificationService().ingest({
         notificationId: item.id || `${item.pkg}-${item.timestamp ?? Date.now()}`,
@@ -51,7 +53,9 @@ export const useBankObserver = () => {
     if (retryCount === 0) isLoadingGudang.value = true
     try {
       const result = await NotificationStorage.getPendingNotifications()
-      console.log('pendingData:', result)
+      // Jumlah saja, bukan isi: payload memuat judul/teks notifikasi mentah
+      // yang bisa berisi OTP (dokumen §10).
+      appLog(`[GUDANG] menerima ${result?.data ? 'payload' : 'kosong'}`)
 
       if ((!result?.data || result.data === '[]') && retryCount < 3) {
         await new Promise((resolve) => setTimeout(resolve, 800))
@@ -71,7 +75,6 @@ export const useBankObserver = () => {
             await NotificationStorage.removePendingNotification({
               id: item.id,
             })
-            console.log('🧹 REMOVED FROM GUDANG:', item.id)
           }
         }
       }
@@ -85,9 +88,10 @@ export const useBankObserver = () => {
 
     window.addEventListener('onBankNotification', (async (event: Event) => {
       const customEvent = event as CustomEvent<TBankNotificationPayload>
-      console.log('onBankNotification', customEvent)
-
+      // Jangan cetak event: detail-nya berisi judul & teks notifikasi mentah
+      // yang bisa memuat kode OTP (dokumen §10).
       if (customEvent.detail) {
+        appLog(`[REALTIME] notifikasi dari ${customEvent.detail.pkg}`)
         const res = await sendToIngest(customEvent.detail, 'realtime')
 
         // Tersimpan di antrean peninjauan; hapus salinan lokal agar tidak
@@ -98,7 +102,6 @@ export const useBankObserver = () => {
             await NotificationStorage.removePendingNotification({
               id: pendingId,
             })
-            console.log('🧹 REMOVED FROM GUDANG:', pendingId)
           }
         }
       }
