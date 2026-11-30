@@ -1,10 +1,12 @@
 <template>
   <UModal
     :open="isOpen"
+    :dismissible="false"
     :ui="{
       /* Tinggi dibatasi (dvh mengikuti keyboard) dan isi bisa digulir, supaya
          semua field tetap terjangkau saat keyboard terbuka. */
-      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[400]',
+      overlay: 'z-[440]',
+      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[445]',
     }"
     @update:open="onOpenChange"
   >
@@ -171,10 +173,17 @@ const amountInput = ref('')
 const error = ref('')
 
 // Setiap perubahan pada form menandai isian belum disimpan (penjaga §5).
+//
+// `suppressDirty` WAJIB. Reset form saat modal dibuka juga memicu watcher ini,
+// sehingga modal langsung dianggap "ada perubahan" padahal user belum mengetik
+// apa pun. Akibatnya klik apa pun di luar modal memunculkan "Buang perubahan?"
+// yang tidak masuk akal — dilaporkan berulang kali.
+let suppressDirty = false
+
 watch(
   form,
   () => {
-    if (isOpen.value) markDirty()
+    if (isOpen.value && !suppressDirty) markDirty()
   },
   { deep: true },
 )
@@ -219,6 +228,8 @@ const openCategoryPicker = () => {
       pickerFor: 'manual-transaction',
     },
     full: true,
+    // Dipakai dari dalam modal: drawer harus tampil di atas modal.
+    aboveModal: true,
     onPick: (value) => {
       form.category = value as TCategory
       markDirty()
@@ -238,6 +249,8 @@ watch(amountInput, (raw) => {
 // Reset saat modal dibuka, memakai tipe default dari tombol yang ditekan.
 watch(isOpen, (open) => {
   if (!open) return
+  // Nilai awal bukan "perubahan user": jangan tandai dirty.
+  suppressDirty = true
   form.type = defaultType.value
   form.title = ''
   form.amount = 0
@@ -245,6 +258,9 @@ watch(isOpen, (open) => {
   form.transactionDate = today()
   amountInput.value = ''
   error.value = ''
+  nextTick(() => {
+    suppressDirty = false
+  })
 })
 
 const submit = async () => {

@@ -1,8 +1,10 @@
 <template>
   <UModal
     v-model:open="isOpen"
+    :dismissible="false"
     :ui="{
-      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[400]',
+      overlay: 'z-[440]',
+      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[445]',
     }"
   >
     <template #content>

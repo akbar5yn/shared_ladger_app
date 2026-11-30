@@ -211,6 +211,15 @@ export const useDrawerUI = () => {
      */
     const profile = useState<'compact' | 'full'>('drawer_profile', () => 'full');
 
+    /**
+     * Apakah drawer sedang dipakai sebagai PEMILIH dari dalam modal?
+     *
+     * Hanya dalam keadaan ini drawer harus di atas modal. Untuk pemakaian
+     * biasa (aksi cepat), drawer justru harus DI BAWAH modal — kalau tidak,
+     * membuka "Tambah Pemasukan" dari aksi cepat akan menutupi formnya sendiri.
+     */
+    const aboveModal = useState<boolean>('drawer_aboveModal', () => false);
+
     const setProfile = (next: 'compact' | 'full') => {
         profile.value = next;
         if (next === 'compact') measureCompact();
@@ -264,5 +273,5 @@ export const useDrawerUI = () => {
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, isCompact, snapTops, profile, setProfile, measureCompact, toggle, openDrawer, openHalf, openFull, openCompact, closeDrawer };
+    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, isCompact, snapTops, profile, aboveModal, setProfile, measureCompact, toggle, openDrawer, openHalf, openFull, openCompact, closeDrawer };
 };

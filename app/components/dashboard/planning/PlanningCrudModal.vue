@@ -5,6 +5,7 @@
        jadi tiga salinan hanya menggandakan bug. -->
   <UModal
     :open="isOpen"
+    :dismissible="false"
     :ui="{
       // Overlay 440: di bawah drawer (470) supaya picker bisa tampil di atas
       // modal, dan di bawah peringatan konfirmasi (480).
@@ -280,6 +281,7 @@ const pickCategory = () => {
   // drawer lalu drawer tertutup, dan modal di bawahnya tetap terbuka.
   openContext('category-picker', {
     full: true,
+    aboveModal: true,
     payload: { pickerType: 'expense' },
     onPick: (value) => {
       form.category = value

@@ -21,7 +21,7 @@
         :class="ui.isDark
           ? 'bg-emerald-500/10 border-emerald-500/25'
           : 'bg-emerald-50 border-emerald-200'"
-        @click="openManualTransaction('income')">
+        @click="openAction(() => openManualTransaction('income'))">
         <UIcon name="i-heroicons-arrow-down-circle" class="text-2xl text-emerald-500" />
         <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
           Tambah Pemasukan
@@ -34,7 +34,7 @@
         :class="ui.isDark
           ? 'bg-rose-500/10 border-rose-500/25'
           : 'bg-rose-50 border-rose-200'"
-        @click="openManualTransaction('expense')">
+        @click="openAction(() => openManualTransaction('expense'))">
         <UIcon name="i-heroicons-arrow-up-circle" class="text-2xl text-rose-500" />
         <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
           Tambah Pengeluaran
@@ -47,7 +47,7 @@
         :class="ui.isDark
           ? 'bg-indigo-500/10 border-indigo-500/25'
           : 'bg-indigo-50 border-indigo-200'"
-        @click="openTransfer()">
+        @click="openAction(() => openTransfer())">
         <UIcon name="i-heroicons-arrows-right-left" class="text-2xl text-indigo-500" />
         <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
           Pindah Dana
@@ -90,11 +90,26 @@ import { useUIStore } from '~/stores/ui'
 import { useNotifications } from '~/composables/useNotifications'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useTransferModal } from '~/composables/useTransferModal'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 
 const ui = useUIStore()
 
 const { open: openManualTransaction } = useManualTransaction()
 const { open: openTransfer } = useTransferModal()
+const { close: closeDrawer } = useDrawerContext()
+
+/**
+ * Tutup panel aksi cepat SEBELUM membuka form.
+ *
+ * Form transaksi/transfer adalah modal, dan drawer berada di bawah modal
+ * (z 420 vs 445). Kalau drawer dibiarkan terbuka, ia hanya menggantung di
+ * belakang backdrop lalu muncul lagi setelah modal ditutup — membingungkan.
+ * Menutupnya membuat perpindahan terasa jelas: pilih aksi, panel selesai.
+ */
+const openAction = (open: () => void) => {
+  closeDrawer()
+  open()
+}
 
 // Antrean notifikasi dari server, sumber yang sama dengan halaman /pending.
 const { items } = useNotifications()

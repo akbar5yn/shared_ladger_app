@@ -1,6 +1,7 @@
 <template>
   <UModal
     :open="isOpen"
+    :dismissible="false"
     :ui="{
       // Skala z-index: overlay 440 < modal 445 < drawer 470 < konfirmasi 480.
       // Drawer harus di atas modal karena dipakai sebagai pemilih akun.
@@ -223,9 +224,12 @@ const onOpenChange = (next: boolean) => {
 }
 
 // Pilih dana lewat drawer, bukan dropdown sempit.
+// `aboveModal: true` karena drawer ini dipakai dari DALAM modal: tanpa itu
+// drawer tertutup backdrop modal dan tidak bisa diklik.
 const pickFund = () => {
   openContext('fund-picker', {
     full: true,
+    aboveModal: true,
     onPick: (value) => {
       fundId.value = value
       isDirty.value = true
@@ -236,6 +240,7 @@ const pickFund = () => {
 const pickAccount = () => {
   openContext('account-picker', {
     full: true,
+    aboveModal: true,
     onPick: (value) => {
       accountId.value = value
       isDirty.value = true

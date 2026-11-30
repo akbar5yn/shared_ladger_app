@@ -1,12 +1,14 @@
 <template>
   <UModal
     v-model:open="isOpen"
+    :dismissible="false"
     :ui="{
       /* dvh mengikuti keyboard: modal dibatasi tinggi layar yang tersisa dan
          isinya bisa digulir, jadi semua field tetap terjangkau saat keyboard
          terbuka. Tanpa max-height + overflow, isi terpotong dan tidak bisa
          di-scroll. */
-      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[400]',
+      overlay: 'z-[440]',
+      content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[445]',
     }"
   >
     <template #content>

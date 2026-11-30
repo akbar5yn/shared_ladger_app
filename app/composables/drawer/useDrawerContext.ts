@@ -39,7 +39,8 @@ export interface DrawerPayload {
 }
 
 export const useDrawerContext = () => {
-  const { openFull, openHalf, openCompact, setProfile, closeDrawer } = useDrawerUI()
+  const { openFull, openHalf, openCompact, setProfile, closeDrawer, aboveModal } =
+    useDrawerUI()
 
   const context = useState<DrawerContext>('drawer_context', () => 'quick-actions')
   const payload = useState<DrawerPayload>('drawer_context_payload', () => ({}))
@@ -75,11 +76,19 @@ export const useDrawerContext = () => {
       full?: boolean
       size?: 'half' | 'full'
       returnTo?: { context: DrawerContext; payload?: DrawerPayload }
+      /**
+       * Set true HANYA bila drawer dibuka sebagai pemilih dari dalam modal
+       * (mis. "Dari akun" di modal alokasi). Drawer lalu tampil di atas modal.
+       * Untuk pemakaian biasa biarkan false: drawer harus di BAWAH modal,
+       * supaya form yang dibuka dari aksi cepat tidak tertutup drawer.
+       */
+      aboveModal?: boolean
     } = {},
   ) => {
     context.value = next
     payload.value = options.payload ?? {}
     onPick.value = options.onPick ?? null
+    aboveModal.value = options.aboveModal === true
     returnTo.value = options.returnTo
       ? {
           context: options.returnTo.context,
@@ -134,6 +143,9 @@ export const useDrawerContext = () => {
     payload.value = {}
     onPick.value = null
     returnTo.value = null
+    // Drawer kembali ke lapisan biasa (di bawah modal). Kalau ini tertinggal
+    // true, drawer akan terus menutupi modal mana pun yang terbuka.
+    aboveModal.value = false
     setProfile('compact')
   }
 
