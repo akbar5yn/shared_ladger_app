@@ -28,20 +28,32 @@ class="absolute -top-16 -right-10 w-40 h-40 rounded-full blur-3xl opacity-20 poi
           :style="{ background: bankStore.currentBankTheme.glowColor }" />
 
         <div class="flex justify-between items-start">
-          <div>
+          <div class="min-w-0">
+            <!--
+              Lingkup ditulis eksplisit. Kartu ini HANYA satu akun; total
+              lintas akun ada di BufferCard di atasnya. Dulu labelnya
+              "Current Balance (BCA)" dan pembaca wajar mengira itu total.
+            -->
             <p
-class="text-sm mb-1 transition-colors duration-700"
+class="text-[11px] uppercase tracking-wider mb-1 transition-colors duration-700"
               :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-              Current Balance ({{ bankStore.currentAccount?.name }})
+              Uang di rekening ini
             </p>
 
             <h1 class="text-2xl font-bold tracking-tight" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
               {{ transactionStore.formatIDR(bankStore.currentAccount?.balance) }}
             </h1>
 
-            <p class="tracking-[0.25em] text-[11px] mt-2 text-slate-400">
-              •••• •••• 2201
-            </p>
+            <div class="flex items-center gap-2 mt-1.5">
+              <span
+                class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-gray-100 text-gray-600'">
+                {{ bankStore.currentAccount?.name }}
+              </span>
+              <span class="tracking-[0.25em] text-[10px] text-slate-400">
+                •••• 2201
+              </span>
+            </div>
           </div>
 
           <div class="flex flex-col items-end">

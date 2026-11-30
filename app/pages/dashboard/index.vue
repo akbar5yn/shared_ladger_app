@@ -14,6 +14,17 @@
             yang tepat (progressive disclosure).
           -->
           <div v-else key="content" class="flex flex-col gap-5">
+            <!--
+              Urutan Beranda versi The Money Buffer:
+              total uang (lintas akun) -> status bertahan -> akun ini ->
+              antrean notifikasi -> arus kas -> transaksi -> insight.
+
+              Tiap angka punya SATU lingkup yang tertulis jelas. Kebingungan
+              sebelumnya muncul karena saldo per-akun, total aset, dan
+              pemakaian budget tampil berdekatan tanpa label.
+            -->
+            <BufferCard id="buffer-card" />
+
             <BalanceCard id="balance-card" />
 
             <!-- Hanya muncul kalau ada notifikasi menunggu; kalau kosong
@@ -39,6 +50,7 @@
 
 <script setup lang="ts">
 import BalanceCard from '~/components/dashboard/BalanceCard.vue'
+import BufferCard from '~/components/dashboard/BufferCard.vue'
 import PendingBanner from '~/components/dashboard/PendingBanner.vue'
 import DrawerNetWorth from '~/components/dashboard/drawer/DrawerNetWorth.vue'
 import MonthlyFlow from '~/components/dashboard/MonthlyFlow.vue'
@@ -51,6 +63,7 @@ import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
 import { useNotifications } from '~/composables/useNotifications'
+import { useBuffer } from '~/composables/useBuffer'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
@@ -67,6 +80,7 @@ const {
 // Antrean notifikasi, bukan transaksi pending: notifikasi ditinjau dulu
 // sebelum menjadi transaksi.
 const { refresh: refreshNotifications } = useNotifications()
+const { load: loadBuffer } = useBuffer()
 
 const isLoading = ref(true)
 
@@ -104,6 +118,9 @@ watch(
     transactionStore.setSummaryLoading(true)
     try {
       await refreshNotifications()
+      // Buffer lintas akun: dimuat bersama agar angka total dan status
+      // bertahan tidak tertinggal saat saldo berubah.
+      await loadBuffer()
       await getAdvisor(newAccountId)
       await getSummary(newAccountId)
       // "Transaksi Terakhir" di Beranda membaca riwayat terkonfirmasi.
@@ -123,6 +140,7 @@ watch(
     } else if (bankStore.activeAccountId) {
       transactionStore.setSummaryLoading(true)
       refreshNotifications()
+      loadBuffer()
       getAdvisor(bankStore.activeAccountId)
       getSummary(bankStore.activeAccountId).finally(() =>
         transactionStore.setSummaryLoading(false),
