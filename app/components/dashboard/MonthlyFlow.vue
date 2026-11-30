@@ -70,22 +70,37 @@
         </div>
       </div>
 
-      <!-- Status budget (ringkasan). Rincian per kategori di halaman Perencanaan. -->
+      <!-- Status budget (ringkasan). Rincian per kategori di halaman Perencanaan.
+           Persentase di sini AGREGAT, jadi ia bisa terlihat aman walau satu
+           kategori sudah lewat batas (mis. Makan 150%, Transport 20% -> total
+           85%). Karena itu, bila ada kategori yang melewati anggaran, itu
+           dinyatakan terpisah — bukan disembunyikan di balik rata-rata. -->
       <div
         v-if="hasBudget"
-        class="rounded-2xl p-3 flex items-center justify-between"
+        class="rounded-2xl p-3 flex flex-col gap-2"
         :class="ui.isDark ? 'bg-slate-800/40' : 'bg-white border border-slate-200'">
-        <div>
-          <p class="text-xs" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-            Pemakaian budget
-          </p>
-          <p class="text-sm font-bold" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
-            {{ transactionStore.formatIDR(metrics?.totalBudgetExpense) }}
-            dari {{ transactionStore.formatIDR(metrics?.totalBudgetAmount) }}
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+              Pemakaian budget
+            </p>
+            <p class="text-sm font-bold" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
+              {{ transactionStore.formatIDR(metrics?.totalBudgetExpense) }}
+              dari {{ transactionStore.formatIDR(metrics?.totalBudgetAmount) }}
+            </p>
+          </div>
+          <p class="text-lg font-black" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
+            {{ Math.round(metrics?.budgetUsagePercent ?? 0) }}%
           </p>
         </div>
-        <p class="text-lg font-black" :class="overBudget ? 'text-rose-500' : 'text-emerald-500'">
-          {{ Math.round(metrics?.budgetUsagePercent ?? 0) }}%
+
+        <!-- Kategori yang melewati batas disebut namanya, supaya user tahu
+             harus memperbaiki apa tanpa membuka halaman lain. -->
+        <p
+          v-if="overBudgetCategories.length"
+          class="text-[11px] font-bold text-rose-500 leading-relaxed">
+          {{ overBudgetCategories.length }} kategori melewati anggaran:
+          {{ overBudgetCategories.map((b) => categoryLabel(b.category)).join(', ') }}
         </p>
       </div>
       <p v-else class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
@@ -99,17 +114,28 @@
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAdvisor } from '~/composables/useAdvisor'
+import { useManualTransaction } from '~/composables/useManualTransaction'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-const { metrics, hasSufficientData, missingData, refresh } = useAdvisor()
+const { metrics, budgets, hasSufficientData, missingData, refresh } = useAdvisor()
+const { EXPENSE_CATEGORIES } = useManualTransaction()
 
 // Satu-satunya tempat data advisor dimuat di halaman ini.
 onMounted(refresh)
 
 const isDeficit = computed(() => (metrics.value?.netCashFlow ?? 0) < 0)
 const overBudget = computed(() => (metrics.value?.budgetUsagePercent ?? 0) > 100)
+
+// Kategori yang benar-benar melewati batas. Dipakai untuk menyebut masalah
+// yang bisa tersembunyi di balik rata-rata agregat.
+const overBudgetCategories = computed(() =>
+  (budgets.value ?? []).filter((b) => b.usagePercent !== null && b.usagePercent > 100),
+)
+
+const categoryLabel = (value: string) =>
+  EXPENSE_CATEGORIES.find((c) => c.value === value)?.label ?? value
 
 const hasBudget = computed(() => {
   const v = metrics.value?.budgetUsagePercent
