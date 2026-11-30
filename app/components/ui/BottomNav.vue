@@ -51,6 +51,11 @@ const ui = useUIStore()
 const transactionStore = useTransactionStore()
 const route = useRoute()
 
+// Badge memakai antrean server (useNotifications) bila sudah dimuat; kalau
+// belum, jatuh ke store lokal. Tanpa ini badge bisa 0 padahal halaman /pending
+// menampilkan beberapa baris.
+const { items } = useNotifications()
+
 const tabs: { to: string; label: string; icon: string; badge?: boolean }[] = [
   { to: '/dashboard', label: 'Beranda', icon: 'i-heroicons-home' },
   { to: '/pending', label: 'Masuk', icon: 'i-heroicons-inbox-arrow-down', badge: true },
@@ -63,6 +68,8 @@ const tabs: { to: string; label: string; icon: string; badge?: boolean }[] = [
 ]
 
 const pendingCount = computed(() => {
+  // Sumber utama: antrean notifikasi dari server.
+  if (items.value.length) return items.value.length
   const list = transactionStore.pendingOfTransactions
   return Array.isArray(list) ? list.length : 0
 })

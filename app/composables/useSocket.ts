@@ -4,16 +4,16 @@ import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useSummary } from '~/composables/useSummary'
 import { useBankObserver } from '~/composables/useBankObserver'
+import { useNotifications } from '~/composables/useNotifications'
 import { getSocketHost } from '~/composables/useApiBase'
 import { appLog } from '~/utils/debug'
 import { useApiLogger } from '~/composables/useApiLogger'
-import type { IDataTransaction } from '~/types/ITransaction'
 
 // Composable realtime: connect ke backend Socket.IO Gateway.
 // Backend emit event ke room `user:{id}` (bukan per-akun) supaya semua device
 // login ke satu user dapat update. Event yang didengarkan:
 //   - ledger:updated  -> saldo akun berubah (setelah confirm) -> patch store
-//   - ledger:pending  -> ada transaksi pending baru -> patch store
+//   - ledger:pending  -> notifikasi baru masuk antrean -> segarkan antrean
 // Chat (fase 2) akan pakai event/room terpisah, belum ditangani di sini.
 
 export const useSocket = () => {
@@ -28,6 +28,7 @@ export const useSocket = () => {
     const bankStore = useBankStore()
     const transactionStore = useTransactionStore()
     const { getSummary, getAdvisor } = useSummary()
+    const { refresh: refreshNotifications } = useNotifications()
     const { getAccount } = useBankObserver()
 
     const connect = () => {
@@ -89,16 +90,12 @@ export const useSocket = () => {
             }
         })
 
-        // Ada transaksi pending baru untuk akun ini. Tambahkan ke store
-        // (FE akan tampilkan di drawer pending) kalau akun aktif cocok.
-        socket.on('ledger:pending', (payload: { accountId: string; transaction: IDataTransaction }) => {
-            if (!payload?.accountId) return
-            appLog(`[SOCKET] ledger:pending account=${payload.accountId}`)
-            const activeId = bankStore.activeAccountId
-            if (activeId !== payload.accountId) return
-            if (payload.transaction) {
-                transactionStore.addPending(payload.transaction)
-            }
+        // Notifikasi baru tertangkap. Sejak Fase 3 notifikasi BUKAN transaksi
+        // pending: ia masuk antrean peninjauan. Jadi yang dilakukan di sini
+        // hanya menyegarkan antrean, bukan menyuntik transaksi ke store.
+        socket.on('ledger:pending', (payload: { accountId: string }) => {
+            appLog(`[SOCKET] ledger:notification account=${payload?.accountId ?? '-'}`)
+            void refreshNotifications()
         })
 
         socketState.value.socket = socket

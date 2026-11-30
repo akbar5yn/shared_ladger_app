@@ -34,8 +34,8 @@ import BottomNav from "~/components/ui/BottomNav.vue";
 import { useUIStore } from "~/stores/ui";
 import { useBankStore } from "~/stores/banks";
 import { useAuthStore } from "~/stores/auth";
-import { useTransactionStore } from "~/stores/useTransactionStore";
 import { useBankObserver } from "~/composables/useBankObserver";
+import { useNotifications } from "~/composables/useNotifications";
 import { useDrawerUI } from "~/composables/drawer/useDrawerUI";
 import { useBackHandlers } from "~/composables/useBackHandlers";
 import { useDrawerContext } from "~/composables/drawer/useDrawerContext";
@@ -50,8 +50,10 @@ useBackHandlers();
 // bukan hanya /dashboard. Tanpa ini, reload di /pending atau /transactions
 // menyisakan daftar kosong, dan badge nav selalu 0.
 const bankStore = useBankStore();
-const transactionStore = useTransactionStore();
-const { getAccount, getPendingTransaction } = useBankObserver();
+const { getAccount } = useBankObserver();
+// Antrean notifikasi dimuat di layout supaya badge dan halaman /pending
+// memakai data yang sama, di halaman mana pun user berada.
+const { items: notificationItems, refresh: refreshNotifications } = useNotifications();
 
 onMounted(async () => {
   if (!useAuthStore().isLoggedIn) return;
@@ -61,9 +63,8 @@ onMounted(async () => {
   }
 
   // Sudah termuat dari halaman lain? jangan dobel.
-  const pending = transactionStore.pendingOfTransactions;
-  if (bankStore.activeAccountId && Array.isArray(pending) && !pending.length) {
-    await getPendingTransaction(bankStore.activeAccountId);
+  if (!notificationItems.value.length) {
+    await refreshNotifications();
   }
 });
 

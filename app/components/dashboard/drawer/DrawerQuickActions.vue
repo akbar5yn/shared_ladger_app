@@ -87,20 +87,18 @@
 
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
-import { useTransactionStore } from '~/stores/useTransactionStore'
+import { useNotifications } from '~/composables/useNotifications'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useTransferModal } from '~/composables/useTransferModal'
 
 const ui = useUIStore()
-const transactionStore = useTransactionStore()
 
 const { open: openManualTransaction } = useManualTransaction()
 const { open: openTransfer } = useTransferModal()
 
-const pendingCount = computed(() => {
-  const list = transactionStore.pendingOfTransactions
-  return Array.isArray(list) ? list.length : 0
-})
+// Antrean notifikasi dari server, sumber yang sama dengan halaman /pending.
+const { items } = useNotifications()
+const pendingCount = computed(() => items.value.length)
 
 const greeting = computed(() => {
   const h = new Date().getHours()

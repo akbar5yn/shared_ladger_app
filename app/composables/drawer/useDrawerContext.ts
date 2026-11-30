@@ -15,6 +15,7 @@ export type DrawerContext =
   | 'fund-picker'
   | 'tx-detail'
   | 'filter'
+  | 'pending-review'
 
 /** Payload minimal yang dibawa tiap konteks. */
 export interface DrawerPayload {
@@ -30,6 +31,8 @@ export interface DrawerPayload {
     | 'set-active'
   // tx-detail: id transaksi yang dibuka
   transactionId?: string
+  // pending-review: id notifikasi yang ditinjau
+  pendingNotificationId?: string
   // filter: state filter saat ini
   filter?: Record<string, unknown>
 }
@@ -45,6 +48,18 @@ export const useDrawerContext = () => {
     'drawer_context_onPick',
     () => null,
   )
+  /**
+   * Konteks yang harus dibuka kembali setelah memilih.
+   *
+   * Untuk alur bertahap (peninjauan notifikasi -> pilih kategori -> kembali ke
+   * peninjauan), menutup drawer di tengah jalan akan membuang pekerjaan user.
+   * Dokumen §5 melarang drawer bersarang, jadi kita tidak menumpuk: picker
+   * menggantikan konteks, lalu konteks pemanggil dipulihkan.
+   */
+  const returnTo = useState<{
+    context: DrawerContext
+    payload: DrawerPayload
+  } | null>('drawer_context_returnTo', () => null)
 
   /**
    * Buka drawer dengan konteks tertentu.
@@ -58,11 +73,18 @@ export const useDrawerContext = () => {
       onPick?: (value: string) => void
       full?: boolean
       size?: 'half' | 'full'
+      returnTo?: { context: DrawerContext; payload?: DrawerPayload }
     } = {},
   ) => {
     context.value = next
     payload.value = options.payload ?? {}
     onPick.value = options.onPick ?? null
+    returnTo.value = options.returnTo
+      ? {
+          context: options.returnTo.context,
+          payload: options.returnTo.payload ?? {},
+        }
+      : null
 
     const size = options.size ?? (options.full ? 'full' : 'full')
     if (size === 'half') {
@@ -72,12 +94,26 @@ export const useDrawerContext = () => {
     }
   }
 
-  // Pilih nilai dari selector, lalu tutup drawer.
+  // Pilih nilai dari selector. Kalau pemanggil meminta kembali ke konteks
+  // sebelumnya, drawer TIDAK ditutup — konteksnya dipulihkan.
   const pick = (value: string) => {
     const handler = onPick.value
+    const back = returnTo.value
+
     onPick.value = null
-    closeDrawer()
+    returnTo.value = null
+
+    // Handler dulu, agar draft pemanggil sudah diperbarui saat dirender ulang.
     handler?.(value)
+
+    if (back) {
+      context.value = back.context
+      payload.value = back.payload
+      openFull()
+      return
+    }
+
+    closeDrawer()
   }
 
   // Kembali ke aksi cepat tanpa menutup drawer (navigasi internal ringan).
@@ -85,6 +121,7 @@ export const useDrawerContext = () => {
     context.value = 'quick-actions'
     payload.value = {}
     onPick.value = null
+    returnTo.value = null
   }
 
   return { context, payload, openContext, pick, reset }

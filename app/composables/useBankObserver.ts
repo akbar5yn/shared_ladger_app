@@ -1,33 +1,42 @@
 // todo 1. add some syncTransactionsTask
 
 import { transactionService } from '~/services/transaction.service'
-import { useTransactionStore } from '~/stores/useTransactionStore'
 import { isAllowedPackage } from '../../constant/package.helper'
 import type { TBankNotificationPayload } from '~/types/INotification';
 import { useBankStore } from '~/stores/banks';
-import { notificationStorage, isNotificationStorageAvailable } from '~/services/notificationStorage';
+import { notificationStorage, isNotificationStorageAvailable } from '~/services/notificationStorage'
+import { notificationService } from '~/services/notification.service';
 
 const NotificationStorage = notificationStorage()
 let isObserved = false
 
 export const useBankObserver = () => {
-  const transactionStore = useTransactionStore()
   const bankStore = useBankStore()
   const isLoadingGudang = ref(false)
 
+  /**
+   * Kirim notifikasi ke server sebagai NOTIFIKASI, bukan transaksi
+   * (dokumen §6-§7). Server menyimpannya di antrean peninjauan; transaksi baru
+   * dibuat setelah user menekan Simpan dan memilih kategori.
+   *
+   * `notificationId` dipakai sebagai kunci idempotensi supaya notifikasi yang
+   * sama tidak pernah menjadi dua baris walau dikirim ulang.
+   */
   const sendToIngest = async (item: TBankNotificationPayload, source: string) => {
     try {
       if (!isAllowedPackage(item.pkg)) {
         console.warn('BLOCKED INGEST:', item.pkg)
         return
       }
-      console.log('soruce:', source);
+      console.log('source:', source)
 
-      return await transactionService().ingest({
+      return await notificationService().ingest({
+        notificationId: item.id || `${item.pkg}-${item.timestamp ?? Date.now()}`,
+        sourcePkg: item.pkg,
+        sourceApp: item.pkg,
         title: item.title,
         text: item.text,
-        pkg: item.pkg,
-        timestamp: item.timestamp,
+        occurredAt: item.timestamp,
       })
     } catch (err) {
       console.error('INGEST ERROR', err)
@@ -55,13 +64,9 @@ export const useBankObserver = () => {
       for (const item of notifications) {
         const res = await sendToIngest(item, 'pending')
 
-        if (res?.success === true) {
-          const tx = res.data.transactions
-          // addPending sudah dedupe by id -> hindari duplikat dari
-          // listener socket ledger:pending untuk notif yang sama.
-          if (tx.accountId === bankStore.activeAccountId) {
-            transactionStore.addPending(tx)
-          }
+        // Sukses = tersimpan di antrean peninjauan (bukan transaksi).
+        // Notifikasi yang sama tidak akan dibuat dua kali oleh server.
+        if (res?.id) {
           if (item.id) {
             await NotificationStorage.removePendingNotification({
               id: item.id,
@@ -69,7 +74,6 @@ export const useBankObserver = () => {
             console.log('🧹 REMOVED FROM GUDANG:', item.id)
           }
         }
-        // transactionStore.addTransaction(item)
       }
     } catch (e) {
       console.error('Gagal cek gudang', e)
@@ -85,13 +89,10 @@ export const useBankObserver = () => {
 
       if (customEvent.detail) {
         const res = await sendToIngest(customEvent.detail, 'realtime')
-        if (res?.success === true) {
-          const tx = res.data.transactions
-          // addPending dedupe by id -> mencegah dobel sama seperti
-          // listener socket ledger:pending.
-          if (tx.accountId === bankStore.activeAccountId) {
-            transactionStore.addPending(tx)
-          }
+
+        // Tersimpan di antrean peninjauan; hapus salinan lokal agar tidak
+        // dikirim dua kali pada pemutaran berikutnya.
+        if (res?.id) {
           const pendingId = customEvent.detail.id
           if (pendingId) {
             await NotificationStorage.removePendingNotification({
@@ -100,22 +101,12 @@ export const useBankObserver = () => {
             console.log('🧹 REMOVED FROM GUDANG:', pendingId)
           }
         }
-        // transactionStore.addTransaction(customEvent.detail)
       }
     }) as EventListener)
 
     checkPendingData()
 
     isObserved = true
-  }
-
-  async function getPendingTransaction(accountId?: string) {
-    try {
-      const res = await transactionService().getPending(accountId ?? '')
-      transactionStore.setPendingTransaction(res)
-    } catch (err) {
-      console.error('INGEST ERROR', err)
-    }
   }
 
   async function getAccount() {
@@ -136,5 +127,5 @@ export const useBankObserver = () => {
     }
   }
 
-  return { handleComeTransaction, checkPendingData, getPendingTransaction, getAccount }
+  return { handleComeTransaction, checkPendingData, getAccount }
 }

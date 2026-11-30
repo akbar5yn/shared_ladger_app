@@ -26,4 +26,14 @@ logs
 !.env.staging
 !.env.production
 
+# Emisi tsc/vue-tsc yang jatuh di sebelah sumber aslinya. File .js ini
+# membayangi modul .ts/.vue dan membuat build mati ("X is not exported"),
+# jadi jangan sampai ikut ter-commit.
+app/**/*.js
+constant/**/*.js
+server/**/*.js
+app/**/*.js.map
+constant/**/*.js.map
+server/**/*.js.map
+
 Caddyfile

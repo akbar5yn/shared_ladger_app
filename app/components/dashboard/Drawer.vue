@@ -50,6 +50,7 @@
         <DrawerFundPicker v-else-if="context === 'fund-picker'" />
         <DrawerTxDetail v-else-if="context === 'tx-detail'" />
         <DrawerFilter v-else-if="context === 'filter'" />
+        <DrawerPendingReview v-else-if="context === 'pending-review'" />
       </slot>
     </div>
 
@@ -80,6 +81,7 @@ import DrawerAccountPicker from './drawer/DrawerAccountPicker.vue'
 import DrawerFundPicker from './drawer/DrawerFundPicker.vue'
 import DrawerTxDetail from './drawer/DrawerTxDetail.vue'
 import DrawerFilter from './drawer/DrawerFilter.vue'
+import DrawerPendingReview from './drawer/DrawerPendingReview.vue'
 import ConfirmModal from '../ui/modals/ConfirmModal.vue'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 

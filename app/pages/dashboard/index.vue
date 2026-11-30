@@ -50,6 +50,7 @@ import { useBankStore } from '~/stores/banks'
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
+import { useNotifications } from '~/composables/useNotifications'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
@@ -62,8 +63,10 @@ const {
   handleComeTransaction,
   checkPendingData,
   getAccount,
-  getPendingTransaction,
 } = useBankObserver()
+// Antrean notifikasi, bukan transaksi pending: notifikasi ditinjau dulu
+// sebelum menjadi transaksi.
+const { refresh: refreshNotifications } = useNotifications()
 
 const isLoading = ref(true)
 
@@ -100,7 +103,7 @@ watch(
     }
     transactionStore.setSummaryLoading(true)
     try {
-      await getPendingTransaction(newAccountId)
+      await refreshNotifications()
       await getAdvisor(newAccountId)
       await getSummary(newAccountId)
       // "Transaksi Terakhir" di Beranda membaca riwayat terkonfirmasi.
@@ -119,7 +122,7 @@ watch(
       transactionStore.setSummaryLoading(false)
     } else if (bankStore.activeAccountId) {
       transactionStore.setSummaryLoading(true)
-      getPendingTransaction(bankStore.activeAccountId)
+      refreshNotifications()
       getAdvisor(bankStore.activeAccountId)
       getSummary(bankStore.activeAccountId).finally(() =>
         transactionStore.setSummaryLoading(false),

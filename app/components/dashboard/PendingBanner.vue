@@ -1,5 +1,5 @@
 <template>
-  <!-- Banner ini HANYA muncul kalau ada notifikasi menunggu dicatat.
+  <!-- Banner ini HANYA muncul kalau ada notifikasi yang perlu ditinjau.
        Kalau kosong, ruangnya hilang sama sekali — bukan kartu kosong yang
        memakan layar untuk memberi tahu "tidak ada apa-apa". -->
   <button
@@ -18,10 +18,10 @@
 
       <div class="flex-1 min-w-0">
         <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-          {{ pendingCount }} transaksi menunggu dicatat
+          {{ pendingCount }} notifikasi menunggu ditinjau
         </p>
         <p class="text-[10px] truncate" :class="ui.isDark ? 'text-amber-300/80' : 'text-amber-700'">
-          Ketuk untuk mencatat sekarang
+          Belum tercatat sebagai transaksi
         </p>
       </div>
 
@@ -32,14 +32,18 @@
 
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
-import { useTransactionStore } from '~/stores/useTransactionStore'
+import { useNotifications } from '~/composables/useNotifications'
 
 const ui = useUIStore()
-const transactionStore = useTransactionStore()
 
-const pendingCount = computed(() => {
-  const list = transactionStore.pendingOfTransactions
-  return Array.isArray(list) ? list.length : 0
+// Sumber badge adalah antrean notifikasi server, sama seperti halaman
+// /pending dan badge bottom nav. Sebelumnya diambil dari store transaksi
+// pending yang sudah tidak dipakai alur notifikasi.
+const { items, refresh } = useNotifications()
+const pendingCount = computed(() => items.value.length)
+
+onMounted(() => {
+  if (!items.value.length) void refresh()
 })
 
 // Membuka halaman peninjauan notifikasi.
