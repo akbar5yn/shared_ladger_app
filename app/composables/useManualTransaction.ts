@@ -1,7 +1,6 @@
 import type { IManualTransactionPayload, TCategory } from '~/types/ITransaction'
 import { transactionService } from '~/services/transaction.service'
 import { useBankStore } from '~/stores/banks'
-import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useBankObserver } from '~/composables/useBankObserver'
 import { useSummary } from '~/composables/useSummary'
 import { useUIStore } from '~/stores/ui'
@@ -37,7 +36,6 @@ export const useManualTransaction = () => {
   const isDirty = useState<boolean>('manualTransaction_isDirty', () => false)
 
   const bankStore = useBankStore()
-  const transactionStore = useTransactionStore()
   const { notifyError, notifySuccess } = useNotifier()
   const { getAccount } = useBankObserver()
   const { getSummary, getAdvisor } = useSummary()
@@ -99,10 +97,6 @@ export const useManualTransaction = () => {
       // Saldo & ringkasan dihitung ulang dari server supaya tetap konsisten
       // (server yang menghitung, bukan menambah angka di client).
       await getAccount()
-      const active = bankStore.currentAccount
-      if (active) {
-        await transactionStore.setActualBalance(active.balance)
-      }
       await getSummary(accountId)
       await getAdvisor(accountId)
 

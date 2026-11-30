@@ -207,8 +207,6 @@ const submit = async () => {
 
     // Saldo server yang menentukan; muat ulang, jangan hitung sendiri.
     await getAccount()
-    const active = bankStore.currentAccount
-    if (active) await transactionStore.setActualBalance(active.balance)
     if (bankStore.activeAccountId) {
       await getSummary(bankStore.activeAccountId)
       await getAdvisor(bankStore.activeAccountId)

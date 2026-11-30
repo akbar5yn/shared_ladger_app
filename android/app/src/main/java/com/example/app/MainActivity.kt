@@ -78,10 +78,15 @@ class MainActivity : BridgeActivity() {
             val postTime = intent?.getLongExtra("timestamp", 0L) ?: 0L
             val id = "$pkg-$postTime"
 
-            // Mengirim data ke WebView via CustomEvent
+            // Mengirim data ke WebView via CustomEvent.
+            // `timestamp` WAJIB ikut: sebelumnya hanya id/title/text/pkg yang
+            // dikirim, sehingga JS menerima undefined dan server memakai waktu
+            // ingest sebagai transactionDate. Akibatnya jam transaksi bisa
+            // meleset berjam-jam (mis. notifikasi tertahan saat HP tidur) dan
+            // jendela pencocokan transfer 6 jam jadi tidak akurat.
             val jsCode = """
                 window.dispatchEvent(new CustomEvent('onBankNotification', { 
-                    detail: { id: "$id", title: "$title", text: "$text", pkg: "$pkg" } 
+                    detail: { id: "$id", title: "$title", text: "$text", pkg: "$pkg", timestamp: $postTime } 
                 }));
             """.trimIndent()
             

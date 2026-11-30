@@ -204,7 +204,7 @@ import { useNotificationMappings } from '~/composables/useNotificationMappings'
 import { useNotifier } from '~/composables/useNotifier'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'
 import { transactionService } from '~/services/transaction.service'
-import { ALLOWED_PACKAGES } from '../../../constant/package.helper'
+import { ALLOWED_PACKAGES, sourceLabel } from '../../../constant/package.helper'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
@@ -272,21 +272,10 @@ const captureAvailable = computed(() => {
   return isNotificationStorageAvailable()
 })
 
-// Label manusiawi untuk paket yang diizinkan frontend.
-const labelFor = (pkg: string) => {
-  const map: Record<string, string> = {
-    aladin: 'Bank Aladin',
-    telegram: 'Telegram (uji)',
-    bca: 'BCA Mobile',
-    bni: 'BNI Mobile',
-  }
-  return map[pkg] ?? pkg
-}
-
 const sources = computed(() =>
   ALLOWED_PACKAGES.map((pkg) => ({
     pkg,
-    label: labelFor(pkg),
+    label: sourceLabel(pkg),
     enabled: captureAvailable.value,
   })),
 )

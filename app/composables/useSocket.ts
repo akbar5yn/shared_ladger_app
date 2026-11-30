@@ -77,10 +77,6 @@ export const useSocket = () => {
             const activeId = bankStore.activeAccountId
             if (activeId !== payload.accountId) return
 
-            const active = bankStore.currentAccount
-            if (active) {
-                await transactionStore.setActualBalance(active.balance)
-            }
             transactionStore.setSummaryLoading(true)
             try {
                 await getSummary(activeId)

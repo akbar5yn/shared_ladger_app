@@ -155,10 +155,15 @@ const totalExpense = computed(() => {
   return list.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
 })
 
-// Persentase saldo terpakai (pengeluaran terhadap saldo aktual).
+// Persentase saldo terpakai (pengeluaran terhadap saldo akun aktif).
 // null = tidak bisa dihitung (saldo nol/negatif), bukan 0%.
+//
+// Sumber saldo: bankStore.currentAccount.balance (saldo terhitung server),
+// bukan saldo lokal. Sebelumnya dibaca dari transactionStore.actualBalance
+// yang punya empat penulis berbeda, sehingga angka ini bisa berbeda dari
+// angka di kartu saldo pada layar yang sama.
 const usedPercent = computed<number | null>(() => {
-  const balance = transactionStore.actualBalance || 0
+  const balance = bankStore.currentAccount?.balance ?? 0
   if (balance <= 0) return null
   return Math.min(100, Math.round((totalExpense.value / balance) * 100))
 })

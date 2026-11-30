@@ -1,7 +1,6 @@
 import { transactionService } from '~/services/transaction.service'
 import { useBankObserver } from '~/composables/useBankObserver'
 import { useBankStore } from '~/stores/banks'
-import { useTransactionStore } from '~/stores/useTransactionStore'
 import { isProductionBuild } from '~/utils/app-env'
 import type { TAccountType, TOwnerScope } from '~/types/ITransaction'
 
@@ -41,7 +40,6 @@ export const useAccountManager = () => {
     const { notifyError } = useNotifier()
 
     const bankStore = useBankStore()
-    const transactionStore = useTransactionStore()
     const { getAccount } = useBankObserver()
     const { createAccount } = transactionService()
 
@@ -91,11 +89,11 @@ export const useAccountManager = () => {
 
     const refreshAccount = async () => {
         await getAccount()
-        const first = bankStore.accounts[0]
-        if (first) {
-            await transactionStore.setActualBalance(first.balance)
-            bankStore.updateActiveId()
-        }
+        // Saldo tidak lagi disalin ke store lokal. Dulu baris ini menulis
+        // accounts[0] — akun pertama, bukan akun aktif — sehingga saldo yang
+        // ditampilkan bisa milik akun yang salah. Sumbernya kini langsung
+        // bankStore.currentAccount.balance.
+        bankStore.updateActiveId()
     }
 
     const createSelected = async (names: string[]) => {

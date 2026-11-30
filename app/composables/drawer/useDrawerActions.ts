@@ -1,6 +1,6 @@
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { transactionService } from '~/services/transaction.service'
-import type { IConfirmTransaction, IDataTransaction } from '~/types/ITransaction';
+import type { IDataTransaction } from '~/types/ITransaction';
 import { useUIStore } from '~/stores/ui';
 import { useAuth } from '~/composables/useAuth';
 
@@ -21,35 +21,11 @@ export const useDrawerActions = () => {
     isEditModalOpen.value = true
   }
 
-  const handleFinalConfirm = async (params: IConfirmTransaction, accountId: string) => {
-    try {
-      console.log(params);
-
-      const res = await transactionService().confirm(params, accountId)
-      console.log('CONFIRM RES:', res)
-      if (!res.success) {
-        setTimeout(() => {
-          notifyError('Gagal Mencatat Transaksi', 'error')
-        }, 300)
-      }
-      if (res.success) {
-        // Update lokal langsung (optimistic) dari response confirm.
-        transactionStore.confirmTransaction(res.data)
-        // Selanjutnya UI di-refresh murni dari realtime: server emit
-        // `ledger:updated` (balance + summary + advisor) via Socket.IO
-        // setelah transaksi tersimpan di DB. Tidak ada REST fallback polling.
-        setTimeout(() => {
-          notifySuccess('Transaksi berhasil dicatat', 'success')
-        }, 300)
-        isEditModalOpen.value = false
-      }
-    } catch (err) {
-      console.log(err);
-
-      console.error('INGEST ERROR', err)
-    }
-
-  }
+  // handleFinalConfirm dihapus (fase 5).
+  // Fungsi ini memanggil /transactions/:id/confirm pada alur pending lama, yang
+  // kini sudah digantikan alur notifikasi -> peninjauan -> konfirmasi. Ia juga
+  // tidak punya pemanggil tersisa, dan bisa mengirim konfirmasi tanpa kategori
+  // (kini ditolak server).
 
   async function handleDeletePendingTransaction(accountId: string, transactionId: string) {
     ui.openConfirmModal({
@@ -105,7 +81,6 @@ export const useDrawerActions = () => {
 
   return {
     openEditModal,
-    handleFinalConfirm,
     manualNote,
     isEditModalOpen,
     detailTransaction: selectedItemForEdit,

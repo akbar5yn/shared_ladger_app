@@ -6,7 +6,6 @@ import {
   type TRegisterPayload,
 } from '~/services/auth.service'
 import { useAuthStore } from '~/stores/auth';
-import { useTransactionStore } from '~/stores/useTransactionStore';
 import { useBankStore } from '~/stores/banks';
 import { useBankObserver } from '~/composables/useBankObserver';
 import { useSocket } from '~/composables/useSocket';
@@ -14,7 +13,6 @@ import type { TLoginResult } from '~/types/IUser'
 
 export const useAuth = () => {
   const authStore = useAuthStore()
-  const transactionStore = useTransactionStore()
   const { notifyError, notifySuccess } = useNotifier()
   const router = useRouter()
   const isLoading = ref(false)
@@ -111,17 +109,14 @@ export const useAuth = () => {
     await authStore.setLoginAction(res)
     useSocket().connect()
 
-    // Balance ada di Account, bukan User (User tidak punya field actualBalance).
-    // User baru belum punya akun, jadi blok ini boleh tidak menghasilkan apa-apa.
+    // Balance ada di Account, bukan User. Dulu baris di sini menyalin saldo
+    // accounts[0] ke store lokal; itu salah akun ketika user punya lebih dari
+    // satu akun. Sekarang cukup muat akun dan biarkan bankStore.activeAccountId
+    // menentukan akun mana yang ditampilkan.
     const bankStore = useBankStore();
     const { getAccount } = useBankObserver();
     await getAccount();
-
-    const firstAccount = bankStore.accounts[0];
-    if (firstAccount) {
-      await transactionStore.setActualBalance(firstAccount.balance);
-      bankStore.updateActiveId();
-    }
+    bankStore.updateActiveId();
 
     await router.push('/dashboard')
 

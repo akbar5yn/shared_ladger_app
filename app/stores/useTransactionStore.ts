@@ -8,7 +8,12 @@ interface CapStorage {
 
 export const useTransactionStore = defineStore('transaction', {
   state: () => ({
-    actualBalance: 0 as number,
+    // TIDAK ADA `actualBalance` di sini.
+    // Field itu dulu punya empat penulis yang saling bertabrakan (overwrite
+    // server, overwrite akun yang salah, aritmetika lokal, aritmetika
+    // advisor) sehingga saldo yang tampil bisa berbeda dari saldo terhitung.
+    // Satu-satunya sumber saldo sekarang: Account.balance dari server
+    // (BalanceService), dibaca lewat bankStore.currentAccount.balance.
     expense: 0 as number,
     income: 0 as number,
     history: [] as IDataTransaction[],
@@ -58,8 +63,6 @@ export const useTransactionStore = defineStore('transaction', {
         const capStorage = $capStorage as CapStorage
         const dataToSave = JSON.stringify({
           history: this.history,
-          // pendingTransactions: this.pendingTransactions,
-          actualBalance: this.actualBalance,
           pendingOfTransactions: this.pendingOfTransactions,
         })
         await capStorage.setItem('transaction_store', dataToSave)
@@ -97,26 +100,13 @@ export const useTransactionStore = defineStore('transaction', {
       this.saveToDisk()
     },
 
-    async setActualBalance(amount: number) {
-      this.actualBalance = amount
-      await this.saveToDisk()
-    },
-
-    updateActualBalance(amount: number, type?: 'income' | 'expense') {
-      if (type === 'income') {
-        this.actualBalance += amount
-      } else {
-        this.actualBalance -= amount
-      }
-      this.saveToDisk()
-    },
+    // setActualBalance / updateActualBalance sudah dihapus (defect D1-D3).
+    // Keduanya menulis saldo lokal yang tidak pernah menjadi sumber kebenaran
+    // dan bisa berbeda dari saldo terhitung server. Saldo hanya dibaca dari
+    // bankStore.currentAccount.balance yang berasal dari BalanceService.
 
 
     async confirmTransaction(tx: IDataTransaction) {
-      console.log('tx id:', tx.id)
-      console.log('pending ids:', this.pendingOfTransactions.map(t => t.id))
-      console.log('pending', this.pendingOfTransactions);
-
       const index = this.pendingOfTransactions.findIndex(
         (t) => t.id === tx.id
       )
@@ -131,12 +121,10 @@ export const useTransactionStore = defineStore('transaction', {
       }
 
       this.history.unshift(confirmedTx)
-
-      // Transfer/adjustment bukan income/expense, jadi tidak menggeser saldo
-      // lokal dengan cara yang sama (server yang menghitung).
-      if (tx.type === 'income' || tx.type === 'expense') {
-        this.updateActualBalance(tx.amount, tx.type)
-      }
+      // Saldo TIDAK digeser di sini: server menghitungnya dari ledger dan
+      // mengirim `ledger:updated` lewat socket. Aritmetika lokal dulu membuat
+      // angka berbeda dari server setelah beberapa operasi.
+      await this.saveToDisk()
     },
 
     async setMonthlyAdvisor(payload: IMonthlyAdvisorData) {

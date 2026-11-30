@@ -64,10 +64,6 @@ export const useEditTransaction = () => {
 
       // Server menghitung ulang saldo; ambil nilainya, jangan menebak di client.
       await getAccount()
-      const active = bankStore.currentAccount
-      if (active) {
-        await transactionStore.setActualBalance(active.balance)
-      }
 
       // Perbarui baris yang tampil tanpa menunggu reload penuh.
       const idx = transactionStore.history.findIndex((t) => t.id === res.data.id)
