@@ -25,7 +25,8 @@
     <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
       <PlanningFunds v-if="activeTab === 'funds'" />
       <PlanningBudgets v-else-if="activeTab === 'budgets'" />
-      <PlanningGoals v-else />
+      <PlanningGoals v-else-if="activeTab === 'goals'" />
+      <PlanningPlanner v-else />
     </main>
   </div>
 </template>
@@ -36,6 +37,7 @@ import { useUIStore } from '~/stores/ui'
 import PlanningFunds from '~/components/dashboard/planning/PlanningFunds.vue'
 import PlanningBudgets from '~/components/dashboard/planning/PlanningBudgets.vue'
 import PlanningGoals from '~/components/dashboard/planning/PlanningGoals.vue'
+import PlanningPlanner from '~/components/dashboard/planning/PlanningPlanner.vue'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
@@ -45,6 +47,7 @@ const tabs = [
   { id: 'funds', label: 'Dana' },
   { id: 'budgets', label: 'Anggaran' },
   { id: 'goals', label: 'Tujuan' },
+  { id: 'planner', label: 'Rencana' },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']
