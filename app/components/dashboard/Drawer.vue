@@ -1,7 +1,15 @@
 <template>
+  <!-- Teleport ke <body> WAJIB.
+       Nuxt UI membungkus seluruh aplikasi dengan `<div class="isolate">`
+       (`isolation: isolate`), dan itu membentuk stacking context. Akibatnya
+       z-index drawer (470) terkurung di dalamnya dan KALAH oleh modal (445)
+       yang di-teleport langsung ke <body> — persis bug "pemilih akun muncul di
+       bawah modal alokasi". Mengukur z-index elemen saja tidak menangkap ini;
+       yang menentukan adalah stacking context leluhurnya. -->
+  <Teleport to="body">
   <section
     id="drawer"
-    class="fixed inset-x-0 rounded-t-[28px] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden transition-all"
+    class="pointer-events-auto fixed inset-x-0 rounded-t-[28px] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden transition-all"
     :style="{
       top: isMounted ? `${currentTop}px` : '100vh',
       // Berhenti DI ATAS bottom nav supaya tab tetap bisa ditekan.
@@ -88,6 +96,7 @@
 
     <ConfirmModal />
   </section>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
