@@ -103,6 +103,11 @@ export interface IGoalPlanSummary {
   currentMonthlySurplus: number
 }
 
+export interface IApplyResult {
+  applied: { category: string; before: number | null; after: number }[]
+  period: { start: string; end: string }
+}
+
 export const plannerService = () => ({
   goals(): Promise<IGoalPlanSummary[]> {
     return unwrap(apiFetch('/planner/goals', { method: 'GET' }))
@@ -110,6 +115,25 @@ export const plannerService = () => ({
 
   plan(goalId: string): Promise<IGoalPlan> {
     return unwrap(apiFetch(`/planner/goals/${goalId}`, { method: 'GET' }))
+  },
+
+  /**
+   * Terapkan usulan yang DISETUJUI user.
+   *
+   * Hanya kategori yang dikirim yang diubah; server memvalidasi angkanya
+   * terhadap usulan yang dihitungnya sendiri, jadi klien tidak bisa
+   * menyelundupkan nominal yang tidak pernah ditampilkan.
+   */
+  apply(
+    goalId: string,
+    items: { category: string; amount: number }[],
+  ): Promise<IApplyResult> {
+    return unwrap(
+      apiFetch(`/planner/goals/${goalId}/apply`, {
+        method: 'POST',
+        body: { items },
+      }),
+    )
   },
 })
 

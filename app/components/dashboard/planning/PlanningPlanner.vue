@@ -165,27 +165,48 @@ class="text-sm font-bold"
             </span>
           </div>
 
-          <div
+          <!-- Pilihan per kategori: user mencentang yang disetujui, bukan
+               "terapkan semua". Apa yang berubah = apa yang dipilih. -->
+          <label
             v-for="c in plan.recommendation.categories" :key="c.category"
-            class="rounded-xl px-3 py-2 flex flex-col gap-0.5"
+            class="rounded-xl px-3 py-2 flex flex-col gap-0.5 cursor-pointer"
             :class="cardClass">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ categoryLabel(c.category) }}
-                <span v-if="c.isEssential" class="text-[9px] font-normal" :class="mutedClass">· pokok</span>
+            <div class="flex items-center justify-between text-[11px] gap-2">
+              <span class="flex items-center gap-2 min-w-0">
+                <input
+                  type="checkbox"
+                  class="shrink-0 accent-amber-500"
+                  :checked="selected.has(c.category)"
+                  @change="toggleCategory(c.category)">
+                <span class="font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                  {{ categoryLabel(c.category) }}
+                  <span v-if="c.isEssential" class="text-[9px] font-normal" :class="mutedClass">· pokok</span>
+                </span>
               </span>
               <span :class="c.delta < 0 ? 'text-amber-500 font-bold' : (ui.isDark ? 'text-slate-300' : 'text-slate-600')">
                 {{ transactionStore.formatIDR(c.recommended) }}
               </span>
             </div>
-            <p class="text-[10px]" :class="mutedClass">{{ c.reason }}</p>
-          </div>
+            <p class="text-[10px] pl-6" :class="mutedClass">{{ c.reason }}</p>
+          </label>
 
           <p
             v-if="plan.recommendation.exceedsCap"
             class="text-[11px] font-bold text-rose-500 leading-relaxed">
             Kebutuhan pokok saja sudah melebihi batas belanja.
           </p>
+
+          <!-- Tombol terapkan: satu-satunya aksi yang menulis data, dan hanya
+               aktif bila ada kategori yang dicentang. -->
+          <button
+            v-if="selected.size"
+            type="button"
+            class="w-full py-2.5 rounded-xl text-sm font-bold active:scale-[0.98] transition disabled:opacity-50"
+            :class="ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white'"
+            :disabled="isApplying"
+            @click="requestApply">
+            {{ isApplying ? 'Menerapkan…' : `Terapkan ${selected.size} kategori` }}
+          </button>
         </div>
 
         <!-- Keterbatasan data: jangan sembunyikan ketidakpastian. -->
@@ -198,8 +219,8 @@ class="text-sm font-bold"
         </p>
 
         <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
-          Rencana ini hanya saran. Tidak ada anggaran atau alokasi yang diubah
-          sampai kamu menyetujuinya.
+          Rencana ini hanya saran. Tidak ada anggaran yang diubah sampai kamu
+          mencentang kategori dan menekan Terapkan.
         </p>
       </template>
     </template>
@@ -211,30 +232,94 @@ import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { usePlanner } from '~/composables/usePlanner'
 import { useManualTransaction } from '~/composables/useManualTransaction'
+import { useNotifier } from '~/composables/useNotifier'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 const { EXPENSE_CATEGORIES } = useManualTransaction()
+const { notifySuccess, notifyError } = useNotifier()
 
 const {
   summaries,
   plan,
   isLoading,
   isPlanLoading,
+  isApplying,
   feasibilityLabel,
   refresh,
   loadPlan,
   clearPlan,
+  applyPlan,
 } = usePlanner()
 
 onMounted(refresh)
 
+/**
+ * Kategori yang dicentang user.
+ *
+ * Awalnya kosong dengan sengaja: tidak ada yang diterapkan tanpa pilihan
+ * eksplisit, dan default "semua tercentang" membuat user menyetujui sesuatu
+ * yang belum ia baca.
+ */
+const selected = ref<Set<string>>(new Set())
+
+const toggleCategory = (category: string) => {
+  const next = new Set(selected.value)
+  if (next.has(category)) next.delete(category)
+  else next.add(category)
+  selected.value = next
+}
+
 const openPlan = async (goalId: string) => {
+  selected.value = new Set()
   await loadPlan(goalId)
 }
 
 const backToList = () => {
+  selected.value = new Set()
   clearPlan()
+}
+
+/**
+ * Konfirmasi sebelum menulis.
+ *
+ * Ini satu-satunya aksi di aplikasi yang mengubah anggaran user, jadi daftar
+ * perubahannya ditampilkan lebih dulu — bukan konfirmasi generik "yakin?".
+ */
+const requestApply = () => {
+  const p = plan.value
+  if (!p || !selected.value.size) return
+
+  const items = p.recommendation.categories
+    .filter((c) => selected.value.has(c.category))
+    .map((c) => ({ category: c.category, amount: c.recommended }))
+
+  const lines = p.recommendation.categories
+    .filter((c) => selected.value.has(c.category))
+    .map((c) => {
+      const label = categoryLabel(c.category)
+      const from = c.currentBudget === null ? 'belum ada' : transactionStore.formatIDR(c.currentBudget)
+      return `${label}: ${from} → ${transactionStore.formatIDR(c.recommended)}`
+    })
+
+  ui.openConfirmModal({
+    title: 'Terapkan rencana anggaran?',
+    description: lines.join('\n'),
+    confirmText: 'Terapkan',
+    cancelText: 'Batal',
+    variant: 'warning',
+    icon: 'i-heroicons-adjustments-horizontal',
+    onConfirm: async () => {
+      try {
+        await applyPlan(p.goal.id, items)
+        selected.value = new Set()
+        notifySuccess('Rencana anggaran diterapkan', 'success')
+        await refresh()
+      } catch {
+        notifyError('Gagal menerapkan rencana', 'error')
+      }
+    },
+  })
 }
 
 const categoryLabel = (value: string) =>
