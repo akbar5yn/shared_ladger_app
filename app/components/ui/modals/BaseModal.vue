@@ -1,9 +1,14 @@
 <template>
   <Teleport to="body">
     <Transition name="fade">
+      <!-- pointer-events-auto WAJIB.
+           Modal lain (UModal) mengunci <body> dengan `pointer-events: none`
+           selama terbuka. Apa pun yang di-teleport ke <body> ikut mewarisi
+           "none", sehingga dialog ini tampak di atas tetapi kliknya menembus
+           ke modal di bawahnya. -->
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-[450] flex items-end sm:items-center justify-center px-4 pb-15"
+        class="pointer-events-auto fixed inset-0 z-[480] flex items-end sm:items-center justify-center px-4 pb-15"
       >
         <div
           class="absolute inset-0 bg-black/75 transition-opacity"

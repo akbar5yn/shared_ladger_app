@@ -77,8 +77,9 @@ class="text-sm uppercase tracking-widest font-bold"
       </section>
 
       <!-- ============ 3. Pemetaan sumber → akun ============
-           Saat ini masih otomatis (nama akun mengandung kata kunci bank).
-           Pemetaan manual butuh tabel di backend — tahap berikutnya. -->
+           Pemetaan eksplisit (dokumen §6). Satu paket bank bisa mewakili
+           beberapa rekening, jadi user menetapkannya di sini — bukan ditebak
+           dari nama akun. -->
       <section class="flex flex-col gap-2">
         <p
 class="text-sm uppercase tracking-widest font-bold"
@@ -86,20 +87,47 @@ class="text-sm uppercase tracking-widest font-bold"
           Pemetaan ke Akun
         </p>
 
-        <div
-          class="rounded-2xl p-4 border"
-          :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-          <p class="text-sm leading-relaxed" :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
-            Saat ini akun dicocokkan <span class="font-bold">otomatis</span> dari
-            nama akun: nama akun harus mengandung kata kunci bank
-            (mis. akun bernama "BCA" untuk notifikasi BCA).
-          </p>
-          <p class="text-[11px] mt-2 leading-relaxed" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-            Pemetaan manual per sumber akan tersedia pada tahap berikutnya,
-            supaya satu bank bisa diarahkan ke beberapa akun dan kamu bisa
-            memperbaiki kecocokan yang salah.
-          </p>
-        </div>
+        <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          Tentukan akun Ledger untuk tiap sumber notifikasi. Tanpa pemetaan,
+          notifikasi hanya otomatis masuk bila kamu punya tepat satu akun.
+        </p>
+
+        <ul class="flex flex-col gap-1.5">
+          <li
+            v-for="src in sources" :key="src.pkg"
+            class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
+            :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
+            <div class="min-w-0">
+              <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                {{ src.label }}
+              </p>
+              <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+                {{ accountFor(src.pkg)?.name ?? 'Belum dipetakan' }}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
+                :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
+                @click="chooseAccount(src.pkg)">
+                {{ accountFor(src.pkg) ? 'Ubah' : 'Pilih akun' }}
+              </button>
+              <button
+                v-if="accountFor(src.pkg)"
+                type="button"
+                class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
+                @click="clearMapping(src.pkg)">
+                Hapus
+              </button>
+            </div>
+          </li>
+        </ul>
+
+        <p v-if="!bankStore.accounts.length" class="text-[11px]" :class="ui.isDark ? 'text-amber-300/70' : 'text-amber-700'">
+          Belum ada akun. Tambahkan akun terlebih dahulu.
+        </p>
       </section>
 
       <!-- ============ 4. Privasi ============
@@ -169,14 +197,73 @@ class="text-sm uppercase tracking-widest font-bold"
 <script setup lang="ts">
 import PageHeader from '~/components/ui/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
+import { useBankStore } from '~/stores/banks'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
+import { useNotificationMappings } from '~/composables/useNotificationMappings'
+import { useNotifier } from '~/composables/useNotifier'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'
+import { transactionService } from '~/services/transaction.service'
 import { ALLOWED_PACKAGES } from '../../../constant/package.helper'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
 const ui = useUIStore()
+const bankStore = useBankStore()
 const { handleLogout } = useDrawerActions()
+const { openContext } = useDrawerContext()
+const { notifySuccess, notifyError } = useNotifier()
+const { accountFor, refresh, setMapping, removeMapping } = useNotificationMappings()
+
+onMounted(async () => {
+  if (!bankStore.accounts.length) {
+    try {
+      const res = await transactionService().getAccount()
+      if (res.success) bankStore.setAccounts(res.data)
+    } catch (e) {
+      console.error('Gagal memuat akun', e)
+    }
+  }
+  await refresh()
+})
+
+// Pilih akun lewat drawer (bukan dropdown), lalu simpan pemetaannya.
+// Tanpa returnTo: pemanggilnya halaman, bukan drawer — drawer cukup tertutup
+// setelah memilih.
+const chooseAccount = (sourcePkg: string) => {
+  openContext('account-picker', {
+    full: true,
+    payload: { pickerFor: 'settings-mapping' },
+    onPick: async (accountId) => {
+      try {
+        await setMapping(sourcePkg, accountId)
+        notifySuccess('Pemetaan akun disimpan', 'success')
+      } catch {
+        notifyError('Gagal menyimpan pemetaan', 'error')
+      }
+    },
+  })
+}
+
+const clearMapping = (sourcePkg: string) => {
+  ui.openConfirmModal({
+    title: 'Hapus pemetaan?',
+    description:
+      'Notifikasi dari sumber ini tidak lagi otomatis diarahkan ke akun tersebut.',
+    confirmText: 'Hapus',
+    cancelText: 'Batal',
+    variant: 'danger',
+    icon: 'i-heroicons-exclamation-triangle',
+    onConfirm: async () => {
+      try {
+        await removeMapping(sourcePkg)
+        notifySuccess('Pemetaan dihapus', 'success')
+      } catch {
+        notifyError('Gagal menghapus pemetaan', 'error')
+      }
+    },
+  })
+}
 
 // Plugin native hanya ada di build Android. Di web penangkapan memang tidak
 // mungkin, jadi statusnya harus jujur — bukan "aktif".

@@ -29,6 +29,7 @@ export interface DrawerPayload {
     | 'filter'
     | 'allocation'
     | 'set-active'
+    | 'settings-mapping'
   // tx-detail: id transaksi yang dibuka
   transactionId?: string
   // pending-review: id notifikasi yang ditinjau

@@ -6,9 +6,18 @@
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Dana per Tujuan
       </p>
-      <span class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-        belum dialokasikan {{ transactionStore.formatIDR(unallocated) }}
-      </span>
+      <div class="flex items-center gap-2">
+        <span class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          belum dialokasikan {{ transactionStore.formatIDR(unallocated) }}
+        </span>
+        <button
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
+          :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
+          @click="openCrud()">
+          Tambah
+        </button>
+      </div>
     </div>
 
     <!-- Loading -->
@@ -43,13 +52,23 @@
             </p>
           </div>
 
-          <div class="text-right shrink-0">
-            <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-              {{ transactionStore.formatIDR(fund.allocatedBalance) }}
-            </p>
-            <p v-if="fund.targetAmount" class="text-[11px] text-amber-500">
-              / {{ transactionStore.formatIDR(fund.targetAmount) }}
-            </p>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="text-right">
+              <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                {{ transactionStore.formatIDR(fund.allocatedBalance) }}
+              </p>
+              <p v-if="fund.targetAmount" class="text-[11px] text-amber-500">
+                / {{ transactionStore.formatIDR(fund.targetAmount) }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="w-7 h-7 rounded-lg flex items-center justify-center active:scale-90 transition"
+              :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'"
+              aria-label="Ubah dana"
+              @click="openCrud(fund)">
+              <UIcon name="i-heroicons-pencil" class="text-xs" />
+            </button>
           </div>
         </div>
 
@@ -79,6 +98,7 @@
     </p>
 
     <AllocateModal ref="allocateModal" />
+    <PlanningCrudModal ref="crudModal" />
   </section>
 </template>
 
@@ -87,14 +107,41 @@ import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useNetWorth } from '~/composables/useNetWorth'
 import AllocateModal from '~/components/dashboard/AllocateModal.vue'
-import type { TFundType } from '~/services/fund.service'
+import PlanningCrudModal from './PlanningCrudModal.vue'
+import type { IFund, TFundType } from '~/services/fund.service'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
 const { funds, unallocated, isLoading, refresh } = useNetWorth()
 
+// Modal CRUD meminta muat ulang lewat tick bersama, supaya tab lain
+// (anggaran/tujuan) juga ikut menyegarkan diri.
+const refreshTick = useState<number>('planning_refresh_tick', () => 0)
+watch(refreshTick, () => void refresh())
+
 onMounted(refresh)
+
+const crudModal = ref<{
+  open: (kind: 'fund' | 'budget' | 'goal', options?: unknown) => void
+} | null>(null)
+
+const openCrud = (fund?: IFund) => {
+  crudModal.value?.open(
+    'fund',
+    fund
+      ? {
+          id: fund.id,
+          initial: {
+            name: fund.name,
+            fundType: fund.fundType,
+            amountInput: fund.targetAmount ? String(fund.targetAmount) : '',
+            dateInput: fund.targetDate ? fund.targetDate.slice(0, 10) : '',
+          },
+        }
+      : {},
+  )
+}
 
 const allocateModal = ref<{ open: (fundId?: string) => void } | null>(null)
 

@@ -2,8 +2,11 @@
   <UModal
     :open="isOpen"
     :ui="{
+      // Skala z-index: overlay 440 < modal 445 < drawer 470 < konfirmasi 480.
+      // Drawer harus di atas modal karena dipakai sebagai pemilih akun.
+      overlay: 'z-[440]',
       content:
-        'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[400]',
+        'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[445]',
     }"
     @update:open="onOpenChange">
     <template #content>
