@@ -39,7 +39,7 @@ export interface DrawerPayload {
 }
 
 export const useDrawerContext = () => {
-  const { closeDrawer, openFull, openHalf } = useDrawerUI()
+  const { openFull, openHalf, openCompact, setProfile, closeDrawer } = useDrawerUI()
 
   const context = useState<DrawerContext>('drawer_context', () => 'quick-actions')
   const payload = useState<DrawerPayload>('drawer_context_payload', () => ({}))
@@ -87,8 +87,16 @@ export const useDrawerContext = () => {
         }
       : null
 
+    // Panel aksi cepat dibuka setinggi isinya; konteks lain butuh ruang penuh.
+    // Profil ditentukan DI SINI, bukan ditebak di Drawer, supaya urutannya
+    // benar: posisi harus diketahui sebelum drawer mulai membuka.
+    const compact = next === 'quick-actions'
+    setProfile(compact ? 'compact' : 'full')
+
     const size = options.size ?? (options.full ? 'full' : 'full')
-    if (size === 'half') {
+    if (compact) {
+      void openCompact()
+    } else if (size === 'half') {
       openHalf()
     } else {
       openFull()
@@ -114,6 +122,9 @@ export const useDrawerContext = () => {
       return
     }
 
+    // Pilih selesai = panel selesai. Reset konteks supaya membuka lagi
+    // menampilkan aksi cepat, bukan picker yang sama (bug 3a).
+    reset()
     closeDrawer()
   }
 
@@ -123,7 +134,20 @@ export const useDrawerContext = () => {
     payload.value = {}
     onPick.value = null
     returnTo.value = null
+    setProfile('compact')
   }
 
-  return { context, payload, openContext, pick, reset }
+  /**
+   * Tutup drawer DAN kosongkan konteksnya.
+   *
+   * Bug 3a: konteks dulu hanya direset saat pindah route. Akibatnya menutup
+   * lalu membuka lagi memunculkan panel lama (mis. "Akun aktif" padahal user
+   * mengharapkan aksi cepat). Menutup harus berarti "selesai", bukan "pause".
+   */
+  const close = () => {
+    reset()
+    closeDrawer()
+  }
+
+  return { context, payload, openContext, pick, reset, close }
 }

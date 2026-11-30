@@ -75,15 +75,21 @@ export const useAdvisor = () => {
       const skipped = (result?.evaluations ?? []).filter(
         (e) => e.status === 'SKIPPED',
       ).length
+      const active = recommendations.value.length
 
       if (created > 0) {
         lastResult.value = `Analisis selesai: ${created} rekomendasi baru.`
+      } else if (active > 0) {
+        // Penting: jangan bilang "belum ada rekomendasi" kalau sebenarnya ada
+        // rekomendasi aktif yang masih berlaku. Itu yang membuat user bertanya
+        // "di mana rekomendasinya" — datanya ada, pesannya salah.
+        lastResult.value = `Tidak ada temuan baru. ${active} rekomendasi masih berlaku di bawah.`
       } else if (skipped > 0) {
         lastResult.value =
-          'Analisis selesai, tetapi belum ada rekomendasi baru. Sebagian aturan dilewati karena data belum cukup.'
+          'Analisis selesai, tetapi belum ada temuan. Sebagian aturan dilewati karena data belum cukup.'
       } else {
         lastResult.value =
-          'Analisis selesai: tidak ada temuan baru pada periode ini.'
+          'Analisis selesai: tidak ada temuan pada periode ini.'
       }
     } catch (e: unknown) {
       const err = e as { data?: { message?: string }; message?: string }

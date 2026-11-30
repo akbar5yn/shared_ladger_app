@@ -79,7 +79,15 @@
         </p>
       </div>
 
-      <!-- Daftar rekomendasi -->
+      <!-- Daftar rekomendasi.
+           Judul section dibuat eksplisit supaya user tahu ini hasil analisis,
+           bukan hiasan — keluhan awalnya "di mana rekomendasinya". -->
+      <p
+        class="text-sm uppercase tracking-widest font-bold mt-1"
+        :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
+        Hasil Analisis{{ recommendations.length ? ` (${recommendations.length})` : '' }}
+      </p>
+
       <div v-if="recommendations.length" class="flex flex-col gap-2">
         <div
           v-for="rec in recommendations" :key="rec.id"
@@ -109,13 +117,26 @@
             <span class="font-bold">Saran:</span> {{ rec.suggestedAction }}
           </p>
 
+          <!-- Kode rule + masa berlaku: dipindah ke baris kecil paling bawah
+               dan TIDAK ditonjolkan. Sebelumnya `ADV-003` tampil sejajar dengan
+               penjelasan, sehingga user mengira itu bagian penting. -->
           <div
-class="flex flex-wrap gap-x-3 gap-y-1 text-sm"
-            :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-            <span>{{ rec.ruleCode }}</span>
-            <span v-if="rec.expiresAt">berlaku sampai {{ formatDate(rec.expiresAt) }}</span>
+class="flex flex-wrap gap-x-3 gap-y-1 text-[11px]"
+            :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
             <span v-if="evidenceSummary(rec)">{{ evidenceSummary(rec) }}</span>
+            <span v-if="rec.expiresAt">berlaku sampai {{ formatDate(rec.expiresAt) }}</span>
           </div>
+
+          <!-- Jalan keluar: tanpa ini rekomendasi terasa "tidak ada impact"
+               karena user tidak tahu harus berbuat apa setelah membacanya. -->
+          <button
+            v-if="rec.suggestedAction"
+            type="button"
+            class="w-full py-2 rounded-xl text-sm font-bold text-amber-500 active:scale-95 transition text-left px-1"
+            :class="ui.isDark ? 'bg-amber-500/10' : 'bg-amber-50'"
+            @click="goToAction(rec)">
+            Lakukan sekarang →
+          </button>
 
           <div class="flex gap-2">
             <button
@@ -140,30 +161,11 @@ class="flex flex-wrap gap-x-3 gap-y-1 text-sm"
       </p>
     </template>
 
-    <!-- Riwayat evaluasi: data audit, terlipat (tersedia bila dibutuhkan). -->
-    <details class="flex flex-col">
-      <summary
-        class="text-sm font-bold cursor-pointer select-none list-none"
-        :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-        Riwayat Evaluasi ({{ history.length }})
-      </summary>
-
-      <div v-if="history.length" class="flex flex-col gap-1 mt-2">
-        <div
-          v-for="h in history.slice(0, 10)" :key="h.id"
-          class="flex justify-between text-sm py-1">
-          <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-            {{ h.ruleCode }} · v{{ h.ruleVersion }}
-          </span>
-          <span :class="evaluationClass(h.status)">
-            {{ evaluationLabel(h.status) }}
-          </span>
-        </div>
-      </div>
-      <p v-else class="text-sm mt-2" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
-        Belum pernah dievaluasi.
-      </p>
-    </details>
+    <!-- Riwayat evaluasi DISEMBUNYIKAN dari user.
+         Isinya kosakata mesin (ADV-003 · v1, MATCHED/SKIPPED) yang tidak
+         berarti apa pun bagi user biasa — dilaporkan membingungkan bahkan oleh
+         yang menulis kode. Data ini tetap tersimpan dan bisa diperiksa lewat
+         API/log bila dibutuhkan untuk audit. -->
 
     <!-- Batasan: advisor tidak menjalankan transaksi, bukan penasihat profesional. -->
     <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
@@ -185,7 +187,6 @@ const transactionStore = useTransactionStore()
 const {
   metrics,
   recommendations,
-  history,
   isLoading,
   isEvaluating,
   error,
@@ -257,20 +258,30 @@ const severityClass = (severity: string) => {
   return 'bg-slate-500/15 text-slate-400'
 }
 
-const evaluationLabel = (status: string) => {
-  const map: Record<string, string> = {
-    MATCHED: 'Cocok',
-    NOT_MATCHED: 'Tidak cocok',
-    SKIPPED: 'Data kurang',
-    ERROR: 'Gagal',
-  }
-  return map[status] ?? status
+/**
+ * Bawa user ke tempat ia bisa bertindak.
+ *
+ * Rekomendasi tanpa tujuan hanya jadi teks yang dibaca lalu dilupakan — itu
+ * sebabnya advisor terasa "tidak ada impact". Pemetaan per rule sengaja
+ * eksplisit: kalau rule baru ditambah tanpa tujuan, tombolnya tidak muncul
+ * (lebih baik daripada mengarahkan ke halaman yang salah).
+ */
+const router = useRouter()
+const ACTION_ROUTES: Record<string, { path: string; label: string }> = {
+  // Dana darurat kurang -> kelola alokasi dana.
+  'ADV-003': { path: '/planning', label: 'Atur alokasi dana' },
+  // Arus kas negatif -> lihat transaksi untuk meninjau pengeluaran.
+  'ADV-001': { path: '/transactions', label: 'Tinjau transaksi' },
+  // Anggaran terlampaui -> kelola anggaran.
+  'ADV-002': { path: '/planning', label: 'Kelola anggaran' },
 }
 
-const evaluationClass = (status: string) => {
-  if (status === 'MATCHED') return 'text-amber-500 font-bold'
-  if (status === 'ERROR') return 'text-rose-500'
-  if (status === 'SKIPPED') return 'text-slate-400 italic'
-  return 'text-emerald-500'
+const goToAction = (rec: IAdvisorRecommendation) => {
+  const target = ACTION_ROUTES[rec.ruleCode]
+  if (!target) return
+  void router.push(target.path)
 }
+
+// evaluationLabel / evaluationClass dihapus bersama panel "Riwayat Evaluasi":
+// keduanya hanya menerjemahkan status mesin (MATCHED/SKIPPED) untuk user.
 </script>
