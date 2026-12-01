@@ -11,7 +11,7 @@
            Status harus akurat (dokumen §3 Settings). -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Akses Notifikasi
         </p>
@@ -47,7 +47,7 @@ class="text-sm uppercase tracking-widest font-bold"
       <!-- ============ 2. Sumber yang didukung ============ -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Sumber Notifikasi
         </p>
@@ -82,7 +82,7 @@ class="text-sm uppercase tracking-widest font-bold"
            dari nama akun. -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Pemetaan ke Akun
         </p>
@@ -134,7 +134,7 @@ class="text-sm uppercase tracking-widest font-bold"
            Jelaskan apa yang ditangkap dan apa yang tidak (dokumen §3, §10). -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Privasi
         </p>
@@ -159,7 +159,7 @@ class="text-sm uppercase tracking-widest font-bold"
       <!-- ============ 5. Preferensi ============ -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Preferensi
         </p>

@@ -5,7 +5,7 @@
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <p
-        class="text-sm uppercase tracking-widest font-bold"
+        class="text-sm font-medium"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Aksi Cepat
       </p>
@@ -14,62 +14,71 @@
       </span>
     </div>
 
+    <!--
+      Permukaan netral untuk keempat aksi.
+
+      Sebelumnya tiap ubin punya latar, border, dan ikon berwarna berbeda
+      (emerald, rose, indigo, amber) — empat aksen pada satu layar, sehingga
+      tidak ada yang menonjol dan ikon-ikonnya mengambil warnanya sendiri.
+      Warna sekarang hanya muncul pada satu penanda: jumlah notifikasi
+      menunggu, yang memang menandai sesuatu perlu ditindak.
+    -->
     <div class="grid grid-cols-2 gap-3">
       <button
         type="button"
-        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition border"
+        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition-colors border"
         :class="ui.isDark
-          ? 'bg-emerald-500/10 border-emerald-500/25'
-          : 'bg-emerald-50 border-emerald-200'"
+          ? 'bg-slate-800/50 border-slate-700'
+          : 'bg-white border-slate-200'"
         @click="openAction(() => openManualTransaction('income'))">
-        <UIcon name="i-heroicons-arrow-down-circle" class="text-2xl text-emerald-500" />
-        <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+        <UIcon name="i-heroicons-arrow-down-circle" class="text-xl" :class="muted" />
+        <span class="text-sm font-medium" :class="ui.isDark ? 'text-slate-100' : 'text-slate-800'">
           Tambah Pemasukan
         </span>
       </button>
 
       <button
         type="button"
-        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition border"
+        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition-colors border"
         :class="ui.isDark
-          ? 'bg-rose-500/10 border-rose-500/25'
-          : 'bg-rose-50 border-rose-200'"
+          ? 'bg-slate-800/50 border-slate-700'
+          : 'bg-white border-slate-200'"
         @click="openAction(() => openManualTransaction('expense'))">
-        <UIcon name="i-heroicons-arrow-up-circle" class="text-2xl text-rose-500" />
-        <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+        <UIcon name="i-heroicons-arrow-up-circle" class="text-xl" :class="muted" />
+        <span class="text-sm font-medium" :class="ui.isDark ? 'text-slate-100' : 'text-slate-800'">
           Tambah Pengeluaran
         </span>
       </button>
 
       <button
         type="button"
-        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition border"
+        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition-colors border"
         :class="ui.isDark
-          ? 'bg-indigo-500/10 border-indigo-500/25'
-          : 'bg-indigo-50 border-indigo-200'"
+          ? 'bg-slate-800/50 border-slate-700'
+          : 'bg-white border-slate-200'"
         @click="openAction(() => openTransfer())">
-        <UIcon name="i-heroicons-arrows-right-left" class="text-2xl text-indigo-500" />
-        <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+        <UIcon name="i-heroicons-arrows-right-left" class="text-xl" :class="muted" />
+        <span class="text-sm font-medium" :class="ui.isDark ? 'text-slate-100' : 'text-slate-800'">
           Pindah Dana
         </span>
       </button>
 
-      <!-- Badge antrean: pintu ke alur peninjauan notifikasi. -->
+      <!-- Badge antrean: satu-satunya warna di panel ini. -->
       <button
         type="button"
-        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition border relative"
+        class="rounded-2xl p-4 flex flex-col items-start gap-2 text-left active:scale-95 transition-colors border relative"
         :class="ui.isDark
-          ? 'bg-amber-500/10 border-amber-500/25'
-          : 'bg-amber-50 border-amber-200'"
+          ? 'bg-slate-800/50 border-slate-700'
+          : 'bg-white border-slate-200'"
         @click="goPending">
-        <UIcon name="i-heroicons-inbox-arrow-down" class="text-2xl text-amber-500" />
-        <span class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+        <UIcon name="i-heroicons-inbox-arrow-down" class="text-xl" :class="muted" />
+        <span class="text-sm font-medium" :class="ui.isDark ? 'text-slate-100' : 'text-slate-800'">
           Notifikasi Masuk
         </span>
 
         <span
           v-if="pendingCount > 0"
-          class="absolute top-3 right-3 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+          class="absolute top-3 right-3 min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-semibold flex items-center justify-center">
           {{ pendingCount }}
         </span>
       </button>
@@ -93,6 +102,9 @@ import { useTransferModal } from '~/composables/useTransferModal'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 
 const ui = useUIStore()
+
+// Ikon mengambil peran warna teksnya (kedua), bukan warna sendiri.
+const muted = computed(() => (ui.isDark ? 'text-slate-400' : 'text-slate-500'))
 
 const { open: openManualTransaction } = useManualTransaction()
 const { open: openTransfer } = useTransferModal()

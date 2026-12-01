@@ -5,7 +5,7 @@
   <section class="flex flex-col gap-4">
     <div class="flex items-center justify-between">
       <p
-        class="text-sm uppercase tracking-widest font-bold"
+        class="text-sm font-medium"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Filter
       </p>
@@ -20,7 +20,7 @@
     <!-- Tipe transaksi -->
     <div class="flex flex-col gap-1.5">
       <p
-class="text-[10px] uppercase tracking-wider font-bold"
+class="text-[10px] font-medium"
         :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         Tipe
       </p>
@@ -41,7 +41,7 @@ class="text-[10px] uppercase tracking-wider font-bold"
     <!-- Rentang tanggal -->
     <div class="flex flex-col gap-1.5">
       <p
-class="text-[10px] uppercase tracking-wider font-bold"
+class="text-[10px] font-medium"
         :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         Rentang tanggal
       </p>
@@ -66,7 +66,7 @@ class="text-[10px] uppercase tracking-wider font-bold"
     <!-- Rentang nominal -->
     <div class="flex flex-col gap-1.5">
       <p
-class="text-[10px] uppercase tracking-wider font-bold"
+class="text-[10px] font-medium"
         :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         Nominal (Rp)
       </p>

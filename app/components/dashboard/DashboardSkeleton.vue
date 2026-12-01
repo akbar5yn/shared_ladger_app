@@ -7,9 +7,7 @@ class="relative w-full rounded-3xl p-6 border overflow-hidden" :class="ui.isDark
           ? 'bg-slate-900 border-slate-800'
           : 'bg-white border-gray-100 shadow-sm'
         ">
-        <div
-          class="absolute -top-16 -right-10 w-40 h-40 rounded-full blur-3xl opacity-20 animate-pulse pointer-events-none"
-          :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'" />
+        <!-- Tanpa blob blur berdenyut: skeleton cukup jadi bentuk blok. -->
 
         <div class="flex justify-between items-start">
           <div class="space-y-2">

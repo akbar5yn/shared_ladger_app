@@ -27,7 +27,7 @@ v-model:open="isOpen" :dismissible="false" :ui="{
                                 <h3 class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
                                     Buat Akun Dompet
                                 </h3>
-                                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+                                <p class="text-xs font-medium text-gray-400">
                                     Pilih bank / dompet digital
                                 </p>
                             </div>
@@ -73,7 +73,7 @@ v-else size="xs" color="warning" label="Buat" :loading="isCreating"
 
                     <div
                         class="mt-1 pt-3 border-t border-dashed border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <p class="text-[11px] font-medium text-slate-400">
                             Akun Lainnya (Dana, Gopay, dll)
                         </p>
                         <div class="flex items-center gap-2">

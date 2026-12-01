@@ -201,6 +201,19 @@ export const useDrawerUI = () => {
         // Animasi CSS ~0.8s; setelah selesai, biarkan updatePositions bekerja lagi.
         setTimeout(() => {
             isSettling.value = false;
+
+            // Sinkronkan ulang posisi SETELAH animasi selesai.
+            //
+            // Selama jendela 850ms ini `updatePositions()` sengaja tidak
+            // menimpa `currentTop` (supaya tidak menabrak animasi), sehingga
+            // angka `closed` diambil dari batas yang ada SAAT tombol ditekan.
+            // Modal yang dibuka dari aksi cepat memakai scroll-lock pada
+            // dokumen, dan itu bisa mengubah tinggi #main-slot / bottom nav
+            // di jendela yang sama — akibatnya drawer berhenti sedikit di atas
+            // posisi tertutupnya: isi menyembul dan teks petunjuk terdorong ke
+            // atas. Mengukur ulang di sini menutup kelas bug itu, apa pun yang
+            // berubah selama animasi berjalan.
+            if (!drawerOpen.value) updatePositions();
         }, 850);
     };
 

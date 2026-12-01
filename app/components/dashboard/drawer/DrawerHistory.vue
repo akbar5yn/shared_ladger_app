@@ -1,7 +1,7 @@
 <template>
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
-      <p class="text-sm uppercase tracking-widest font-bold" :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
+      <p class="text-sm font-medium" :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Riwayat Transaksi
       </p>
       <span class="text-sm font-bold" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
@@ -12,11 +12,11 @@
     <!-- Ringkasan kecil -->
     <div class="grid grid-cols-2 gap-2">
       <div class="rounded-2xl p-3" :class="ui.isDark ? 'bg-slate-800/50' : 'bg-slate-50'">
-        <p class="text-sm uppercase tracking-wider text-slate-400">Pengeluaran</p>
+        <p class="text-sm text-slate-400">Pengeluaran</p>
         <p class="text-base font-bold text-rose-500">{{ transactionStore.formatIDR(totalExpense) }}</p>
       </div>
       <div class="rounded-2xl p-3" :class="ui.isDark ? 'bg-slate-800/50' : 'bg-slate-50'">
-        <p class="text-sm uppercase tracking-wider text-slate-400">Pemasukan</p>
+        <p class="text-sm text-slate-400">Pemasukan</p>
         <p class="text-base font-bold text-emerald-500">{{ transactionStore.formatIDR(totalIncome) }}</p>
       </div>
     </div>
@@ -24,7 +24,7 @@
     <!-- Efisiensi Saldo: perbandingan total pengeluaran terhadap saldo aktual.
          Ikut dipindah dari halaman /history lama ke drawer. -->
     <div class="space-y-2">
-      <div class="flex justify-between items-end text-sm font-bold uppercase tracking-wider">
+          <div class="flex justify-between items-end text-sm font-medium">
         <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">Efisiensi Saldo</span>
         <span v-if="usedPercent === null" class="text-slate-400">Belum tersedia</span>
         <span v-else :class="usedPercent > 80 ? 'text-rose-500' : 'text-amber-500'">
@@ -42,18 +42,18 @@ v-if="usedPercent !== null"
           :style="{ width: `${usedPercent}%` }" />
       </div>
 
-      <p class="text-sm italic leading-none" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
+      <p class="text-sm leading-none" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
         *Perbandingan total pengeluaran terhadap saldo aktual.
       </p>
     </div>
 
     <div
 v-if="bankStore.atAddCard || !bankStore.activeAccountId"
-      class="py-8 text-center text-sm italic text-slate-400">
+      class="py-8 text-center text-sm text-slate-400">
       Pilih akun dompet dulu untuk melihat riwayat.
     </div>
 
-    <div v-else-if="!grouped.length" class="py-8 text-center text-sm italic text-slate-400">
+    <div v-else-if="!grouped.length" class="py-8 text-center text-sm text-slate-400">
       Belum ada riwayat untuk akun ini.
     </div>
 

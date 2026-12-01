@@ -18,14 +18,13 @@ v-if="bankStore.atAddCard" :key="'add-account-card'"
 
       <!-- ACCOUNT CARD -->
       <div
-v-else-if="bankStore.accounts.length > 0" :key="bankStore.currentAccount?.id"
-        class="relative w-full rounded-3xl p-6 border overflow-hidden transition-all duration-500" :class="ui.isDark
+ v-else-if="bankStore.accounts.length > 0" :key="bankStore.currentAccount?.id"
+        class="relative w-full rounded-3xl p-6 border overflow-hidden transition-colors duration-500" :class="ui.isDark
           ? 'bg-slate-900 border-slate-800'
           : 'bg-white border-gray-100'">
 
-        <div
-class="absolute -top-16 -right-10 w-40 h-40 rounded-full blur-3xl opacity-20 pointer-events-none"
-          :style="{ background: bankStore.currentBankTheme.glowColor }" />
+        <!-- Blob warna berblur di pojok kartu dihapus: itu cahaya dekoratif
+             yang tidak menyatakan apa pun tentang saldo. -->
 
         <div class="flex justify-between items-start">
           <div class="min-w-0">
@@ -35,7 +34,7 @@ class="absolute -top-16 -right-10 w-40 h-40 rounded-full blur-3xl opacity-20 poi
               "Current Balance (BCA)" dan pembaca wajar mengira itu total.
             -->
             <p
-class="text-[11px] uppercase tracking-wider mb-1 transition-colors duration-700"
+class="text-[11px] font-medium mb-1 transition-colors duration-700"
               :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
               Uang di rekening ini
             </p>
@@ -57,7 +56,7 @@ class="text-[11px] uppercase tracking-wider mb-1 transition-colors duration-700"
           </div>
 
           <div class="flex flex-col items-end">
-            <p class="text-sm text-gray-400">Bank Account</p>
+            <p class="text-sm text-gray-400">Rekening</p>
 
             <img
 v-if="bankStore.currentBankTheme.isImage" :src="bankStore.currentBankTheme.logo"
@@ -67,7 +66,7 @@ v-else :name="bankStore.currentBankTheme.logo" class="text-3xl mt-1"
               :class="ui.isDark ? 'text-slate-300' : 'text-slate-500'" />
 
             <span class="text-[10px] text-gray-400 mt-2">
-              Swipe ← →
+              Geser ← →
             </span>
           </div>
         </div>

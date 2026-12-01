@@ -32,7 +32,7 @@
                 <h3 class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
                   {{ isEditing ? `Ubah ${config.noun}` : `Tambah ${config.noun}` }}
                 </h3>
-                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+                <p class="text-xs font-medium text-gray-400">
                   {{ config.eyebrow }}
                 </p>
               </div>

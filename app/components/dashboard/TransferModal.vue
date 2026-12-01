@@ -26,7 +26,7 @@
                 <h3 class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
                   Pindah Dana
                 </h3>
-                <p class="text-xs text-gray-400 font-bold uppercase tracking-widest">
+                <p class="text-xs font-medium text-gray-400">
                   Antar akun sendiri
                 </p>
               </div>

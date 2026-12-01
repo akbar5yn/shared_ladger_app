@@ -7,7 +7,7 @@
     <div class="flex items-center justify-between">
       <div class="min-w-0">
         <p
-          class="text-sm uppercase tracking-widest font-bold"
+          class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Bulan Ini
         </p>

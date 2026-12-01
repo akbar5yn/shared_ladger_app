@@ -8,9 +8,15 @@ src="/icons/user.png" alt="user_avatar" width="50" height="50"
             :class="imgLoaded ? 'opacity-100' : 'opacity-0'" @load="onImgLoad" />
         </div>
       </ClientOnly>
+      <!--
+        Tidak ada sapaan ("Good Evening,").
+
+        Sapaan tidak menyebut konteks apa pun dan berubah tiap jam, jadi
+        pembaca tidak bisa mengandalkannya. Judul halaman di bawah sudah
+        menyatakan konteksnya; di sini cukup nama pemilik akun, tenang.
+      -->
       <div class="flex flex-col gap-0 justify-center">
-        <span class="day text-slate-900" :class="[{ 'font-light': isDark }]">{{ greeting }}</span>
-        <span class="username text-slate-900" :class="[{ 'font-light': isDark }]" @click="onProfileTap">{{
+        <span class="username text-slate-900" :class="[{ 'font-medium': isDark }]" @click="onProfileTap">{{
           userInfo?.name ?? "User"
         }}</span>
       </div>
@@ -18,7 +24,7 @@ src="/icons/user.png" alt="user_avatar" width="50" height="50"
     <div class="toggle-btn-wrapper flex items-center gap-2">
       <!-- Pengaturan: halaman konfigurasi (izin notifikasi, sumber, privasi). -->
       <button
-        class="w-10 h-10 flex items-center justify-center rounded-xl backdrop-blur-md border overflow-hidden transition-all duration-300 active:scale-90"
+        class="w-10 h-10 flex items-center justify-center rounded-xl backdrop-blur-md border overflow-hidden transition-colors duration-300 active:scale-90"
         :class="[{ 'btn-is-dark': isDark, 'btn-is-light': !isDark }]"
         aria-label="Pengaturan"
         @click="goSettings">
@@ -27,7 +33,7 @@ src="/icons/user.png" alt="user_avatar" width="50" height="50"
 
       <button
         :class="[{ 'btn-is-dark': isDark, 'btn-is-light': !isDark }]"
-        class="relative w-10 h-10 flex items-center justify-center rounded-xl backdrop-blur-md border overflow-hidden transition-all duration-300 active:scale-90"
+        class="relative w-10 h-10 flex items-center justify-center rounded-xl backdrop-blur-md border overflow-hidden transition-colors duration-300 active:scale-90"
         @click="toggleMode">
         <transition name="sun-moon">
           <div v-if="isDark" key="moon" class="absolute">
@@ -133,23 +139,8 @@ const onProfileTap = () => {
   }
 };
 
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-
-  if (hour >= 4 && hour < 11) {
-    return 'Good Morning,'
-  }
-
-  if (hour >= 11 && hour < 15) {
-    return 'Good Afternoon,'
-  }
-
-  if (hour >= 15 && hour < 18) {
-    return 'Good Evening,'
-  }
-
-  return 'Good Night,'
-})
+// Sapaan dihapus bersama baris `greeting` di template: judul halaman sudah
+// menyatakan konteks, dan sapaan berdasar jam tidak bisa diandalkan pembaca.
 </script>
 
 <style scoped lang="scss">
@@ -201,16 +192,14 @@ const greeting = computed(() => {
     background-color: transparent;
     overflow: hidden;
     border: white 2px solid;
-    filter: drop-shadow(0 0 8px rgba(216, 119, 8, 0.557));
-  }
-
-  .day {
-    font-weight: 100;
-    font-size: 13px;
+    /* Tanpa drop-shadow oranye: glow berwarna di sekitar avatar hanya
+       menambah satu titik warna yang tidak berarti apa pun. */
   }
 
   .username {
-    font-size: 20px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
   }
 }
 

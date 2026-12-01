@@ -21,7 +21,7 @@ v-if="!item" class="py-8 text-center text-sm"
       <!-- 1. Nominal -->
       <div>
         <p
-class="text-[10px] uppercase tracking-wider font-bold mb-1"
+class="text-[10px] font-medium mb-1"
           :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
           Nominal
         </p>
@@ -40,7 +40,7 @@ class="text-2xl font-black"
       <!-- 2. Merchant / deskripsi -->
       <div>
         <p
-class="text-[10px] uppercase tracking-wider font-bold mb-1"
+class="text-[10px] font-medium mb-1"
           :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
           Merchant / deskripsi
         </p>

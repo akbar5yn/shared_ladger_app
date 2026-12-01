@@ -5,7 +5,7 @@
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <p
-        class="text-sm uppercase tracking-widest font-bold"
+        class="text-sm font-medium"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Pilih Akun
       </p>

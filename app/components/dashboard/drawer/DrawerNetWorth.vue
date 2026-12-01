@@ -1,10 +1,10 @@
-<template>
+﻿<template>
   <section class="flex flex-col gap-4">
     <!-- ===== HERO =====
          Hanya ditampilkan bila ada UTANG.
          Tanpa utang, "Kekayaan Bersih" = "Total Uang" persis, sehingga
          menampilkannya berarti mengulang angka yang sudah ada di kartu
-         paling atas Beranda (dokumen §3: hindari metrik duplikat). Dengan
+         paling atas Beranda (dokumen Â§3: hindari metrik duplikat). Dengan
          utang, angkanya benar-benar berbeda dan layak punya tempat sendiri. -->
     <div
       v-if="hasLiabilities"
@@ -14,11 +14,11 @@
         : 'bg-gradient-to-br from-white to-slate-50 border-amber-200/60'">
       <div class="flex items-center justify-between mb-1">
         <p
-          class="text-[10px] uppercase tracking-[0.2em] font-black"
+          class="text-[10px] font-medium"
           :class="ui.isDark ? 'text-amber-400' : 'text-amber-600'">
           Kekayaan Bersih
         </p>
-        <span v-if="isLoading" class="text-xs text-slate-400">memuat…</span>
+        <span v-if="isLoading" class="text-xs text-slate-400">memuatâ€¦</span>
       </div>
 
       <!-- Gagal memuat: jangan menampilkan Rp0 seolah saldo nol. -->
@@ -56,7 +56,7 @@
             Target {{ transactionStore.formatIDR(goal.target) }}
           </span>
           <span class="font-black text-amber-500">
-            {{ goal.progressPercent === null ? '—' : `${goal.progressPercent}%` }}
+            {{ goal.progressPercent === null ? 'â€”' : `${goal.progressPercent}%` }}
           </span>
         </div>
 
@@ -68,7 +68,7 @@
 
         <!-- Hanya "Sisa" yang ditampilkan. "Terkumpul" selalu sama dengan
              angka hero di atas (keduanya = Financial Net Worth), jadi
-             menampilkannya hanya mengulang angka yang sama (dokumen §3). -->
+             menampilkannya hanya mengulang angka yang sama (dokumen Â§3). -->
         <div class="flex justify-end text-sm mt-1.5" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
           <span>Sisa {{ transactionStore.formatIDR(goal.remaining) }}</span>
         </div>
@@ -76,7 +76,7 @@
     </div>
 
     <!-- ===== Ringkasan dana =====
-         Hanya ringkasan di sini (dokumen §3: "Fund allocation summary").
+         Hanya ringkasan di sini (dokumen Â§3: "Fund allocation summary").
          Rincian per fund ada di halaman Dana supaya tidak duplikat. -->
     <button
       type="button"
@@ -134,3 +134,4 @@ const goPlanning = () => {
   void router.push('/planning')
 }
 </script>
+

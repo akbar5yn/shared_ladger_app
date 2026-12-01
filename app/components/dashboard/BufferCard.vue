@@ -5,7 +5,7 @@
       class="rounded-3xl border p-5 transition-colors"
       :class="ui.isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-100'"
     >
-      <p class="text-[11px] uppercase tracking-wider" :class="muted">
+      <p class="text-[11px] font-medium" :class="muted">
         Total uang
       </p>
       <h1
@@ -51,7 +51,7 @@
     >
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-[11px] uppercase tracking-wider" :class="muted">
+          <p class="text-[11px] font-medium" :class="muted">
             Bertahan sampai gajian
           </p>
 

@@ -5,7 +5,7 @@
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <p
-        class="text-sm uppercase tracking-widest font-bold"
+        class="text-sm font-medium"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Pilih Kategori
       </p>
@@ -32,7 +32,7 @@
     <!-- Terpakai terakhir: mempercepat input berulang -->
     <div v-if="recentOptions.length" class="flex flex-col gap-1">
       <p
-class="text-[10px] uppercase tracking-wider font-bold"
+class="text-[10px] font-medium"
         :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         Terakhir dipakai
       </p>
@@ -52,7 +52,7 @@ class="text-[10px] uppercase tracking-wider font-bold"
     <!-- Daftar lengkap -->
     <div class="flex flex-col gap-1">
       <p
-class="text-[10px] uppercase tracking-wider font-bold"
+class="text-[10px] font-medium"
         :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         Semua kategori
       </p>

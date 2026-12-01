@@ -7,7 +7,7 @@
     <div class="flex items-center justify-between">
       <div>
         <p
-          class="text-sm uppercase tracking-widest font-bold"
+          class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Rekomendasi
         </p>
@@ -114,7 +114,7 @@
          Judul section dibuat eksplisit supaya user tahu ini hasil analisis,
          bukan hiasan — keluhan awalnya "di mana rekomendasinya". -->
     <p
-      class="text-sm uppercase tracking-widest font-bold mt-1"
+      class="text-sm font-medium mt-1"
       :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
       Hasil Analisis{{ recommendations.length ? ` (${recommendations.length})` : '' }}
     </p>

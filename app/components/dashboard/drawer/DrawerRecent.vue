@@ -2,7 +2,7 @@
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
         :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Transaksi Terakhir
       </p>
@@ -26,10 +26,9 @@ v-for="i in 3" :key="i"
 v-else-if="recent.length === 0"
       class="py-8 flex flex-col items-center gap-2 text-center">
       <UIcon name="i-heroicons-receipt-percent" class="text-3xl text-slate-300" />
-      <p class="text-sm italic text-slate-400">Belum ada transaksi bulan ini.</p>
+      <p class="text-sm text-slate-400">Belum ada transaksi bulan ini.</p>
       <p class="text-[11px] text-slate-400 max-w-[240px] leading-relaxed">
-        Tambahkan lewat tombol Income atau Expense di atas, atau catat notifikasi
-        transaksi masuk.
+        Tambah lewat aksi cepat, atau catat notifikasi yang masuk.
       </p>
     </div>
 

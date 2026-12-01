@@ -29,7 +29,7 @@
                 <h3 class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
                   Tambah Transaksi
                 </h3>
-                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+                <p class="text-xs font-medium text-gray-400">
                   Catat pemasukan atau pengeluaran
                 </p>
               </div>
