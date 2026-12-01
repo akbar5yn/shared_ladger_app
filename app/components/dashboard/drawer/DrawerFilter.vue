@@ -71,24 +71,33 @@ class="text-[10px] uppercase tracking-wider font-bold"
         Nominal (Rp)
       </p>
       <div class="grid grid-cols-2 gap-2">
+        <!--
+          Nominal memakai input teks + format ribuan, bukan type="number".
+
+          `type="number"` menampilkan "1000000" apa adanya dan tidak bisa
+          diformat (atribut value selalu digit murni), sehingga filter ini
+          satu-satunya input nominal yang berbeda dari input lain di aplikasi.
+        -->
         <input
-          v-model.number="draft.min"
-          type="number"
-          min="0"
+          :value="minInput"
+          inputmode="numeric"
+          type="text"
           placeholder="Min"
           class="h-11 px-3 rounded-xl text-sm outline-none border"
           :class="ui.isDark
             ? 'bg-slate-800 text-white border-slate-700 placeholder:text-slate-500'
-            : 'bg-white text-slate-900 border-gray-200 placeholder:text-gray-400'">
+            : 'bg-white text-slate-900 border-gray-200 placeholder:text-gray-400'"
+          @input="onMinInput">
         <input
-          v-model.number="draft.max"
-          type="number"
-          min="0"
+          :value="maxInput"
+          inputmode="numeric"
+          type="text"
           placeholder="Maks"
           class="h-11 px-3 rounded-xl text-sm outline-none border"
           :class="ui.isDark
             ? 'bg-slate-800 text-white border-slate-700 placeholder:text-slate-500'
-            : 'bg-white text-slate-900 border-gray-200 placeholder:text-gray-400'">
+            : 'bg-white text-slate-900 border-gray-200 placeholder:text-gray-400'"
+          @input="onMaxInput">
       </div>
     </div>
 
@@ -105,6 +114,7 @@ class="text-[10px] uppercase tracking-wider font-bold"
 <script setup lang="ts">
 import { useUIStore } from '~/stores/ui'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
+import { applyAmountFormat, formatThousands, parseAmount } from '~/utils/amount'
 
 const ui = useUIStore()
 const { payload, pick } = useDrawerContext()
@@ -143,6 +153,27 @@ const reset = () => {
   draft.to = ''
   draft.min = null
   draft.max = null
+}
+
+// Nilai yang DITAMPILKAN di input (sudah berformat). Kosong tetap kosong,
+// bukan "0", supaya placeholder bisa terlihat.
+const minInput = computed(() =>
+  draft.min === null ? '' : formatThousands(String(draft.min)),
+)
+const maxInput = computed(() =>
+  draft.max === null ? '' : formatThousands(String(draft.max)),
+)
+
+// Format di tempat lalu simpan digit murninya. Kolom yang dikosongkan kembali
+// menjadi null — bukan 0 — supaya batas itu benar-benar dianggap tidak diisi.
+const onMinInput = (e: Event) => {
+  const digits = applyAmountFormat(e)
+  draft.min = digits ? parseAmount(digits) : null
+}
+
+const onMaxInput = (e: Event) => {
+  const digits = applyAmountFormat(e)
+  draft.max = digits ? parseAmount(digits) : null
 }
 
 // Filter dikirim sebagai JSON string lewat jalur `pick` yang sama.

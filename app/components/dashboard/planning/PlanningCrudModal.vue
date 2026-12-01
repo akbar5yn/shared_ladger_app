@@ -183,7 +183,7 @@ import { useUIStore } from '~/stores/ui'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotifier } from '~/composables/useNotifier'
 import { useManualTransaction } from '~/composables/useManualTransaction'
-import { applyAmountFormat } from '~/utils/amount'
+import { applyAmountFormat, formatThousands } from '~/utils/amount'
 import {
   budgetService,
   fundService,
@@ -268,10 +268,16 @@ const emitRefresh = () => {
 }
 
 const onAmountInput = (e: Event) => {
-  // Format ribuan saat mengetik, simpan digit murni agar validasi & kirim
-  // tidak perlu membersihkan pemisah lagi.
+  // `applyAmountFormat` memformat elemen input di tempat dan mengembalikan
+  // DIGIT murninya.
+  //
+  // Yang disimpan ke state adalah versi TERFORMAT, bukan digit murni.
+  // Sebelumnya `form.amountInput = digits`, sehingga setiap render ulang
+  // menulis "1000000" kembali ke input dan menimpa hasil format — persis
+  // keluhan "input rupiah belum format 1.000.000". `amount` di bawah sudah
+  // membuang non-digit, jadi menyimpan versi terformat tetap aman.
   const digits = applyAmountFormat(e)
-  form.amountInput = digits
+  form.amountInput = formatThousands(digits)
   isDirty.value = true
 }
 
@@ -328,7 +334,9 @@ const open = (
   form.name = options.initial?.name ?? ''
   form.fundType = (options.initial?.fundType as TFundType) ?? 'living'
   form.category = options.initial?.category ?? ''
-  form.amountInput = options.initial?.amountInput ?? ''
+  // Nilai awal saat EDIT juga diformat: tanpa ini, membuka dana yang sudah punya
+  // target menampilkan digit mentah di kolom yang sama.
+  form.amountInput = formatThousands(options.initial?.amountInput ?? '')
   form.dateInput = options.initial?.dateInput ?? ''
   isOpen.value = true
 }
