@@ -99,7 +99,7 @@ import { useUIStore } from '~/stores/ui'
 import { useNotifications } from '~/composables/useNotifications'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useTransferModal } from '~/composables/useTransferModal'
-import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
+import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
 
 const ui = useUIStore()
 
@@ -108,18 +108,19 @@ const muted = computed(() => (ui.isDark ? 'text-slate-400' : 'text-slate-500'))
 
 const { open: openManualTransaction } = useManualTransaction()
 const { open: openTransfer } = useTransferModal()
-const { close: closeDrawer } = useDrawerContext()
+const { closeDrawerInstant } = useDrawerUI()
 
 /**
  * Tutup panel aksi cepat SEBELUM membuka form.
  *
  * Form transaksi/transfer adalah modal, dan drawer berada di bawah modal
- * (z 420 vs 445). Kalau drawer dibiarkan terbuka, ia hanya menggantung di
- * belakang backdrop lalu muncul lagi setelah modal ditutup — membingungkan.
- * Menutupnya membuat perpindahan terasa jelas: pilih aksi, panel selesai.
+ * (z 420 vs 445). Penutupan dipaksa SEKETIKA, bukan beranimasi 0.8s: kalau
+ * beranimasi, isi panel masih meluncur turun saat modal muncul, dan setelah
+ * modal ditutup potongan panel ikut muncul kembali — persis keluhan "konten
+ * di dalam drawer ngintip". Yang tersisa hanya handle dan petunjuknya.
  */
 const openAction = (open: () => void) => {
-  closeDrawer()
+  closeDrawerInstant()
   open()
 }
 

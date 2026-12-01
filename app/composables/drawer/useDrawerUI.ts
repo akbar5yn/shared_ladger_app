@@ -25,6 +25,15 @@ export const useDrawerUI = () => {
     const drawerOpen = useState<boolean>('drawer_isOpen', () => false);
     const isMounted = useState<boolean>('drawer_isMounted', () => false);
     const isSpendingLocked = useState<boolean>('drawer_isSpendingLocked', () => false);
+    /**
+     * True selama menutup TANPA animasi.
+     *
+     * Dipakai saat panel aksi cepat membuka modal: penutupan beranimasi 0.8s
+     * membuat isi drawer masih terlihat di balik backdrop, dan setelah modal
+     * ditutup potongan panel ikut muncul kembali. Menutup seketika berarti
+     * yang tersisa hanya handle dan petunjuknya.
+     */
+    const isInstant = useState<boolean>('drawer_isInstant', () => false);
     const startY = ref(0);
     const startTop = ref(0);
     const limits = useState<{ min: number; max: number }>('drawer_limits', () => ({ min: 80, max: 500 }));
@@ -274,6 +283,30 @@ export const useDrawerUI = () => {
 
     const closeDrawer = () => settleTo(false);
 
+    /**
+     * Tutup seketika tanpa animasi.
+     *
+     * Dipakai oleh "aksi cepat -> modal": modal harus muncul di atas panel
+     * yang sudah benar-benar tertutup, bukan panel yang sedang meluncur turun.
+     * Setelah render berikutnya flag dikembalikan, supaya buka/tutup biasa
+     * tetap beranimasi.
+     */
+    const closeDrawerInstant = () => {
+        isDragging.value = false;
+        isSettling.value = false;
+        drawerOpen.value = false;
+        isInstant.value = true;
+        currentTop.value = snapTops.value.closed;
+
+        if (import.meta.client) {
+            void nextTick().then(() => {
+                setTimeout(() => {
+                    isInstant.value = false;
+                }, 60);
+            });
+        }
+    };
+
     // Navigasi halaman sekarang memakai route (BottomNav), jadi mesin section
     // di dalam drawer tidak lagi dipakai — drawer berisi aksi kontekstual saja.
 
@@ -286,5 +319,5 @@ export const useDrawerUI = () => {
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, isCompact, snapTops, profile, aboveModal, setProfile, measureCompact, toggle, openDrawer, openHalf, openFull, openCompact, closeDrawer };
+    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, isCompact, snapTops, profile, aboveModal, isInstant, setProfile, measureCompact, toggle, openDrawer, openHalf, openFull, openCompact, closeDrawer, closeDrawerInstant };
 };

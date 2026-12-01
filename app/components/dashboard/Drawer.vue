@@ -24,7 +24,9 @@
       // tertutup oleh drawer-nya sendiri.
       zIndex: isOpen && aboveModal ? 470 : 420,
       transform: `translateZ(0)`,
-      transition: isDragging
+      // `isInstant` mematikan transisi saat menutup seketika (aksi cepat ->
+      // modal), supaya isi panel tidak ikut terlihat saat modal muncul.
+      transition: isDragging || isInstant
         ? 'none'
         : 'top 0.8s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.7s ease, border-color 0.7s ease',
     }" :class="[
@@ -139,6 +141,7 @@ const {
   setProfile,
   measureCompact,
   aboveModal,
+  isInstant,
 } = useDrawerUI()
 
 /**

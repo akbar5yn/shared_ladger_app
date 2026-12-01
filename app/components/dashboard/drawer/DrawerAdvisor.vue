@@ -113,22 +113,53 @@
     <!-- Daftar rekomendasi.
          Judul section dibuat eksplisit supaya user tahu ini hasil analisis,
          bukan hiasan — keluhan awalnya "di mana rekomendasinya". -->
-    <p
-      class="text-sm font-medium mt-1"
-      :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-      Hasil Analisis{{ recommendations.length ? ` (${recommendations.length})` : '' }}
-    </p>
+    <div class="flex items-center justify-between gap-2 mt-1">
+      <p
+        class="text-sm font-medium"
+        :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
+        Hasil Analisis{{ activeCount ? ` (${activeCount})` : '' }}
+      </p>
+
+      <!--
+        Rekomendasi yang diabaikan/diselesaikan TIDAK boleh hilang selamanya.
+        Statusnya tetap di server; yang berubah hanya filternya. Tanpa sakelar
+        ini, menekan "Abaikan" menghapus barisnya dan user tidak bisa
+        membacanya lagi.
+      -->
+      <button
+        type="button"
+        class="text-[11px] font-medium active:opacity-60"
+        :class="showAll ? 'text-amber-500' : muted"
+        @click="toggleShowAll">
+        {{ showAll ? 'Hanya yang aktif' : 'Tampilkan yang sudah diputuskan' }}
+      </button>
+    </div>
 
       <div v-if="recommendations.length" class="flex flex-col gap-2">
         <div
           v-for="rec in recommendations" :key="rec.id"
           class="rounded-2xl p-3 border flex flex-col gap-2"
-          :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
+          :class="[
+            ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200',
+            rec.status !== 'ACTIVE' ? 'opacity-70' : '',
+          ]">
           <div class="flex items-start justify-between gap-2">
             <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
               {{ rec.title }}
             </p>
+            <!--
+              Baris non-aktif diberi label status, bukan disembunyikan: user
+              perlu tahu bahwa yang dilihatnya sudah diputuskan, bukan temuan
+              baru yang masih perlu ditindak.
+            -->
             <span
+              v-if="rec.status !== 'ACTIVE'"
+              class="text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0"
+              :class="ui.isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-500'">
+              {{ statusLabel(rec.status) }}
+            </span>
+            <span
+              v-else
               class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
               :class="severityClass(rec.severity)">
               {{ rec.severity }}
@@ -226,11 +257,32 @@ const {
   lastResult,
   hasSufficientData,
   missingData,
+  showAll,
   refresh,
   evaluate,
+  toggleShowAll,
   dismiss,
   complete,
 } = useAdvisor()
+
+// Jumlah yang masih perlu ditindak. Yang sudah diputuskan tidak dihitung,
+// supaya angka di judul tetap berarti walau daftarnya dilebarkan.
+const activeCount = computed(
+  () => recommendations.value.filter((r) => r.status === 'ACTIVE').length,
+)
+
+// Label status untuk baris yang sudah diputuskan.
+const statusLabel = (status: string) => {
+  const map: Record<string, string> = {
+    DISMISSED: 'Diabaikan',
+    COMPLETED: 'Selesai',
+    EXPIRED: 'Kedaluwarsa',
+  }
+  return map[status] ?? status
+}
+
+// Peran warna teks kedua; dipakai sakelar saat tidak aktif.
+const muted = computed(() => (ui.isDark ? 'text-slate-500' : 'text-gray-400'))
 
 // Halaman /advisor hanya memuat komponen ini, jadi ia harus memicu muat
 // datanya sendiri (state dipakai bersama, jadi tidak dobel saat dari Beranda).
