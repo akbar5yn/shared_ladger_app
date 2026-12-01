@@ -56,32 +56,67 @@
       <ul v-else class="flex flex-col gap-2">
         <li
           v-for="acc in accounts" :key="acc.id"
-          class="rounded-2xl p-4 border flex items-start justify-between gap-3"
+          class="rounded-2xl p-4 border flex flex-col gap-2"
           :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-          <div class="min-w-0">
-            <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-              {{ acc.name }}
-            </p>
-            <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-              {{ acc.institution || typeLabel(acc.accountType) }}
-              <span v-if="acc.role && acc.role !== 'none'">· {{ roleLabel(acc.role) }}</span>
-            </p>
-            <p
-              v-if="acc.ownerScope === 'business'"
-              class="text-[10px] font-bold mt-1 inline-block px-1.5 py-0.5 rounded"
-              :class="ui.isDark ? 'bg-indigo-500/15 text-indigo-300' : 'bg-indigo-50 text-indigo-600'">
-              Bisnis — tidak dihitung di net worth pribadi
-            </p>
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                {{ acc.name }}
+              </p>
+              <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+                {{ acc.institution || typeLabel(acc.accountType) }}
+                <span v-if="acc.role && acc.role !== 'none'">· {{ roleLabel(acc.role) }}</span>
+              </p>
+              <p
+                v-if="acc.ownerScope === 'business'"
+                class="text-[10px] font-bold mt-1 inline-block px-1.5 py-0.5 rounded"
+                :class="ui.isDark ? 'bg-indigo-500/15 text-indigo-300' : 'bg-indigo-50 text-indigo-600'">
+                Bisnis — tidak dihitung di net worth pribadi
+              </p>
+            </div>
+
+            <div class="text-right shrink-0">
+              <p class="text-sm font-black" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                {{ transactionStore.formatIDR(acc.balance) }}
+              </p>
+              <p class="text-[10px]" :class="acc.balance < 0 ? 'text-rose-500' : (ui.isDark ? 'text-slate-500' : 'text-gray-400')">
+                {{ acc.isActive ? 'Aktif' : 'Nonaktif' }}
+              </p>
+            </div>
           </div>
 
-          <div class="text-right shrink-0">
-            <p class="text-sm font-black" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-              {{ transactionStore.formatIDR(acc.balance) }}
-            </p>
-            <p class="text-[10px]" :class="acc.balance < 0 ? 'text-rose-500' : (ui.isDark ? 'text-slate-500' : 'text-gray-400')">
-              {{ acc.isActive ? 'Aktif' : 'Nonaktif' }}
-            </p>
-          </div>
+          <!--
+            Mode rekening simpanan (spec §8.3).
+
+            Akun yang bertanda `safety` menampilkan status terlindungi beserta
+            nominalnya. Yang belum ditandai diberi jalan masuk ke mode ini —
+            sebelumnya `role` hanya disimpan dan tidak dipakai di mana pun,
+            jadi fiturnya tidak pernah bisa dijangkau user.
+          -->
+          <button
+            v-if="isSavingsAccount(acc.role)"
+            type="button"
+            class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg text-[11px] font-bold active:scale-[0.99] transition text-left"
+            :class="'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'"
+            :disabled="savingId === acc.id"
+            @click="openSavings(acc.id)">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <UIcon name="i-heroicons-lock-closed" class="text-sm shrink-0" />
+              <span class="truncate">
+                Rekening simpanan · {{ transactionStore.formatIDR(allocatedFor(acc.id)) }} dilindungi
+              </span>
+            </span>
+            <span class="shrink-0 underline decoration-dotted">Ubah</span>
+          </button>
+
+          <button
+            v-else
+            type="button"
+            class="py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition"
+            :class="ui.isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'"
+            @click="openSavings(acc.id)">
+            Jadikan rekening simpanan
+          </button>
         </li>
       </ul>
 
@@ -94,6 +129,7 @@
     </main>
 
     <CreateAccountModal />
+    <SavingsAccountModal ref="savingsModal" />
   </div>
 </template>
 
@@ -105,6 +141,8 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAccountManager } from '~/composables/useAccountManager'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import CreateAccountModal from '~/components/dashboard/CreateAccountModal.vue'
+import SavingsAccountModal from '~/components/dashboard/SavingsAccountModal.vue'
+import { useAccountSavings } from '~/composables/useAccountSavings'
 import type { TAccountType } from '~/types/ITransaction'
 import type { TAccountRole } from '~/services/fund.service'
 
@@ -115,8 +153,21 @@ const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
 const accountManager = useAccountManager()
 const { openContext } = useDrawerContext()
+const { allocations, savingId, isSavingsAccount, load: loadAllocations } =
+  useAccountSavings()
 
 const accounts = computed(() => bankStore.accounts ?? [])
+
+const savingsModal = ref<{ open: (accountId: string) => void } | null>(null)
+const openSavings = (accountId: string) => savingsModal.value?.open(accountId)
+
+// Nominal yang sudah dialokasikan dari satu akun, lintas dana.
+const allocatedFor = (accountId: string) =>
+  allocations.value
+    .filter((a) => a.accountId === accountId)
+    .reduce((sum, a) => sum + a.amount, 0)
+
+onMounted(loadAllocations)
 
 // Picker akun di drawer (dokumen §4D) untuk mengubah akun aktif.
 const openAccountPicker = () => {
