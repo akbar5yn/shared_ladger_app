@@ -1,9 +1,8 @@
 <template>
   <!-- Panel Advisor untuk halaman /advisor.
-       Metrik arus kas ada di dashboard (MonthlyFlow), target ada di hero
-       Kekayaan Bersih, dan rincian budget ada di Perencanaan — di sini hanya
-       yang benar-benar milik advisor: rekomendasi, cakupan dana darurat,
-       riwayat evaluasi, dan batasan (dokumen §3 Advisor). -->
+       Metrik arus kas ada di Beranda (MonthlyFlow), dan rincian dana serta
+       anggaran ada di halaman Dana — di sini hanya yang benar-benar milik
+       advisor: rekomendasi, cakupan dana darurat, dan batasan (dokumen §3). -->
   <section class="flex flex-col gap-4">
     <div class="flex items-center justify-between">
       <div>
@@ -45,48 +44,80 @@
       {{ lastResult }}
     </div>
 
-    <!-- Belum cukup data: jangan pernah bilang "semua aman". -->
+    <!--
+      Belum cukup data untuk periode BERJALAN.
+
+      Penting: banner ini TIDAK boleh menyembunyikan rekomendasi yang sudah
+      ada. Periode berjalan sering belum punya transaksi (mis. baru tanggal 1),
+      sementara rekomendasi dari periode sebelumnya masih berlaku sampai akhir
+      bulan berikutnya. Dulu seluruh daftar disembunyikan, sehingga user
+      melihat "Belum cukup data" padahal API mengembalikan dua rekomendasi
+      aktif — persis keluhan "di mana rekomendasinya".
+    -->
     <div
-      v-if="!hasSufficientData"
+      v-if="!hasSufficientData && !recommendations.length"
       class="rounded-2xl p-4 text-sm leading-relaxed"
       :class="ui.isDark ? 'bg-slate-800/60 text-slate-300' : 'bg-slate-50 text-slate-600'">
       <p class="font-bold mb-1">Belum cukup data untuk analisis ini</p>
       <p>
         Catat pemasukan dan pengeluaran terlebih dahulu.
         <template v-if="missingData.length">
-          Yang masih kurang: {{ missingData.join(', ') }}.
+          Yang masih kurang: {{ missingData.join(', ').trim() }}.
         </template>
       </p>
     </div>
 
-    <template v-else>
-      <!-- Cakupan dana darurat: metrik khas advisor. -->
-      <div
-        class="rounded-2xl p-4 flex items-center justify-between"
-        :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
-        <div>
-          <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-            Cakupan dana darurat
-          </p>
-          <p class="text-xs mt-0.5" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-            {{ transactionStore.formatIDR(metrics?.emergencyFundBalance) }} teralokasikan
-          </p>
-        </div>
+    <div
+      v-else-if="!hasSufficientData && recommendations.length"
+      class="rounded-2xl p-3 text-[11px] leading-relaxed"
+      :class="ui.isDark ? 'bg-slate-800/60 text-slate-400' : 'bg-slate-50 text-gray-500'">
+      Periode ini belum punya catatan baru. Rekomendasi di bawah berasal dari
+      data yang sudah tercatat dan masih berlaku.
+    </div>
+
+    <!--
+      Cakupan dana darurat.
+
+      Saat uang tidak cukup sampai pemasukan berikutnya, angka ini tetap
+      ditampilkan sebagai FAKTA tetapi tanpa penilaian "kurang". Menyuruh
+      menabung ketika uang tidak cukup sampai gajian tidak berguna dan
+      terasa merendahkan — aturan advisor-nya pun ditahan di server.
+    -->
+    <div
+      v-if="hasSufficientData || metrics?.emergencyCoverageMonths !== null"
+      class="rounded-2xl p-4 flex items-center justify-between"
+      :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-50'">
+      <div class="min-w-0">
+        <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+          Cakupan dana darurat
+        </p>
+        <p class="text-xs mt-0.5" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          {{ transactionStore.formatIDR(metrics?.emergencyFundBalance) }} teralokasikan
+        </p>
         <p
-          class="text-lg font-black"
-          :class="coverageOk ? 'text-emerald-500' : 'text-amber-500'">
-          {{ coverageLabel }}
+          v-if="holdSavingsAdvice"
+          class="text-[11px] mt-1 leading-relaxed"
+          :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          Target belum dinilai — utamakan cukup sampai pemasukan berikutnya dulu.
         </p>
       </div>
-
-      <!-- Daftar rekomendasi.
-           Judul section dibuat eksplisit supaya user tahu ini hasil analisis,
-           bukan hiasan — keluhan awalnya "di mana rekomendasinya". -->
       <p
-        class="text-sm uppercase tracking-widest font-bold mt-1"
-        :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-        Hasil Analisis{{ recommendations.length ? ` (${recommendations.length})` : '' }}
+        class="text-lg font-black shrink-0"
+        :class="holdSavingsAdvice
+          ? (ui.isDark ? 'text-slate-300' : 'text-slate-500')
+          : coverageOk ? 'text-emerald-500' : 'text-amber-500'">
+        {{ coverageLabel }}
       </p>
+    </div>
+
+    <!-- Daftar rekomendasi.
+         Judul section dibuat eksplisit supaya user tahu ini hasil analisis,
+         bukan hiasan — keluhan awalnya "di mana rekomendasinya". -->
+    <p
+      class="text-sm uppercase tracking-widest font-bold mt-1"
+      :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
+      Hasil Analisis{{ recommendations.length ? ` (${recommendations.length})` : '' }}
+    </p>
 
       <div v-if="recommendations.length" class="flex flex-col gap-2">
         <div
@@ -128,14 +159,17 @@ class="flex flex-wrap gap-x-3 gap-y-1 text-[11px]"
           </div>
 
           <!-- Jalan keluar: tanpa ini rekomendasi terasa "tidak ada impact"
-               karena user tidak tahu harus berbuat apa setelah membacanya. -->
+               karena user tidak tahu harus berbuat apa setelah membacanya.
+               Tombol hanya muncul bila tujuannya memang ada; sebelumnya ia
+               bergantung pada `suggestedAction` saja, sehingga rule tanpa
+               rute tetap menampilkan tombol yang tidak melakukan apa pun. -->
           <button
-            v-if="rec.suggestedAction"
+            v-if="actionFor(rec)"
             type="button"
             class="w-full py-2 rounded-xl text-sm font-bold text-amber-500 active:scale-95 transition text-left px-1"
             :class="ui.isDark ? 'bg-amber-500/10' : 'bg-amber-50'"
             @click="goToAction(rec)">
-            Lakukan sekarang →
+            {{ actionFor(rec)!.label }} →
           </button>
 
           <div class="flex gap-2">
@@ -159,7 +193,6 @@ class="flex flex-wrap gap-x-3 gap-y-1 text-[11px]"
       <p v-else class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
         Tidak ada rekomendasi aktif. Jalankan "Analisis" untuk mengevaluasi ulang.
       </p>
-    </template>
 
     <!-- Riwayat evaluasi DISEMBUNYIKAN dari user.
          Isinya kosakata mesin (ADV-003 · v1, MATCHED/SKIPPED) yang tidak
@@ -230,6 +263,18 @@ const coverageLabel = computed(() => {
 
 const coverageOk = computed(() => (metrics.value?.emergencyCoverageMonths ?? 0) >= 3)
 
+/**
+ * Apakah saran menabung sedang ditahan.
+ *
+ * Server menahan ADV-003 saat survival BERISIKO. UI harus menyatakan hal yang
+ * sama, supaya tidak ada angka "kurang" yang menempel pada saran yang sengaja
+ * belum diberikan. Status survival dibaca dari rekomendasi yang ada, bukan
+ * dihitung ulang di sini.
+ */
+const holdSavingsAdvice = computed(
+  () => recommendations.value.some((r) => r.ruleCode === 'ADV-005'),
+)
+
 // Angka pendukung langsung dari evidence, supaya rekomendasi bisa dijelaskan.
 const evidenceSummary = (rec: IAdvisorRecommendation) => {
   const e = rec.evidence ?? {}
@@ -247,6 +292,22 @@ const evidenceSummary = (rec: IAdvisorRecommendation) => {
   const target = num('targetMonths')
   if (coverage !== null && target !== null) {
     parts.push(`tertutup ${coverage.toFixed(1)} dari ${target} bulan`)
+  }
+
+  // ADV-005: sisa uang yang diproyeksikan pada akhir periode (boleh minus).
+  const predicted = num('predictedEndBalance')
+  const days = num('daysRemaining')
+  if (predicted !== null) {
+    parts.push(`perkiraan sisa ${transactionStore.formatIDR(predicted)}`)
+    if (days !== null) parts.push(`${days} hari lagi`)
+  }
+
+  // ADV-004: laju per hari, bukan total, karena periode berjalan bisa sebagian.
+  const currentRate = num('currentDailyRate')
+  const baselineRate = num('baselineDailyRate')
+  if (currentRate !== null && baselineRate !== null) {
+    parts.push(`sekarang ${transactionStore.formatIDR(currentRate)}/hari`)
+    parts.push(`biasanya ${transactionStore.formatIDR(baselineRate)}/hari`)
   }
 
   return parts.join(' · ')
@@ -268,6 +329,10 @@ const severityClass = (severity: string) => {
  */
 const router = useRouter()
 const ACTION_ROUTES: Record<string, { path: string; label: string }> = {
+  // Uang tidak cukup sampai pemasukan berikutnya -> tinjau pengeluaran.
+  'ADV-005': { path: '/transactions', label: 'Tinjau pengeluaran' },
+  // Variabel naik vs kebiasaan -> lihat transaksi per kategori.
+  'ADV-004': { path: '/transactions', label: 'Lihat kategori yang naik' },
   // Dana darurat kurang -> kelola alokasi dana.
   'ADV-003': { path: '/planning', label: 'Atur alokasi dana' },
   // Arus kas negatif -> lihat transaksi untuk meninjau pengeluaran.
@@ -276,8 +341,11 @@ const ACTION_ROUTES: Record<string, { path: string; label: string }> = {
   'ADV-002': { path: '/planning', label: 'Kelola anggaran' },
 }
 
+const actionFor = (rec: IAdvisorRecommendation) =>
+  ACTION_ROUTES[rec.ruleCode] ?? null
+
 const goToAction = (rec: IAdvisorRecommendation) => {
-  const target = ACTION_ROUTES[rec.ruleCode]
+  const target = actionFor(rec)
   if (!target) return
   void router.push(target.path)
 }
