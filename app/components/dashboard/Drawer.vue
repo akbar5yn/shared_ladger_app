@@ -9,7 +9,7 @@
   <Teleport to="body">
   <section
     id="drawer"
-    class="pointer-events-auto fixed inset-x-0 rounded-t-[28px] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden transition-all"
+    class="pointer-events-auto fixed inset-x-0 rounded-t-[20px] flex flex-col overflow-hidden"
     :style="{
       // Saat panel SEDANG bergerak (drag/settle/buka), pakai `currentTop`
       // supaya animasinya jalan. Saat sudah tertutup, posisi DIKUNCI ke
@@ -45,42 +45,30 @@
         ? 'none'
         : 'top 0.8s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.7s ease, border-color 0.7s ease',
     }" :class="[
-      ui.isDark ? 'bg-slate-900 text-white' : 'bg-white text-slate-900',
       isMounted ? 'opacity-100' : 'opacity-0',
     ]">
     <!-- Header drawer. Saat tertutup hanya handle yang terlihat — petunjuk
          bahwa panel bisa ditarik ke atas. Tombol panah = toggle eksplisit. -->
     <div id="drawer-header" class="pt-3 pb-2 select-none">
       <div
-        class="flex items-center justify-between gap-3 px-6 mt-2"
+        class="flex items-center justify-between gap-3 px-5 mt-2"
         @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
         <div class="min-w-0 flex flex-col">
-          <!-- Judul konteks: memberi tahu user panel APA yang sedang terbuka.
-               Tanpa ini, drawer akun terlihat sama seperti aksi cepat. -->
-          <p
-            v-if="isOpen && contextTitle"
-            class="text-base font-bold truncate leading-tight"
-            :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+          <!-- Judul konteks: memberi tahu user panel APA yang sedang terbuka. -->
+          <p v-if="isOpen && contextTitle" class="drawer-title truncate">
             {{ contextTitle }}
           </p>
-          <p
-            class="text-sm truncate transition-colors duration-500"
-            :class="isOpen && contextTitle
-              ? (ui.isDark ? 'text-slate-500 text-[11px]' : 'text-gray-400 text-[11px]')
-              : (ui.isDark ? 'text-slate-300' : 'text-gray-600')">
-            {{ hintText }}
-          </p>
+          <p class="drawer-hint truncate">{{ hintText }}</p>
         </div>
 
         <button
           type="button"
-          class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg transition active:scale-90"
-          :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'"
+          class="drawer-toggle press"
           :aria-label="isOpen ? `Tutup ${contextTitle || 'aksi cepat'}` : 'Buka aksi cepat'"
           @touchstart.stop @touchend.stop @click="onHeaderToggle">
           <UIcon
             :name="isOpen ? 'i-heroicons-chevron-down' : 'i-heroicons-chevron-up'"
-            class="text-base transition-transform duration-300" />
+            class="text-[16px]" />
         </button>
       </div>
     </div>
@@ -96,7 +84,7 @@
          measureCompact) tidak berubah. -->
     <div
       id="drawer-content"
-      class="relative flex-1 overflow-y-auto px-6 pb-6 no-scrollbar"
+      class="relative flex-1 overflow-y-auto px-5 pb-5 no-scrollbar"
       :class="isOpen ? '' : 'invisible'">
       <slot>
         <DrawerQuickActions v-if="context === 'quick-actions'" />
@@ -281,10 +269,36 @@ onUnmounted(() => {
 </script>
 
 <style>
-section {
-  will-change: transform, background-color;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform-style: preserve-3d;
+/* The panel is teleported to <body>, so its surface colours come from the
+   tokens on the root element rather than from a per-component dark ternary. */
+#drawer {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+.drawer-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.drawer-hint {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.drawer-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink-2);
 }
 </style>

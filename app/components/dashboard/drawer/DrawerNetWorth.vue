@@ -1,132 +1,60 @@
-﻿<template>
-  <section class="flex flex-col gap-4">
-    <!-- ===== HERO =====
-         Hanya ditampilkan bila ada UTANG.
-         Tanpa utang, "Kekayaan Bersih" = "Total Uang" persis, sehingga
-         menampilkannya berarti mengulang angka yang sudah ada di kartu
-         paling atas Beranda (dokumen Â§3: hindari metrik duplikat). Dengan
-         utang, angkanya benar-benar berbeda dan layak punya tempat sendiri. -->
-    <div
-      v-if="hasLiabilities"
-      class="rounded-3xl p-5 border"
-      :class="ui.isDark
-        ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-amber-500/20'
-        : 'bg-gradient-to-br from-white to-slate-50 border-amber-200/60'">
-      <div class="flex items-center justify-between mb-1">
-        <p
-          class="text-[10px] font-medium"
-          :class="ui.isDark ? 'text-amber-400' : 'text-amber-600'">
-          Kekayaan Bersih
-        </p>
-        <span v-if="isLoading" class="text-xs text-slate-400">memuatâ€¦</span>
+<template>
+  <section class="flex flex-col gap-3">
+    <!-- Net worth only earns its own card when there are liabilities. With
+         none, it equals Total uang exactly, and printing the same number twice
+         under two names is what made the old Beranda confusing. -->
+    <div v-if="hasLiabilities" class="surface r-card p-5">
+      <div class="flex items-baseline justify-between gap-3">
+        <p class="label">Kekayaan bersih</p>
+        <span v-if="isLoading" class="label">memuat</span>
       </div>
 
-      <!-- Gagal memuat: jangan menampilkan Rp0 seolah saldo nol. -->
-      <div
-        v-if="error"
-        class="rounded-xl p-2 text-sm mb-2"
-        :class="ui.isDark ? 'bg-rose-500/10 text-rose-300' : 'bg-rose-50 text-rose-600'">
-        {{ error }}
-      </div>
+      <p v-if="error" class="error">{{ error }}</p>
 
-      <h2
-        class="text-4xl font-black leading-none tracking-tight"
-        :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-        {{ transactionStore.formatIDR(netWorth) }}
-      </h2>
+      <p class="net figure mt-1">{{ money(netWorth) }}</p>
 
-      <!-- Komposisi: aset dan utang, supaya selisihnya bisa ditelusuri. -->
-      <div
-        class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm"
-        :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-        <span>Aset {{ transactionStore.formatIDR(summary?.totalAccountBalance ?? 0) }}</span>
-        <span>Utang {{ transactionStore.formatIDR(summary?.totalLiabilities ?? 0) }}</span>
-      </div>
-
-      <!--
-        Progres ke target kekayaan disembunyikan (The Money Buffer).
-        Fokus Beranda bergeser dari "kejar target 100 juta" ke "apakah uang
-        cukup sampai gajian". Datanya tidak dihapus: `goal` tetap tersedia di
-        useNetWorth, blok ini tinggal dihidupkan lagi bila fitur tujuan
-        dikembalikan.
-      -->
-      <div v-if="goal && showGoalTarget" class="mt-4">
-        <div class="flex justify-between items-end text-sm mb-1.5">
-          <span class="font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-700'">
-            Target {{ transactionStore.formatIDR(goal.target) }}
-          </span>
-          <span class="font-black text-amber-500">
-            {{ goal.progressPercent === null ? 'â€”' : `${goal.progressPercent}%` }}
-          </span>
-        </div>
-
-        <div class="w-full h-2.5 rounded-full overflow-hidden" :class="ui.isDark ? 'bg-slate-900' : 'bg-slate-200'">
-          <div
-            class="h-full rounded-full bg-amber-400 transition-all duration-700"
-            :style="{ width: `${Math.min(Math.max(goal.progressPercent ?? 0, 0), 100)}%` }" />
-        </div>
-
-        <!-- Hanya "Sisa" yang ditampilkan. "Terkumpul" selalu sama dengan
-             angka hero di atas (keduanya = Financial Net Worth), jadi
-             menampilkannya hanya mengulang angka yang sama (dokumen Â§3). -->
-        <div class="flex justify-end text-sm mt-1.5" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-          <span>Sisa {{ transactionStore.formatIDR(goal.remaining) }}</span>
-        </div>
+      <div class="composition">
+        <span class="figure">Aset {{ money(summary?.totalAccountBalance ?? 0) }}</span>
+        <span class="figure">Utang {{ money(summary?.totalLiabilities ?? 0) }}</span>
       </div>
     </div>
 
-    <!-- ===== Ringkasan dana =====
-         Hanya ringkasan di sini (dokumen Â§3: "Fund allocation summary").
-         Rincian per fund ada di halaman Dana supaya tidak duplikat. -->
-    <button
-      type="button"
-      class="rounded-2xl p-4 border flex items-center justify-between gap-3 text-left active:scale-[0.99] transition"
-      :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'"
-      @click="goPlanning">
-      <div class="min-w-0">
-        <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-          Uang yang dilindungi
-        </p>
-        <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          {{ protectedFunds.length }} dana terlindungi
-          {{ transactionStore.formatIDR(protectedTotal) }}
-        </p>
-      </div>
-      <UIcon name="i-heroicons-chevron-right" class="text-slate-400 shrink-0" />
+    <!-- Protected money, linked to where it is managed. Detail stays on the
+         Dana page so the same allocation is not listed twice. -->
+    <button type="button" class="fund-row press" @click="goPlanning">
+      <span class="flex flex-col gap-0.5 min-w-0">
+        <span class="fund-title">Uang yang dilindungi</span>
+        <span class="fund-meta">
+          {{ protectedFunds.length }} dana &middot; {{ money(protectedTotal) }}
+        </span>
+
+      </span>
+      <UIcon name="i-heroicons-chevron-right" class="text-[16px] fund-chevron" />
     </button>
   </section>
 </template>
 
 <script setup lang="ts">
-import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useNetWorth } from '~/composables/useNetWorth'
 
-const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-/**
- * Set false untuk menyembunyikan target kekayaan dari Beranda tanpa menghapus
- * data atau kode. Goal adalah konsep lama yang akan dikembalikan setelah
- * fondasi The Money Buffer solid.
- */
-const showGoalTarget = false
+const { summary, isLoading, error, funds, netWorth, refresh } = useNetWorth()
 
-const { summary, isLoading, error, funds, netWorth, goal, refresh } =
-  useNetWorth()
-
-// Tanpa utang, "Kekayaan Bersih" identik dengan "Total Uang" di kartu atas.
+// Without liabilities this panel would repeat Total uang verbatim.
 const hasLiabilities = computed(() => (summary.value?.totalLiabilities ?? 0) > 0)
 
-// Ringkasan dana diarahkan ke konsep Protected Money, bukan "tujuan".
-// Yang ditampilkan hanya dana yang memang terlindungi, karena itulah yang
-// memengaruhi angka "Bisa dipakai" di Beranda.
+// Only funds actually marked protected: those are the ones behind the
+// "Bisa dipakai" figure on Beranda.
 const protectedFunds = computed(() => funds.value.filter((f) => f.isProtected))
 const protectedTotal = computed(() =>
   protectedFunds.value.reduce((sum, f) => sum + f.allocatedBalance, 0),
 )
 
-// Konten halaman sudah ter-mount, jadi muat langsung (bukan menunggu drawer).
+const money = (value: number | null | undefined) =>
+  transactionStore.formatIDR(value ?? 0)
+
 onMounted(refresh)
 
 const router = useRouter()
@@ -135,3 +63,68 @@ const goPlanning = () => {
 }
 </script>
 
+<style scoped lang="scss">
+.label {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.net {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.composition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.error {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--neg);
+}
+
+.fund-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  text-align: start;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.fund-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.fund-meta {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.fund-chevron {
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+</style>

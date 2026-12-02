@@ -1,87 +1,52 @@
 <template>
-  <!-- Insight advisor di dashboard: SATU rekomendasi teratas + jalan ke
-       halaman Advisor. Dokumen §3 minta "advisor insights" sebagai ringkasan,
-       bukan daftar lengkap (daftar ada di /advisor). -->
-  <section class="flex flex-col gap-2">
-    <div class="flex items-center justify-between">
-      <p
-        class="text-sm font-medium"
-        :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-        Perlu Perhatian
-      </p>
+  <section class="flex flex-col gap-3">
+    <div class="flex items-baseline justify-between gap-3">
+      <p class="label">Perlu perhatian</p>
       <button
         v-if="recommendations.length > 1"
         type="button"
-        class="text-sm font-bold text-amber-500 active:scale-95 transition"
+        class="link press"
         @click="goAdvisor">
         Lihat semua ({{ recommendations.length }})
       </button>
     </div>
 
-    <!-- Loading -->
-    <div
-v-if="isLoading" class="h-16 rounded-2xl animate-pulse"
-      :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-100'" />
+    <div v-if="isLoading" class="skeleton" />
 
-    <!-- Belum cukup data: jangan bilang "aman" (dokumen §8). -->
-    <div
-      v-else-if="!hasSufficientData"
-      class="rounded-2xl p-3 text-sm leading-relaxed"
-      :class="ui.isDark ? 'bg-slate-800/60 text-slate-300' : 'bg-slate-50 text-slate-600'">
-      Belum cukup data untuk analisis.
-      <template v-if="missingData.length">Kurang: {{ missingData.join(', ') }}.</template>
+    <!-- Not enough data is a state, not a failure. Never say "all clear". -->
+    <div v-else-if="!hasSufficientData" class="surface r-card p-4">
+      <p class="body">Belum cukup data untuk analisis.</p>
+      <p v-if="missingData.length" class="note">Kurang: {{ missingData.join(', ') }}.</p>
     </div>
 
-    <!-- Rekomendasi teratas -->
     <button
       v-else-if="top"
       type="button"
-      class="rounded-2xl p-3 border text-left flex items-start gap-3 active:scale-[0.99] transition"
-      :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'"
+      class="surface r-card advice press"
       @click="goAdvisor">
-      <UIcon
-        name="i-heroicons-exclamation-triangle"
-        class="text-xl shrink-0 mt-0.5"
-        :class="severityClass(top.severity)" />
+      <span class="advice-mark" :class="severityTone(top.severity)" />
 
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-            {{ top.title }}
-          </p>
-          <span
-            class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
-            :class="severityClass(top.severity)">
-            {{ top.severity }}
-          </span>
-        </div>
-        <p class="text-[11px] mt-1 line-clamp-2" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-          {{ top.reason }}
-        </p>
-      </div>
+      <span class="advice-body">
+        <span class="advice-title">{{ top.title }}</span>
+        <span class="note advice-reason">{{ top.reason }}</span>
+      </span>
 
-      <UIcon name="i-heroicons-chevron-right" class="text-slate-400 shrink-0 mt-1" />
+      <UIcon name="i-heroicons-chevron-right" class="text-[16px] advice-chevron" />
     </button>
 
-    <!-- Tidak ada rekomendasi -->
-    <p v-else class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-      Tidak ada rekomendasi aktif.
-      <button type="button" class="font-bold text-amber-500" @click="goAdvisor">
-        Buka Advisor
-      </button>
+    <p v-else class="note">
+      Tidak ada yang perlu ditindak.
+      <button type="button" class="link" @click="goAdvisor">Buka analisis</button>
     </p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { useUIStore } from '~/stores/ui'
 import { useAdvisor } from '~/composables/useAdvisor'
-
-const ui = useUIStore()
 
 const { recommendations, isLoading, hasSufficientData, missingData, refresh } = useAdvisor()
 
-// State dipakai bersama; memuat sekali di sini cukup untuk dashboard + /advisor.
+// Shared state; loading once here covers Beranda and /advisor.
 onMounted(refresh)
 
 const top = computed(() => recommendations.value[0] ?? null)
@@ -91,9 +56,97 @@ const goAdvisor = () => {
   void router.push('/advisor')
 }
 
-const severityClass = (severity: string) => {
-  if (severity === 'CRITICAL') return 'text-rose-500'
-  if (severity === 'WARNING') return 'text-amber-500'
-  return 'text-slate-400'
+// Severity was rendered as the raw enum in an uppercase badge ("WARNING").
+// A short rule in the tone colour says the same thing without shouting.
+const severityTone = (severity: string) => {
+  if (severity === 'CRITICAL') return 'is-bad'
+  if (severity === 'WARNING') return 'is-warn'
+  return 'is-idle'
 }
 </script>
+
+<style scoped lang="scss">
+.label {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.body {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.note {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--ink-3);
+}
+
+.link {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--accent);
+  background: transparent;
+}
+
+.advice {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  text-align: start;
+}
+
+.advice-mark {
+  width: 3px;
+  align-self: stretch;
+  flex-shrink: 0;
+  border-radius: 2px;
+
+  &.is-bad { background: var(--neg); }
+  &.is-warn { background: var(--accent-fill); }
+  &.is-idle { background: var(--ink-3); }
+}
+
+.advice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.advice-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.advice-reason {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.advice-chevron {
+  flex-shrink: 0;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.skeleton {
+  height: 68px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+</style>

@@ -1,5 +1,8 @@
-.text-base {
-    color: black;
-    font-size: 14px;
+/* Figures must line up in a column. Tabular numerals are the only way to
+   guarantee that in a font with variable digit widths, so it is a utility
+   rather than a per-component decision. */
+.figure {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: 0;
 }
-

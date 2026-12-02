@@ -1,34 +1,27 @@
 <template>
-  <div class="dashboard-page flex flex-col gap-3">
-    <!-- Header dipasang oleh layout (semua halaman), bukan di sini. -->
-    <main id="main-slot" class="main-index flex flex-col gap-5">
+  <div class="dashboard-page">
+    <!-- Header is mounted by the layout (every page), not here. -->
+    <main id="main-slot" class="main-index">
       <ClientOnly>
         <Transition name="fade-layout" mode="out-in">
           <DashboardSkeleton v-if="isLoading" key="loading" />
 
           <!--
-            Hierarki halaman Beranda (dokumen §3):
-            saldo akun -> ringkasan dana & target -> arus kas bulan ini ->
-            transaksi terakhir -> insight advisor.
-            Tiap angka muncul TEPAT SATU tempat, di tingkat ringkas/detail
-            yang tepat (progressive disclosure).
-          -->
-          <div v-else key="content" class="flex flex-col gap-5">
-            <!--
-              Urutan Beranda versi The Money Buffer:
-              total uang (lintas akun) -> status bertahan -> akun ini ->
-              antrean notifikasi -> arus kas -> transaksi -> insight.
+            Hierarki Beranda (The Money Buffer):
+            total uang -> status bertahan -> rekening ini -> antrean
+            notifikasi -> kekayaan/dana -> arus kas -> transaksi -> analisis.
 
-              Tiap angka punya SATU lingkup yang tertulis jelas. Kebingungan
-              sebelumnya muncul karena saldo per-akun, total aset, dan
-              pemakaian budget tampil berdekatan tanpa label.
-            -->
+            Every figure appears in exactly one place. The duplicate this used
+            to carry (the active account's balance, printed once as "Bisa
+            dipakai" and again as the account card) is gone: the account card
+            now shows what is particular to that account.
+          -->
+          <div v-else key="content" class="stack">
             <BufferCard id="buffer-card" />
 
             <BalanceCard id="balance-card" />
 
-            <!-- Hanya muncul kalau ada notifikasi menunggu; kalau kosong
-                 ruangnya hilang. Antrean penuh ada di halaman /pending. -->
+            <!-- Only renders when something is waiting. -->
             <PendingBanner id="pending-banner" />
 
             <DrawerNetWorth />
@@ -152,33 +145,46 @@ watch(
 
 <style scoped>
 .dashboard-page {
-  /* Acuan tinggi untuk header absolute + area scroll. */
+  /* Height reference for the absolute header and the scroll area. */
   position: relative;
   height: 100%;
   min-height: 0;
 }
 
-/* Header tetap di atas; hanya area konten yang scroll. */
+/* The header stays put; only the content scrolls.
+
+   The top inset clears the floating header (36px avatar + 12px padding + safe
+   area); the bottom inset clears the drawer handle and the bottom nav. The
+   horizontal gutter is 16px so Beranda lines up with every other page. */
 .main-index {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  /* Ruang untuk header yang mengambang + handle drawer + bottom nav.
-     Gutter horizontal dipasang di sini supaya semua kartu di Beranda
-     sejajar dengan halaman lain (px-4). */
-  padding: 6rem 1rem 8rem;
+  padding: 76px 16px 128px;
 }
 
+/* Between sections: 16. Inside a card: 20. Sections therefore group tighter
+   than the content they hold, so the page reads as one column of cards rather
+   than a pile of unrelated blocks. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* One short fade on first paint, not every card flying in from a direction. */
 .fade-layout-enter-active,
 .fade-layout-leave-active {
-  transition: all 0.4s ease;
+  transition:
+    opacity 0.24s var(--ease),
+    transform 0.24s var(--ease);
 }
 
 .fade-layout-enter-from,
 .fade-layout-leave-to {
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(8px);
 }
 </style>

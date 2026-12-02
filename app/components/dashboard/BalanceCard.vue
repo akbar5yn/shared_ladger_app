@@ -1,126 +1,136 @@
 <template>
   <div class="card-wrapper" @touchstart="onTouchStart" @touchend="onTouchEnd">
-
     <Transition :name="transitionName" mode="out-in">
-      <!-- ADD ACCOUNT CARD (slide terakhir setelah swipe ke kiri) -->
+      <!-- Last slide: add an account. -->
+      <button
+        v-if="bankStore.atAddCard"
+        key="add-account-card"
+        type="button"
+        class="add-card press"
+        @click="accountManager.open()">
+        <UIcon name="i-heroicons-plus-circle" class="text-[24px]" />
+        <span class="add-title">Tambah akun</span>
+        <span class="add-hint">Bank, dompet digital, atau tunai</span>
+        <span class="add-back">Geser ke kanan untuk kembali</span>
+      </button>
+
+      <!-- One account. Its balance already appears in the total above, so this
+           card says what is *particular* to this account instead of repeating
+           the same figure with a different label. -->
       <div
-v-if="bankStore.atAddCard" :key="'add-account-card'"
-        class="relative w-full rounded-3xl p-6 border border-dashed overflow-hidden flex flex-col items-center justify-center gap-3 text-center cursor-pointer active:scale-[0.98] transition-all duration-500"
-        :class="ui.isDark
-          ? 'bg-slate-900 border-slate-700'
-          : 'bg-white border-gray-200'" @click="accountManager.open()">
-
-        <UIcon name="i-heroicons-plus-circle" class="text-4xl text-amber-500" />
-        <p class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">Tambah Akun Dompet</p>
-        <p class="text-[11px] text-slate-400">Tap untuk buat akun bank / dompet lainnya</p>
-        <span class="text-[10px] text-slate-400 mt-1">Geser ke kanan untuk kembali</span>
-      </div>
-
-      <!-- ACCOUNT CARD -->
-      <div
- v-else-if="bankStore.accounts.length > 0" :key="bankStore.currentAccount?.id"
-        class="relative w-full rounded-3xl p-6 border overflow-hidden transition-colors duration-500" :class="ui.isDark
-          ? 'bg-slate-900 border-slate-800'
-          : 'bg-white border-gray-100'">
-
-        <!-- Blob warna berblur di pojok kartu dihapus: itu cahaya dekoratif
-             yang tidak menyatakan apa pun tentang saldo. -->
-
-        <div class="flex justify-between items-start">
+        v-else-if="bankStore.accounts.length > 0"
+        :key="bankStore.currentAccount?.id"
+        class="surface r-card p-5">
+        <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
-            <!--
-              Lingkup ditulis eksplisit. Kartu ini HANYA satu akun; total
-              lintas akun ada di BufferCard di atasnya. Dulu labelnya
-              "Current Balance (BCA)" dan pembaca wajar mengira itu total.
-            -->
-            <p
-class="text-[11px] font-medium mb-1 transition-colors duration-700"
-              :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-              Uang di rekening ini
-            </p>
-
-            <h1 class="text-2xl font-bold tracking-tight" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-              {{ transactionStore.formatIDR(bankStore.currentAccount?.balance) }}
-            </h1>
-
-            <div class="flex items-center gap-2 mt-1.5">
-              <span
-                class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-gray-100 text-gray-600'">
-                {{ bankStore.currentAccount?.name }}
-              </span>
-              <span class="tracking-[0.25em] text-[10px] text-slate-400">
-                •••• 2201
-              </span>
-            </div>
+            <p class="label">Rekening ini</p>
+            <p class="account-name truncate">{{ bankStore.currentAccount?.name.toUpperCase() }}</p>
           </div>
 
-          <div class="flex flex-col items-end">
-            <p class="text-sm text-gray-400">Rekening</p>
-
+          <div class="flex flex-col items-end gap-2 shrink-0">
             <img
-v-if="bankStore.currentBankTheme.isImage" :src="bankStore.currentBankTheme.logo"
-              class="object-contain mt-1" :class="bankStore.currentBankTheme.imSize">
+              v-if="bankStore.currentBankTheme.isImage"
+              :src="bankStore.currentBankTheme.logo"
+              alt=""
+              class="bank-logo">
             <UIcon
-v-else :name="bankStore.currentBankTheme.logo" class="text-3xl mt-1"
-              :class="ui.isDark ? 'text-slate-300' : 'text-slate-500'" />
-
-            <span class="text-[10px] text-gray-400 mt-2">
-              Geser ← →
-            </span>
+              v-else
+              :name="bankStore.currentBankTheme.logo"
+              class="text-[24px] bank-icon" />
+            <span v-if="accountCount > 1" class="swipe-hint">Geser untuk ganti</span>
           </div>
         </div>
 
-        <!--
-          Blok advisor DIHAPUS dari kartu akun ini.
+        <!-- Composition of this account, drawn rather than repeated as digits.
 
-          Sebelumnya kartu per-akun menampilkan "Perlu Perhatian" yang berasal
-          dari advisor LINTAS AKUN, dan AdvisorInsight di bawahnya menampilkan
-          judul yang sama. Dua panel berbeda lingkup dengan judul identik di
-          satu layar adalah sumber kebingungan: angka akun (mis. BCA Rp0) di
-          sebelah kesimpulan menyeluruh. Insight sekarang hanya di
-          AdvisorInsight, sehingga kartu ini murni soal satu rekening.
-        -->
+             With one account the two figures here are identical to the total
+             card above, so printing them again is the duplicate this screen
+             used to carry. The bar shows the split without restating it; the
+             numerals appear only once several accounts make them differ. -->
+        <div class="account-split mt-4" role="img" :aria-label="splitAria">
+          <div class="account-split-protected" :style="{ flexGrow: protectedShare }"/>
+          <div class="account-split-spendable" :style="{ flexGrow: spendableShare }"/>
+        </div>
+
+        <dl v-if="accountCount > 1" class="mt-3 flex flex-col gap-2">
+          <div class="row">
+            <dt class="row-label">Dilindungi di sini</dt>
+            <dd class="row-value figure">{{ money(protectedHere) }}</dd>
+          </div>
+          <div class="row">
+            <dt class="row-label">Bisa dipakai di sini</dt>
+            <dd class="row-value figure">{{ money(spendableHere) }}</dd>
+          </div>
+        </dl>
+
+        <p v-else-if="protectedHere > 0" class="mt-2 account-meta">
+          {{ money(protectedHere) }} di rekening ini dilindungi
+        </p>
+
+        <p v-if="accountIsNegative" class="alert">
+          Saldo rekening ini minus. Defisitnya tidak mengurangi uang di akun lain.
+        </p>
       </div>
 
-      <!-- EMPTY STATE (belum ada akun sama sekali) -->
-      <div
-v-else :key="'empty-state'"
-        class="w-full rounded-3xl p-8 border border-dashed border-slate-300 dark:border-slate-700 text-center flex flex-col items-center gap-3">
-        <UIcon name="i-heroicons-credit-card" class="text-4xl text-slate-400 dark:text-slate-500" />
-        <p class="text-sm text-slate-500 dark:text-slate-400">Kamu belum mengonfigurasi dompet digital atau akun bank.
-        </p>
-        <button
-class="px-4 py-2 bg-amber-500 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition"
-          @click="accountManager.open()">
-          + Buat Akun Dompet
+      <!-- No account yet. -->
+      <div v-else key="empty-state" class="empty-card">
+        <UIcon name="i-heroicons-credit-card" class="text-[24px] empty-icon" />
+        <p class="empty-text">Belum ada rekening atau dompet tercatat.</p>
+        <button type="button" class="empty-cta press" @click="accountManager.open()">
+          Buat akun pertama
         </button>
       </div>
     </Transition>
-
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
-import { useBankStore } from '~/stores/banks' // 👈 Import bank store pilihanmu
+import { useBankStore } from '~/stores/banks'
+import { useBuffer } from '~/composables/useBuffer'
 import { useAccountManager } from '~/composables/useAccountManager'
 
-const ui = useUIStore()
 const transactionStore = useTransactionStore()
-const bankStore = useBankStore() // 👈 Inisialisasi store
+const bankStore = useBankStore()
 const accountManager = useAccountManager()
-
-// Kartu ini TIDAK memakai advisor. Insight lintas akun punya tempatnya sendiri
-// di AdvisorInsight; memuatnya di sini dulu menghasilkan dua panel "Perlu
-// Perhatian" dengan lingkup berbeda di satu layar.
+const { summary } = useBuffer()
 
 const transitionName = ref('bank-swipe-right')
 
-/* SWIPE LOGIC USING PINIA ACTIONS */
-let startX: number = 0
+const money = (value: number | null | undefined) =>
+  transactionStore.formatIDR(value ?? 0)
+
+const accountCount = computed(() => bankStore.accounts.length)
+
+// Per-account figures come from the server's buffer breakdown, not from local
+// arithmetic. When the active account has no row yet, show zero rather than
+// borrowing another account's numbers.
+const bufferAccount = computed(() =>
+  summary.value?.accounts?.find((a) => a.accountId === bankStore.currentAccount?.id) ?? null,
+)
+
+const protectedHere = computed(() => bufferAccount.value?.protectedAllocation ?? 0)
+const spendableHere = computed(() => {
+  const available = bufferAccount.value?.available
+  return available === undefined ? (bankStore.currentAccount?.balance ?? 0) : available
+})
+const accountIsNegative = computed(() => bufferAccount.value?.isNegative === true)
+
+// Proportions for the per-account bar. Zero segments collapse so a stub of
+// colour never implies an amount that is not there.
+const hereTotal = computed(() => Math.max(protectedHere.value + spendableHere.value, 1))
+const protectedShare = computed(() => Math.max(protectedHere.value / hereTotal.value, 0))
+const spendableShare = computed(() => Math.max(spendableHere.value / hereTotal.value, 0))
+
+const splitAria = computed(() => {
+  const name = bankStore.currentAccount?.name?.toUpperCase() ?? 'Rekening'
+  return `${name}: dilindungi ${protectedHere.value}, bisa dipakai ${spendableHere.value}`
+})
+
+/* Swipe between accounts, unchanged: the gesture is how this app reaches the
+   next account, and the layout above is the same card in every slide. */
+let startX = 0
 
 function onTouchStart(e: TouchEvent) {
   startX = e.touches?.[0]?.clientX ?? 0
@@ -133,7 +143,6 @@ function onTouchEnd(e: TouchEvent) {
   if (Math.abs(diff) < 40) return
 
   if (bankStore.atAddCard) {
-    // Sudah di slide "Tambah Akun": geser kanan kembali ke akun terakhir.
     if (diff > 0) {
       bankStore.setAddCard(false)
       transitionName.value = 'bank-swipe-left'
@@ -144,17 +153,14 @@ function onTouchEnd(e: TouchEvent) {
   if (bankStore.accounts.length === 0) return
 
   if (diff < 0) {
-    // Geser ke kiri → nextBank sekarang bound di ujung kanan (tidak wrap).
     const direct = bankStore.nextBank()
     if (direct === 'none') {
-      // sudah di akun terakhir → buka slide "Tambah Akun"
       bankStore.setAddCard(true)
       transitionName.value = 'bank-swipe-right'
     } else {
       transitionName.value = 'bank-swipe-right'
     }
   } else {
-    // Geser ke kanan → prevBank bound di index 0 (tidak wrap).
     const direct = bankStore.prevBank()
     if (direct !== 'none') transitionName.value = 'bank-swipe-left'
   }
@@ -162,33 +168,201 @@ function onTouchEnd(e: TouchEvent) {
 </script>
 
 <style scoped lang="scss">
+.card-wrapper {
+  width: 100%;
+}
 
+.label {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
 
-/* Animasi Perpindahan Kartu Swipe */
+.account-name {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.account-meta {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-logo {
+  width: 40px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.bank-icon {
+  color: var(--ink-3);
+}
+
+.swipe-hint {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+}
+
+/* Same construction as the split in the total card, so the two bars read as
+   one idea at two scopes. */
+.account-split {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+
+.account-split-protected,
+.account-split-spendable {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 3px;
+  transition: flex-grow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.account-split-protected {
+  background: var(--ink-3);
+  opacity: 0.45;
+}
+
+.account-split-spendable {
+  background: var(--accent-fill);
+}
+
+.row-label {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.row-value {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.alert {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--neg);
+}
+
+// --- Add card ----------------------------------------------
+.add-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.add-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.add-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.add-back {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+// --- Empty state -------------------------------------------
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 24px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px dashed var(--line-strong);
+}
+
+.empty-icon {
+  color: var(--ink-3);
+}
+
+.empty-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-2);
+  max-width: 24ch;
+}
+
+.empty-cta {
+  margin-top: 4px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
 .bank-swipe-right-enter-active,
 .bank-swipe-right-leave-active,
 .bank-swipe-left-enter-active,
 .bank-swipe-left-leave-active {
-  transition: all 0.3s ease-out;
+  transition:
+    opacity var(--t-med) var(--ease),
+    transform var(--t-med) var(--ease);
 }
 
 .bank-swipe-right-enter-from {
   opacity: 0;
-  transform: translateX(40px);
+  transform: translateX(16px);
 }
 
 .bank-swipe-right-leave-to {
   opacity: 0;
-  transform: translateX(-40px);
+  transform: translateX(-16px);
 }
 
 .bank-swipe-left-enter-from {
   opacity: 0;
-  transform: translateX(-40px);
+  transform: translateX(-16px);
 }
 
 .bank-swipe-left-leave-to {
   opacity: 0;
-  transform: translateX(40px);
+  transform: translateX(16px);
 }
 </style>

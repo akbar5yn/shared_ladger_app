@@ -103,32 +103,23 @@ watch(
   .layer {
     position: absolute;
     inset: 0;
-    transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.4s var(--ease);
   }
 
-  /* --- LIGHT MODE SETUP --- */
+  /* One ramp per theme, from the tokens. The page is a single flat surface:
+     the radial vignette that used to sit here darkened the edges for no
+     reason and made every figure harder to read. */
   .light-layer {
-    background-color: #fafafa;
+    background-color: var(--bg);
     opacity: 1;
     z-index: -2;
     overflow: hidden;
   }
 
-  /* --- DARK MODE SETUP --- */
   .dark-layer {
-    background: #0f172a;
+    background-color: var(--bg);
     opacity: 0;
     z-index: -1;
-  }
-
-  /* Efek Vignette di sekeliling layar */
-  .dark-layer::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at center,
-        rgba(15, 23, 42, 0) 0%,
-        rgba(2, 6, 23, 0.7) 100%);
   }
 
   .dark-layer.active-layer {
@@ -142,7 +133,7 @@ watch(
 .glass-layer {
   width: 100%;
   min-height: 100dvh;
-  transition: all 0.8s ease;
+  transition: background-color 0.4s var(--ease);
 
   .main-slot {
     height: 100vh;
@@ -166,9 +157,12 @@ watch(
 
 /* Glass effect saat Dark Mode.
    Sebelumnya memakai sibling selector `.active-layer ~ .glass-layer`; setelah
-   .container-bg dipisah, pasangannya adalah class langsung dari template. */
+   .container-bg dipisah, pasangannya adalah class langsung dari template.
+
+   The coloured wash and the 6px blur are gone: the page background is already
+   a single ramp, so a second translucent layer only muted the figures sitting
+   on top of it. */
 .glass-blur {
-  background: rgba(0, 0, 0, 0.1);
-  backdrop-filter: blur(6px);
+  background: transparent;
 }
 </style>

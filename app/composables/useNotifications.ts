@@ -19,9 +19,14 @@ export const useNotifications = () => {
     isLoading.value = true
     error.value = null
     try {
-      items.value = await notificationService().list()
+      // The queue feeds four components (badge, banner, drawer, page). A body
+      // that is not a list must not become `null` in state, or every one of
+      // them throws on `.length` and the page cannot render at all.
+      const list = await notificationService().list()
+      items.value = Array.isArray(list) ? list : []
     } catch (e) {
       console.error('Gagal memuat notifikasi', e)
+      items.value = []
       error.value = 'Gagal memuat antrean notifikasi.'
     } finally {
       isLoading.value = false

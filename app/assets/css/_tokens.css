@@ -1,0 +1,108 @@
+/* =========================================================
+   DESIGN TOKENS — The Money Buffer
+
+   Warm paper and ink, not a cool slate dashboard. The product belongs to the
+   world of a passbook: cream paper, brown-black ink, one amber accent for the
+   figure that matters. Warmth lives in the neutral ramp, so colour never has
+   to be spent on the chrome.
+
+   Components consume these and never declare their own surface colours, so
+   the whole app stays one system.
+   ========================================================= */
+
+:root {
+  --bg: #f7f4ee;
+  --surface: #fffdf9;
+  --raised: #efe9df;
+  --line: rgba(31, 27, 22, 0.09);
+  --line-strong: rgba(31, 27, 22, 0.14);
+
+  --ink: #1f1b16;
+  --ink-2: #5e554a;
+  --ink-3: #7b7266;
+
+  --accent: #b45309;
+  --accent-fill: #f9ab26;
+  --accent-ink: #3b2a08;
+
+  --pos: #15803d;
+  --neg: #b42318;
+
+  --shadow-1: 0 1px 2px rgba(31, 27, 22, 0.05);
+  --shadow-2: 0 8px 24px rgba(31, 27, 22, 0.06);
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 140ms;
+  --t-med: 200ms;
+}
+
+.dark {
+  --bg: #161513;
+  --surface: #1c1a18;
+  --raised: #262421;
+  --line: rgba(239, 233, 222, 0.08);
+  --line-strong: rgba(239, 233, 222, 0.14);
+
+  --ink: #efe9de;
+  --ink-2: #aaa398;
+  --ink-3: #8a847a;
+
+  --accent: #f0b429;
+  --accent-fill: #f9ab26;
+  --accent-ink: #2a1d05;
+
+  --pos: #4cc38a;
+  --neg: #f2777a;
+
+  --shadow-1: none;
+  --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.surface {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.raised {
+  background-color: var(--raised);
+}
+
+.ink {
+  color: var(--ink);
+}
+
+.ink-2 {
+  color: var(--ink-2);
+}
+
+.ink-3 {
+  color: var(--ink-3);
+}
+
+.r-card {
+  border-radius: 16px;
+}
+
+.r-row {
+  border-radius: 10px;
+}
+
+/* Focus ring for keyboard users, inside the palette. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Press feedback: a tiny scale down, and only transform/colour so it never
+   stutters on a weak device. */
+.press {
+  transition:
+    transform var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.press:active {
+  transform: scale(0.985);
+}
