@@ -1,6 +1,7 @@
 package com.example.app
 
 import android.content.*
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -65,6 +66,61 @@ class NotificationStoragePlugin : Plugin() {
     }
 }
 
+// 1b. PLUGIN DAFTAR APLIKASI BANK
+//
+// Mengembalikan aplikasi bank yang TERPASANG di perangkat, supaya user bisa
+// memilih aplikasi mana yang mengirim notifikasi untuk sebuah rekening.
+//
+// Kenapa perlu: satu bank bisa punya beberapa aplikasi (BCA mobile `com.bca`
+// dan Blu by BCA Digital `com.bcadigital.blu`). Kalau pemetaan hanya memakai
+// nama bank, kedua aplikasi itu bertabrakan dan user tidak bisa mengarahkan
+// masing-masing ke rekening yang berbeda.
+//
+// Kenapa memakai <queries>, bukan QUERY_ALL_PACKAGES: Android 11+ membatasi
+// daftar paket yang bisa dilihat. Mendeklarasikan package bank yang didukung
+// di <queries> (AndroidManifest) cukup untuk melihat aplikasi itu saja, dan
+// tidak meminta izin "lihat semua aplikasi" yang ditolak Play Store.
+@CapacitorPlugin(name = "InstalledApps")
+class InstalledAppsPlugin : Plugin() {
+
+    @PluginMethod
+    fun getInstalledApps(call: PluginCall) {
+        try {
+            // Package yang didukung dikirim dari JS, bukan ditulis ulang di
+            // sini: daftar bank hidup di satu tempat (banks.constant + klien),
+            // dan plugin ini hanya menjawab "mana yang terpasang".
+            val array = call.getArray("packages")
+            val candidates = ArrayList<String>()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    array.optString(i)?.takeIf { it.isNotEmpty() }?.let { candidates.add(it) }
+                }
+            }
+
+            val pm = context.packageManager
+            val result = JSArray()
+
+            for (pkg in candidates) {
+                try {
+                    val info = pm.getApplicationInfo(pkg, 0)
+                    val item = JSObject()
+                    item.put("packageName", pkg)
+                    item.put("label", pm.getApplicationLabel(info).toString())
+                    // Versi debug/release dianggap terpasang juga.
+                    item.put("enabled", info.enabled)
+                    result.put(item)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    // Tidak terpasang: lewati. Ini jalur normal, bukan error.
+                }
+            }
+
+            call.resolve(JSObject().apply { put("apps", result) })
+        } catch (e: Exception) {
+            call.reject("Gagal membaca daftar aplikasi: ${e.message}")
+        }
+    }
+}
+
 // 2. MAIN ACTIVITY
 class MainActivity : BridgeActivity() {
 
@@ -96,6 +152,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(NotificationStoragePlugin::class.java)
+        registerPlugin(InstalledAppsPlugin::class.java)
         super.onCreate(savedInstanceState)
         // val serviceIntent = Intent(this, AppNotificationListener::class.java)
         // try {

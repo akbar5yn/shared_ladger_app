@@ -98,9 +98,27 @@ v-model="customOpeningBalance" placeholder="Saldo awal (opsional), mis. 500.000"
 color="warning" label="Buat Akun" :loading="isCreating" :disabled="!customName.trim()"
                             class="rounded-xl font-bold h-10" block @click="createCustom" />
 
+                        <!--
+                          Pilih aplikasi yang mengirim notifikasi untuk akun ini.
+
+                          Sebelumnya pemetaan hanya bisa diatur di Pengaturan,
+                          setelah akun dibuat — dan karena satu bank bisa punya
+                          beberapa aplikasi (BCA mobile vs Blu), pemetaan
+                          otomatis dari nama akun justru berisiko salah.
+
+                          Aplikasi terpilih disimpan SETELAH akun berhasil
+                          dibuat, karena pemetaan butuh id akun.
+                        -->
+                        <SourcePicker
+                            v-model="selectedSources"
+                            :options="sourceOptions"
+                            :is-loading="sourcesLoading"
+                            :can-detect-installed="canDetectInstalled"
+                        />
+
                         <p class="text-[11px] text-slate-400 leading-relaxed">
-                            Catatan: akun ini bisa dibuat untuk tracking saldo manual. Auto-ingest notifikasi
-                            hanya berjalan untuk sumber yang didukung.
+                            Akun tanpa aplikasi terpilih tetap bisa dibuat, tetapi
+                            notifikasinya tidak akan otomatis masuk ke akun ini.
                         </p>
                     </div>
                 </div>
@@ -125,7 +143,9 @@ import { ref } from 'vue'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useAccountManager } from '~/composables/useAccountManager'
+import { useNotificationSources } from '~/composables/useNotificationSources'
 import { applyAmountFormat, formatThousands, parseAmount } from '~/utils/amount'
+import SourcePicker from './SourcePicker.vue'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -135,6 +155,29 @@ const { isOpen, isCreating } = accountManager
 
 const customName = ref('')
 const customOpeningBalance = ref('')
+const selectedSources = ref<string[]>([])
+
+/**
+ * Daftar aplikasi untuk dipilih.
+ *
+ * `optionsFor('')` dipakai sebelum akun ada: semua pilihan muncul, dan
+ * aplikasi yang sudah menunjuk akun lain ditandai konflik (tidak bisa dipilih).
+ */
+const {
+  isLoading: sourcesLoading,
+  canDetectInstalled,
+  refresh: refreshSources,
+  optionsFor,
+  setMappings,
+} = useNotificationSources()
+
+const sourceOptions = computed(() => optionsFor(''))
+
+// Muat sekali saat modal dibuka: daftar aplikasi terpasang tidak berubah
+// selama modal terbuka.
+watch(isOpen, (open) => {
+    if (open) void refreshSources()
+})
 
 // Format ribuan saat mengetik, model menyimpan string berformat (parseAmount
 // yang membacanya jadi angka). Helper bersama agar tidak berbeda dari input
@@ -153,7 +196,24 @@ const createCustom = async () => {
         openingBalance: openingBalance > 0 ? openingBalance : undefined,
     })
 
+    // Petakan aplikasi yang dipilih ke akun yang BARU dibuat. Butuh id akun,
+    // jadi harus setelah createOne selesai.
+    const created = bankStore.accounts.find(
+        (a) => a.name.toLowerCase() === name.toLowerCase(),
+    )
+
+    if (created && selectedSources.value.length) {
+        try {
+            await setMappings(selectedSources.value, created.id)
+        } catch (e) {
+            // Akun sudah jadi; pemetaan bisa diulang di Pengaturan. Jangan
+            // sampai user mengira akunnya gagal dibuat.
+            console.error('Gagal menyimpan pemilihan aplikasi', e)
+        }
+    }
+
     customName.value = ''
     customOpeningBalance.value = ''
+    selectedSources.value = []
 }
 </script>

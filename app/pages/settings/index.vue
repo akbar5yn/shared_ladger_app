@@ -216,7 +216,7 @@ import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
-import { useNotificationMappings } from '~/composables/useNotificationMappings'
+import { useNotificationSources } from '~/composables/useNotificationSources'
 import { useNotifier } from '~/composables/useNotifier'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'
 import { transactionService } from '~/services/transaction.service'
@@ -229,7 +229,7 @@ const bankStore = useBankStore()
 const { handleLogout } = useDrawerActions()
 const { openContext } = useDrawerContext()
 const { notifySuccess, notifyError } = useNotifier()
-const { accountFor, refresh, setMapping, removeMapping } = useNotificationMappings()
+const { accountFor, refresh, setMapping, removeMapping } = useNotificationSources()
 
 onMounted(async () => {
   if (!bankStore.accounts.length) {

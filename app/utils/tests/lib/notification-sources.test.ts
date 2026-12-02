@@ -1,74 +1,101 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import {
+  ALLOWED_PACKAGES,
+  ALLOWED_SOURCES,
+  isAllowedPackage,
+  sourceBank,
+  sourceLabel,
+} from '../../../../constant/package.helper'
 
 /**
- * Kontrak: daftar sumber notifikasi harus sama di tiga tempat.
+ * Daftar sumber notifikasi harus sama di klien dan backend.
  *
- * Bug nyata yang dikunci di sini (2026-12-02): akun bernama "Blu BCA" dibuat,
- * tetapi notifikasi dari `com.bcadigital.blu` tidak pernah masuk ke akun itu.
+ * Sejarah bug-nya penting:
  *
- * Penyebab sesungguhnya bukan pengenalan paket — server sudah menormalkan
- * `com.bcadigital.blu` menjadi `bca` dengan benar. Penyebabnya: membuat akun
- * tidak pernah membuat PEMETAAN sumber → akun. Selama user hanya punya satu
- * akun, `matchAccount` menebak dengan aman; begitu akun kedua ada, aturan itu
- * hilang dan semua notifikasi berhenti di "perlu pilih akun".
+ *  #2 (lama): klien menyaring per kata kunci pendek (`bca`) sementara perangkat
+ *     mengirim package (`com.bca`). Notifikasi lolos di native lalu dibuang
+ *     diam-diam di JS.
  *
- * Perbaikannya ada di backend (`mapNewAccount`), jadi test ini menjaga sisi
- * yang mudah rusak diam-diam: daftar kata kunci di klien harus mencakup bank
- * yang didukung server, kalau tidak notifikasi dibuang sebelum pernah dikirim.
+ *  #3 (2026-12-02): penyaringan per NAMA BANK membuat dua aplikasi BCA
+ *     (`com.bca` dan `com.bcadigital.blu`) tidak bisa dibedakan, sehingga satu
+ *     pemetaan membajak rekening yang lain.
+ *
+ * Aturan sekarang: daftar menyebut PACKAGE APLIKASI, dan pencocokan harus
+ * PERSIS (`includes` akan meloloskan `com.contoh.bca`).
  */
 
 const root = process.cwd() + '/'
 const read = (p: string) => readFileSync(`${root}${p}`, 'utf8').replace(/\r\n/g, '\n')
 
-const helper = read('constant/package.helper.ts')
 const backendBanks = read('../shared-ledger-api/src/common/constants/banks.constant.ts')
 
 /**
- * Semua tangkapan grup pertama dari sebuah pola.
- *
- * `m[1]` bertipe `string | undefined` di TypeScript, dan `noUncheckedIndexedAccess`
- * membuat setiap pemakaian harus disaring. Menyaring sekali di sini jauh lebih
- * tenang daripada membubuhkan `!` di setiap pemakaian.
+ * Semua tangkapan grup pertama. `m[1]` bertipe `string | undefined` di bawah
+ * `noUncheckedIndexedAccess`, dan test ini ikut di-typecheck saat build.
  */
 const captureAll = (source: string, pattern: RegExp): string[] =>
   [...source.matchAll(pattern)]
     .map((m) => m[1])
     .filter((v): v is string => typeof v === 'string')
 
-/** Ambil kata kunci dari daftar klien: { keyword: 'bca', ... } */
-const clientKeywords = captureAll(helper, /keyword:\s*'([^']+)'/g)
+/** Package yang didaftarkan backend, dari `packages: [...]`. */
+const backendPackages = [...backendBanks.matchAll(/packages:\s*\[([^\]]+)\]/g)]
+  .flatMap((m) => captureAll(m[1] ?? '', /'([^']+)'/g))
 
-/** Ambil nama bank + kata kunci dari konstanta backend. */
-const backendNames = captureAll(backendBanks, /name:\s*'([^']+)'/g)
-const backendKeywords = captureAll(backendBanks, /'([a-z0-9.]+)'/g)
-
-describe('Daftar sumber notifikasi — klien vs backend', () => {
-  it('mengenali setiap bank yang didukung backend', () => {
-    // bca/bni/aladin ada di keduanya; telegram juga.
-    for (const name of ['bca', 'bni', 'aladin']) {
-      expect(clientKeywords).toContain(name)
-    }
+describe('Daftar sumber — klien', () => {
+  it('mengenali package BCA mobile dan Blu sebagai dua sumber berbeda', () => {
+    expect(ALLOWED_PACKAGES).toContain('com.bca')
+    expect(ALLOWED_PACKAGES).toContain('com.bcadigital.blu')
   })
 
-  it('mengenali paket Blu BCA', () => {
-    // com.bcadigital.blu harus cocok lewat kata kunci "bca".
-    const pkg = 'com.bcadigital.blu'
-    const matched = clientKeywords.some((k) => pkg.toLowerCase().includes(k.toLowerCase()))
-    expect(matched).toBe(true)
+  it('mengenali paket Blu BCA dari perangkat', () => {
+    // Inilah paket yang dilaporkan user: com.bcadigital.blu.
+    expect(isAllowedPackage('com.bcadigital.blu')).toBe(true)
   })
 
   it('mengenali paket BNI Wondr', () => {
-    const pkg = 'id.co.bni.wondr'
-    expect(clientKeywords.some((k) => pkg.toLowerCase().includes(k))).toBe(true)
+    expect(isAllowedPackage('id.co.bni.wondr')).toBe(true)
   })
 
-  it('backend tetap mendaftar semua bank yang dipakai klien', () => {
-    // Klien hanya menyaring; backend yang menentukan. Kalau bank dihapus dari
-    // backend, notifikasinya akan ditolak walau klien masih mengirimkannya.
-    for (const kw of ['aladin', 'bca', 'bni']) {
-      expect(backendKeywords).toContain(kw)
+  it('TIDAK meloloskan package yang hanya mirip', () => {
+    // `includes('bca')` akan meloloskan ini — itu bug yang harus dicegah.
+    expect(isAllowedPackage('com.contoh.bca')).toBe(false)
+  })
+
+  it('mengenali varian flavor dengan akhiran titik', () => {
+    expect(isAllowedPackage('com.bca.staging')).toBe(true)
+  })
+
+  it('memberi label yang membedakan dua aplikasi BCA', () => {
+    expect(sourceLabel('com.bca')).not.toBe(sourceLabel('com.bcadigital.blu'))
+  })
+
+  it('mengetahui bank pemilik package', () => {
+    expect(sourceBank('com.bcadigital.blu')).toBe('bca')
+    expect(sourceBank('com.bca')).toBe('bca')
+  })
+
+  it('paket tak dikenal memakai namanya sendiri sebagai label', () => {
+    expect(sourceLabel('com.tidak.dikenal')).toBe('com.tidak.dikenal')
+  })
+})
+
+describe('Daftar sumber — klien vs backend', () => {
+  it('setiap package klien juga didaftarkan backend', () => {
+    for (const pkg of ALLOWED_PACKAGES) {
+      expect(backendPackages).toContain(pkg)
     }
-    expect(backendNames).toContain('bca')
+  })
+
+  it('klien tidak ketinggalan package yang didukung backend', () => {
+    // Kalau backend menambah aplikasi dan klien tidak, notifikasinya dibuang
+    // diam-diam sebelum pernah dikirim (bug #2).
+    const nonTest = ALLOWED_SOURCES.filter((s) => !s.isTest).map((s) => s.pkg)
+    const backendNonTest = backendPackages.filter((p) => p !== 'org.telegram.messenger')
+
+    for (const pkg of backendNonTest) {
+      expect(nonTest).toContain(pkg)
+    }
   })
 })

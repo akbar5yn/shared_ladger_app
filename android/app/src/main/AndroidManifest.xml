@@ -10,6 +10,27 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!--
+        Package aplikasi bank yang boleh dilihat aplikasi ini.
+
+        Android 11+ menyembunyikan aplikasi lain kecuali dideklarasikan di sini.
+        Tanpa blok ini, plugin InstalledApps akan melaporkan "tidak terpasang"
+        untuk semua bank, dan fitur pilih aplikasi tidak akan menampilkan apa
+        pun.
+
+        Sengaja TIDAK memakai QUERY_ALL_PACKAGES: mendaftar package yang
+        didukung sudah cukup, dan izin "lihat semua aplikasi" ditolak kebijakan
+        Play Store untuk aplikasi seperti ini.
+        (Padanan daftar: backend banks.constant.ts + klien package.helper.ts.)
+    -->
+    <queries>
+        <package android:name="com.bca" />
+        <package android:name="com.bcadigital.blu" />
+        <package android:name="id.co.bni.wondr" />
+        <package android:name="com.aladin" />
+        <package android:name="org.telegram.messenger" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
