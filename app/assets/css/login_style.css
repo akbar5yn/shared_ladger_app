@@ -4,7 +4,16 @@
     inherits: false;
 }
 
-@keyframes spin {
+/*
+ * Nama `angleSpin`, bukan `spin`.
+ *
+ * Tailwind punya `@keyframes spin` yang dipakai `.animate-spin` (spinner di
+ * tombol loading Nuxt UI). Keyframes di bawah hanya mengubah --angle untuk
+ * efek conic-gradient, TIDAK memutar elemen. Berbagi nama `spin` membuat
+ * definisi ini menang (urutnya lebih akhir), sehingga `.animate-spin`
+ * berputar pada variabel yang tidak dipakai ikon — ikon loading tampak diam.
+ */
+@keyframes angleSpin {
     from {
         --angle: 0deg;
     }
@@ -82,7 +91,7 @@
 .border-animasi-wrapper:focus-within::after {
     opacity: 1;
     transform: scale(1);
-    animation: spin 1.5s linear infinite;
+    animation: angleSpin 1.5s linear infinite;
 }
 
 .border-animasi-wrapper:focus-within::before {
@@ -156,7 +165,7 @@
 .google-button-wrapper:focus-within::after {
     opacity: 1;
     transform: scale(1);
-    animation: spin 1.5s linear infinite;
+    animation: angleSpin 1.5s linear infinite;
 }
 
 .google-button-wrapper:hover::before,

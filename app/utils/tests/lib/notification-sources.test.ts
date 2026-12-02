@@ -99,3 +99,55 @@ describe('Daftar sumber — klien vs backend', () => {
     }
   })
 })
+
+describe('Deteksi aplikasi terpasang', () => {
+  const sources = read('app/composables/useNotificationSources.ts')
+
+  // Bug (2026-12-02): "gk muncul Aladin padahal aplikasinya udah ke install,
+  // harus uninstall lalu install lagi baru ke deteksi".
+  //
+  // `installed` diambil SETELAH pemetaan, di dalam `try` yang sama. Kalau
+  // permintaan pemetaan gagal, barisnya tidak tercapai dan daftar aplikasi
+  // tidak pernah disegarkan — jadi yang tampak "basi" adalah state tersimpan,
+  // bukan perangkatnya.
+  it('aplikasi terpasang tidak menunggu pemetaan berhasil', () => {
+    expect(sources).toMatch(/Promise\.allSettled\(\[/)
+    expect(sources).toMatch(/installedBankApps\(ALLOWED_PACKAGES\)/)
+
+    // Keduanya harus berada di dalam allSettled, bukan berurutan dalam satu
+    // blok try.
+    const settled = sources.slice(
+      sources.indexOf('Promise.allSettled'),
+      sources.indexOf('isLoading.value = false'),
+    )
+    expect(settled).toMatch(/notificationMappingService\(\)\.list\(\)/)
+    expect(settled).toMatch(/installedBankApps\(ALLOWED_PACKAGES\)/)
+  })
+
+  it('izin perangkat tidak ditimpa saat pemetaan gagal', () => {
+    // Menyimpan daftar kosong karena permintaan gagal akan menghapus izin
+    // yang sudah ada di perangkat, dan listener berhenti menangkap apa pun.
+    // Karena itu sinkronisasi harus berada di dalam cabang SUKSES.
+    const refresh = sources.slice(
+      sources.indexOf('const refresh = async'),
+      sources.indexOf('const searchInstalled'),
+    )
+
+    const fulfilled = refresh.indexOf("mappingResult.status === 'fulfilled'")
+    const sync = refresh.indexOf('await syncAllowedToDevice()')
+    const elseBranch = refresh.indexOf('} else {', fulfilled)
+
+    expect(fulfilled, 'cabang fulfilled tidak ditemukan').toBeGreaterThan(-1)
+    expect(sync, 'sinkronisasi tidak ditemukan').toBeGreaterThan(fulfilled)
+    expect(sync, 'sinkronisasi harus sebelum else (yaitu hanya saat sukses)')
+      .toBeLessThan(elseBranch)
+  })
+
+  it('menyediakan pencarian langsung ke perangkat', () => {
+    expect(sources).toMatch(/const searchInstalled = async/)
+    expect(sources).toMatch(/searchInstalled,/)
+    // Hasilnya tidak disimpan ke state: pencarian adalah pertanyaan sekali
+    // jalan, bukan pengganti daftar utama.
+    expect(sources).toMatch(/return all\.filter\(/)
+  })
+})

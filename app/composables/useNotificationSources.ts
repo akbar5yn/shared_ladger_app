@@ -26,6 +26,8 @@ export interface ISourceOption {
   mappedTo: string | null
   /** Tidak bisa dipakai: sudah menunjuk akun lain. */
   conflict: boolean
+  /** Nama bank untuk pengelompokan; hanya diisi daftar aplikasi terpasang. */
+  bank?: string
 }
 
 
@@ -55,21 +57,62 @@ export const useNotificationSources = () => {
   const refresh = async () => {
     isLoading.value = true
     error.value = null
-    try {
-      mappings.value = await notificationMappingService().list()
-      installed.value = await installedBankApps(ALLOWED_PACKAGES)
 
-      // Segarkan daftar izin di perangkat setiap kali tautan dimuat.
-      //
-      // Ini yang membuat listener native mengikuti data server, bukan daftar
-      // hardcode. Tanpa langkah ini, aplikasi yang ditautkan tetap tidak
-      // tertangkap sampai user menutup-buka aplikasi.
+    // Dua sumber ini independen dan tidak boleh saling menunggu.
+    //
+    // Sebelumnya `installed` diambil SETELAH pemetaan berhasil, di dalam blok
+    // `try` yang sama. Kalau permintaan pemetaan gagal (server sedang
+    // di-deploy, jaringan putus), barisnya tidak pernah tercapai dan daftar
+    // aplikasi terpasang tidak pernah disegarkan — aplikasi yang baru dipasang
+    // tetap tidak muncul, dan satu-satunya jalan keluar tampaknya uninstall
+    // lalu install ulang (yang kebetulan membuka aplikasi lagi dan membuat
+    // permintaannya berhasil).
+    const [mappingResult, installedResult] = await Promise.allSettled([
+      notificationMappingService().list(),
+      installedBankApps(ALLOWED_PACKAGES),
+    ])
+
+    if (mappingResult.status === 'fulfilled') {
+      mappings.value = mappingResult.value
+      // Hanya sinkron ke perangkat kalau pemetaannya benar-benar dimuat.
+      // Menyimpan daftar kosong karena permintaan gagal akan menghapus izin
+      // yang sudah ada di perangkat.
       await syncAllowedToDevice()
-    } catch (e) {
-      console.error('Gagal memuat sumber notifikasi', e)
+    } else {
+      console.error('Gagal memuat pemetaan notifikasi', mappingResult.reason)
       error.value = 'Gagal memuat daftar aplikasi.'
-    } finally {
-      isLoading.value = false
+    }
+
+    if (installedResult.status === 'fulfilled') {
+      installed.value = installedResult.value
+    } else {
+      console.error('Gagal membaca aplikasi terpasang', installedResult.reason)
+    }
+
+    isLoading.value = false
+  }
+
+  /**
+   * Tanya perangkat SEKARANG untuk aplikasi yang cocok dengan kata kunci.
+   *
+   * Berbeda dari `refresh()`: hasilnya tidak disimpan ke state, dan tidak
+   * menunggu pemetaan. Ini jalan keluar untuk deteksi yang kelihatan basi —
+   * user mengetik nama aplikasi, dan perangkat ditanya ulang saat itu juga.
+   */
+  const searchInstalled = async (query: string): Promise<IInstalledApp[]> => {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+
+    try {
+      const all = await installedBankApps(ALLOWED_PACKAGES)
+      return all.filter(
+        (app) =>
+          app.label.toLowerCase().includes(q) ||
+          app.packageName.toLowerCase().includes(q),
+      )
+    } catch (e) {
+      console.error('Gagal mencari aplikasi terpasang', e)
+      return []
     }
   }
 
@@ -201,6 +244,7 @@ export const useNotificationSources = () => {
     error,
     canDetectInstalled,
     refresh,
+    searchInstalled,
     optionsFor,
     installedApps,
     catalogApps,

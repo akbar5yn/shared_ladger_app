@@ -80,6 +80,29 @@ describe('DashboardHeader — deteksi scroll', () => {
   })
 })
 
+describe('DashboardHeader — setelah pindah halaman', () => {
+  // Bug (2026-12-02): header transparan ketika kembali ke Beranda dari
+  // halaman lain, walau halamannya sudah di-scroll.
+  //
+  // Header dipasang di LAYOUT, jadi tidak pernah remount. Pane yang ia
+  // dengarkan (`<main id="main-slot">`) dimiliki HALAMAN dan menjadi node
+  // baru setiap ganti route. Tanpa pemasangan ulang, listener tetap menempel
+  // pada elemen yang sudah dilepas dari DOM: scroll halaman baru tidak
+  // mengubah apa pun, dan header membeku pada state terakhirnya.
+  it('memasang ulang listener setiap kali route berubah', () => {
+    expect(header).toMatch(/watch\(\s*\(\) => route\.fullPath/)
+    expect(header).toMatch(/await nextTick\(\)/)
+    expect(header).toMatch(/attach\(\)/)
+  })
+
+  it('memakai useRoute, bukan hanya onMounted', () => {
+    // onMounted hanya sekali seumur hidup layout; itu persis yang membuat
+    // bug ini tidak terlihat pada muat pertama.
+    expect(header).toMatch(/useRoute\(\)/)
+    expect(header).toMatch(/onMounted\(\(\) => \{[\s\S]*?attach\(\)/)
+  })
+})
+
 /**
  * Verifikasi perilaku di browser (manual, bukan CI):
  *

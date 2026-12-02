@@ -126,7 +126,22 @@ describe('EditAccountModal — perbarui saldo', () => {
   })
 
   it('menolak angka yang sama dengan saldo sekarang', () => {
-    expect(modalCode).toMatch(/value !== account\.value\?\.balance/)
+    expect(modalCode).toMatch(/parseAmount\(raw\) !== account\.value\?\.balance/)
+  })
+
+  // `parseAmount('')` menghasilkan 0, sama seperti mengetik "0". Karena itu
+  // kolom kosong harus dibedakan dari kolom berisi nol lewat string aslinya —
+  // bukan lewat hasilnya. Versi lama memakai `value > 0`, yang membuat saldo
+  // 0 mustahil diset walau akun memang bisa kosong.
+  it('mengizinkan tujuan saldo0', () => {
+    // Disaring ke blok canReconcile saja: `transactionCount.value > 0` di
+    // bagian lain berkas tidak ada hubungannya dengan saldo.
+    const block =
+      modalCode.match(/const canReconcile = computed\(\(\) => \{[\s\S]*?\n\}\)/)?.[0] ?? ''
+
+    expect(block, 'blok canReconcile tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/if \(!raw\) return false/)
+    expect(block).not.toMatch(/> 0/)
   })
 
   it('mereset input dan catatan setiap kali modal dibuka', () => {

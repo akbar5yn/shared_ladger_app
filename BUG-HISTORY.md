@@ -41,6 +41,12 @@ Legenda status penjaga:
 | 15 | 2026-12-02 | Modal Tambah Akun menampilkan aplikasi yang sudah dihapus dari HP; melepas sambungan di Pengaturan mengubah isi modal | Modal dan Pengaturan membaca SATU sumber (pemetaan), sehingga dua urusan berbeda saling mengubah | Modal = `mapInstalledApps()` (cermin perangkat, `hasAccount` dari akun); Pengaturan = `catalogApps()` (status sambungan); pembuatan akun tidak lagi menulis pemetaan | **test** `lib/bankAppOptions` + `lib/notification-separation` |
 | 16 | 2026-12-02 | Akun yang sudah punya riwayat mustahil dihapus (server 400, tombol disabled) | Takut meninggalkan riwayat yatim, jadi akunnya diblokir total | `remove()` ikut menghapus transaksi dalam satu `$transaction`; tombol selalu aktif, konfirmasi menyebut jumlahnya | **test** backend `account.service.spec` (remove) + `components/EditAccountModal` |
 | 17 | 2026-12-02 | Saldo bank salah catat dan tidak bisa diperbaiki dari aplikasi | Endpoint `POST /accounts/:id/reconcile` sudah ada, tapi frontend tidak punya jalur memakainya | Input "Saldo seharusnya" + `Terapkan` di modal Kelola akun; selisih jadi transaksi `adjustment` | **test** `components/EditAccountModal` (perbarui saldo) |
+| 18 | 2026-12-02 | Header Beranda transparan saat kembali dari halaman lain, walau halaman sudah di-scroll | Header ada di LAYOUT (tak pernah remount), scroller `#main-slot` milik HALAMAN (node baru tiap route); listener menempel pada elemen yang sudah dilepas | `watch(route.fullPath)` → `nextTick` → `attach()` ulang | **test** `components/DashboardHeader` (setelah pindah halaman) |
+| 19 | 2026-12-02 | Tidak bisa set saldo akun ke 0, padahal akun memang bisa kosong | `canReconcile` memakai `value > 0`; `parseAmount('')` juga 0 jadi kolom "0" tidak bisa dibedakan dari kolom kosong | Cek ke kosongannya pada string aslinya, bukan hasilnya | **test** `components/EditAccountModal` (mengizinkan tujuan saldo0) |
+| 20 | 2026-12-02 | Aplikasi terpasang (Aladin) tidak muncul; harus uninstall–install ulang baru terdeteksi | `installed` diambil SETELAH pemetaan dalam `try` yang sama — permintaan pemetaan gagal = daftar tidak pernah disegarkan | `Promise.allSettled` untuk kedua sumber + pencarian langsung ke perangkat | **test** `lib/notification-sources` (deteksi aplikasi terpasang) |
+| 21 | 2026-12-02 | Kartu rekening di Beranda berbeda antara 1 bank dan 2 bank | `<dl v-if="accountCount > 1">` — dengan satu akun runtuh jadi satu kalimat, kehilangan angka "Bisa dipakai" | Kedua baris selalu tampil; hanya peringatan saldo minus yang bersyarat | **test** `components/BalanceCard` |
+| 22 | 2026-12-02 | "Buat akun lain" tidak bisa walau nama sudah diisi; UI membingungkan karena ada dua form | `createOne` menelan SEMUA error tanpa pesan lalu mengosongkan kolom nama; dua form sejajar dengan field identik | Satu form dua jalur + galat ditampilkan + `createOne` mengembalikan hasilnya | **test** `components/CreateAccountModal` |
+| 23 | 2026-12-02 | Ikon loading tombol tidak berputar | DUA `@keyframes spin`: milik `login_style.css` (hanya mengubah `--angle`) menang karena urutnya lebih akhir; ditambah `createOne` tidak pernah menyetel `isCreating` | Keyframes proyek diganti `angleSpin`; `createOne` kini menyetel `isCreating` | **test** `lib/styles` + `components/CreateAccountModal` |
 
 ---
 
@@ -200,6 +206,92 @@ dimock agar data staging tidak rusak):
 
 ---
 
+## Selesai: enam bug (2026-12-02)
+
+Enam laporan masuk sekaligus. Semuanya sudah diverifikasi di browser, kecuali
+deteksi aplikasi yang butuh perangkat.
+
+**1. Header transparan saat kembali ke Beranda**
+
+Header dipasang di LAYOUT, jadi tidak pernah remount sepanjang hidup aplikasi.
+Pane yang ia dengarkan (`<main id="main-slot">`) dimiliki HALAMAN dan menjadi
+node baru setiap ganti route. Listener tetap menempel pada elemen yang sudah
+dilepas dari DOM, jadi scroll halaman baru tidak mengubah apa pun.
+
+Diukur di browser (360×640): `#main-slot` `scrollHeight 1307 > clientHeight 512`
+— memang scroller-nya. Sesudah diperbaiki:
+
+| | sebelum | sesudah |
+| --- | --- | --- |
+| istirahat | transparan | transparan |
+| scroll | transparan (bug) | `rgb(247,244,238)` |
+| kembali + scroll | transparan (bug) | `rgb(247,244,238)` |
+
+**2. Saldo 0 tidak bisa diset**
+
+`canReconcile` memakai `value > 0`. Karena `parseAmount('')` juga menghasilkan
+0, kolom kosong dan kolom berisi "0" tidak bisa dibedakan lewat hasilnya.
+Diverifikasi pada akun bersaldo Rp 750.000: Terapkan aktif, dan hasilnya
+`Rp 0` + `Selisih Rp 750.000 dicatat sebagai penyesuaian saldo`.
+
+**3. Aplikasi terpasang tidak terdeteksi**
+
+`installed` diambil **setelah** pemetaan, di dalam blok `try` yang sama. Kalau
+permintaan pemetaan gagal, barisnya tidak pernah tercapai dan daftar tidak
+pernah disegarkan. Yang tampak "basi" adalah state tersimpan, bukan perangkatnya.
+
+Diperbaiki dua lapis: `Promise.allSettled` supaya kedua sumber independen, dan
+kolom **Cari aplikasi** yang menanya perangkat saat itu juga (debounce 250 ms),
+lalu menampilkan hasil yang belum ada di daftar utama.
+
+**4. Kartu rekening berbeda antara 1 dan 2 bank**
+
+`<dl v-if="accountCount > 1">` membuat kartu satu akun runtuh jadi satu kalimat
+dan kehilangan angka "Bisa dipakai". Kedua baris kini selalu tampil; satu-satunya
+cabang yang tersisa adalah peringatan saldo minus.
+
+**5. Dua form membingungkan + kegagalan ditelan**
+
+Tombolnya sebenarnya aktif walau saldo kosong — yang membuatnya "tidak bisa"
+adalah `createOne` yang menelan SEMUA error tanpa pesan lalu mengosongkan kolom
+nama: form tampak terbersihkan sehingga terlihat berhasil, dan karena satu-satunya
+kolom yang diisi user adalah nama, ia menyimpulkan kolom saldo itulah yang kurang.
+
+Sekarang satu form untuk dua jalur ("Akun lain" hanya membuka form yang sama
+tanpa nama terisi), dan kegagalan tampil sebagai galat di dalam form.
+
+**6. Ikon loading tidak berputar**
+
+Dua `@keyframes spin` di bundel yang sama:
+
+- Tailwind: `@keyframes spin { to { transform: rotate(1turn) } }`
+- `login_style.css`: `@keyframes spin` yang hanya mengubah variabel `--angle`
+
+Definisi kedua datang lebih akhir sehingga menang, dan `.animate-spin` lalu
+menjalankan animasi pada variabel yang tidak dipakai ikon. Diverifikasi di
+build production: sebelumnya 2 definisi, sesudahnya **tepat 1** (milik
+Tailwind), dan `.animate-spin{animation:var(--animate-spin)}` aktif.
+
+Ditemukan sekalian: `createOne` tidak pernah menyetel `isCreating`, sehingga
+tombol "Buat akun" tidak pernah masuk state loading sama sekali.
+
+**Bukti:** 142 test frontend (29 baru), `vue-tsc` + lint bersih, `bun run build`
+sukses. Di browser: spinner `i-lucide:loader-circle` dengan `animation: spin 1s`
+dan transform `matrix(0.9945, 0.1046, …)` — bukan identitas, jadi benar berputar.
+
+**Penjaga:**
+
+- [x] test: header memasang ulang listener saat route berubah
+- [x] test: `canReconcile` mengizinkan 0 tapi menolak kolom kosong
+- [x] test: `installed` tidak menunggu pemetaan; sinkron hanya saat sukses
+- [x] test: kartu selalu menampilkan Dilindungi + Bisa dipakai
+- [x] test: satu form, galat ditampilkan, `createOne` mengembalikan hasil
+- [x] test: tidak ada `@keyframes` proyek yang memakai nama milik Tailwind
+- [x] manual: keenam perilaku diverifikasi di browser
+- [ ] di perangkat: pencarian menemukan aplikasi yang deteksinya terlewat
+
+---
+
 ## Catatan untuk penulis berikutnya
 
 - Angka uang selalu integer rupiah, dan **saldo berasal dari server**.
@@ -214,3 +306,10 @@ dimock agar data staging tidak rusak):
 - Kalau perilaku berubah, tulis ulang test-nya dan tambahkan asersi NEGATIF
   (`not.toMatch(...)`) untuk aturan lama. Bug #16 lolos karena test-nya justru
   mengunci aturan yang salah.
+- Jangan pernah memberi `@keyframes` di CSS proyek nama yang dipakai Tailwind
+  (`spin`, `pulse`, `bounce`, `ping`). Keyframes terakhir menang, dan bug #23
+  lolos tepat karena itu — ikon loading tampak ada tapi diam.
+- Sebelum menyimpulkan "deteksinya basi", ukur dulu: `scrollHeight` vs
+  `clientHeight` elemen yang dicurigai. Bug #1 terlihat mustahil hanya karena
+  pengukuran saya memakai `querySelector('main-slot')` (selector TAG) padahal
+  yang dimaksud `#main-slot` (selector ID).

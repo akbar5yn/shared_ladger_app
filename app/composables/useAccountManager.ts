@@ -50,26 +50,43 @@ export const useAccountManager = () => {
     const isCreated = (name: string): boolean =>
         bankStore.accounts.some((a) => a.name.toLowerCase().includes(name.toLowerCase()))
 
+    /**
+     * Buat akun.
+     *
+     * Mengembalikan `true` bila akun benar-benar tersimpan. Kegagalan
+     * DILAPORKAN, bukan ditelan: sebelumnya semua error di-catch tanpa pesan
+     * sehingga form terlihat "bersih" padahal tidak ada apa pun yang terjadi,
+     * dan user mengira kolomnya belum diisi lengkap.
+     */
     const createOne = async (
         name: string,
         options: { openingBalance?: number; accountType?: TAccountType; ownerScope?: TOwnerScope } = {},
-    ) => {
+    ): Promise<boolean> => {
         // Jaga-jaga: di production nama sumber testing tidak boleh dibuat,
         // termasuk lewat input "Akun Lainnya".
         if (isProductionBuild && isTestBankName(name)) {
             notifyError('Sumber ini tidak tersedia di production', 'error')
-            return
+            return false
         }
 
+        // `isCreating` adalah satu-satunya sumber state loading untuk tombol
+        // "Buat akun". Tanpa ini tombolnya tidak pernah menampilkan spinner:
+        // permintaan berjalan tanpa ada tanda apa pun di layar.
+        isCreating.value = true
         try {
             await createAccount({
                 name,
                 ...options,
             })
-        } catch {
-            // abaikan kalau sudah ada / gagal, akan diverifikasi via refreshAccount
+            return true
+        } catch (e: unknown) {
+            const err = e as { data?: { message?: string }; message?: string }
+            console.error('Create account error', e)
+            notifyError(err?.data?.message ?? 'Gagal membuat akun', 'error')
+            return false
         } finally {
             await refreshAccount()
+            isCreating.value = false
         }
     }
 

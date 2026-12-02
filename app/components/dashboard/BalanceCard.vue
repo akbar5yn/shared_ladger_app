@@ -52,7 +52,16 @@
           <div class="account-split-spendable" :style="{ flexGrow: spendableShare }"/>
         </div>
 
-        <dl v-if="accountCount > 1" class="mt-3 flex flex-col gap-2">
+        <!--
+          Same two rows whether there is one account or several.
+
+          This used to collapse to a single sentence below one account, because
+          the two figures then repeated the total above. But the figures are not
+          the total: they are THIS account's split, which is exactly what the
+          card is for. Collapsing it also meant the card changed shape as accounts
+          were added, so the same screen read differently from day to day.
+        -->
+        <dl class="mt-3 flex flex-col gap-2">
           <div class="row">
             <dt class="row-label">Dilindungi di sini</dt>
             <dd class="row-value figure">{{ money(protectedHere) }}</dd>
@@ -62,10 +71,6 @@
             <dd class="row-value figure">{{ money(spendableHere) }}</dd>
           </div>
         </dl>
-
-        <p v-else-if="protectedHere > 0" class="mt-2 account-meta">
-          {{ money(protectedHere) }} di rekening ini dilindungi
-        </p>
 
         <p v-if="accountIsNegative" class="alert">
           Saldo rekening ini minus. Defisitnya tidak mengurangi uang di akun lain.
@@ -185,14 +190,6 @@ function onTouchEnd(e: TouchEvent) {
   line-height: 22px;
   color: var(--ink);
   margin-top: 2px;
-}
-
-.account-meta {
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 20px;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .bank-logo {

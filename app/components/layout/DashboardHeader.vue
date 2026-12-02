@@ -150,6 +150,25 @@ const attach = () => {
   syncNow()
 }
 
+const route = useRoute()
+
+/**
+ * Re-attach after every navigation.
+ *
+ * This header lives in the LAYOUT, so it never remounts. The pane it listens to
+ * is `<main id="main-slot">`, which belongs to the PAGE and is a brand new node
+ * after each route change. Without this the listeners stayed bound to a removed
+ * element: the header kept whatever state it had, so returning to Beranda left
+ * it transparent while the page was scrolled behind it.
+ */
+watch(
+  () => route.fullPath,
+  async () => {
+    await nextTick()
+    attach()
+  },
+)
+
 onMounted(() => {
   attach()
 

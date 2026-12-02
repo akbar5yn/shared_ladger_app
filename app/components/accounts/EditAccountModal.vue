@@ -202,11 +202,18 @@ const hasHistory = computed(() => transactionCount.value > 0)
 
 const canSave = computed(() => name.value.trim().length > 0)
 
-// Perlu angka valid dan berbeda dari saldo sekarang; kalau sama, server
-// memang tidak akan mencatat apa pun.
+/**
+ * Boleh diterapkan bila kolomnya terisi dan angkanya berbeda dari saldo
+ * sekarang.
+ *
+ * Nol SAH sebagai tujuan — akun memang bisa kosong. Karena `parseAmount('')`
+ * juga menghasilkan 0, kolom kosong harus dibedakan dari kolom berisi "0"
+ * lewat string aslinya, bukan lewat hasilnya.
+ */
 const canReconcile = computed(() => {
-  const value = parseAmount(targetBalance.value)
-  return value > 0 && value !== account.value?.balance
+  const raw = targetBalance.value.trim()
+  if (!raw) return false
+  return parseAmount(raw) !== account.value?.balance
 })
 
 /** Buka modal untuk satu akun, dengan nilai saat ini sebagai titik awal. */
