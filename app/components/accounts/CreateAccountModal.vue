@@ -42,54 +42,50 @@
 
                 <div class="flex flex-col gap-4">
                     <p class="text-xs leading-relaxed" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-                        Daftar ini mengikuti aplikasi bank yang terpasang di perangkat
-                        dan yang didukung Ledger.
+                        Daftar ini mengikuti aplikasi bank yang terpasang di perangkat.
                     </p>
 
                     <!--
-                      SATU daftar aplikasi, bukan "daftar bank" + "pilih aplikasi"
-                      terpisah.
+                      Daftar ini adalah CERMIN APLIKASI TERPASANG di perangkat.
+                      Kalau aplikasi banknya dihapus dari HP, barisnya hilang dari
+                      sini.
 
-                      Tiap baris adalah APLIKASI (bukan bank), karena satu bank
-                      bisa punya beberapa aplikasi — BCA mobile dan Blu by BCA
-                      Digital adalah rekening berbeda.
-
-                      Statusnya satu sumbu: sudah tertaut atau belum. Sebelumnya
-                      ada tiga label bercampur (Terpasang / Sudah ada / Buat)
-                      yang mencampur fakta perangkat dengan fakta data.
+                      Statusnya hanya satu: apakah akun Ledger untuk aplikasi ini
+                      sudah dibuat. Menyambungkan notifikasi adalah urusan
+                      Pengaturan, dan TIDAK mengubah daftar ini — supaya melepas
+                      sambungan tidak membuat akun hilang dari modal.
                     -->
-                    <ul class="flex flex-col gap-2">
+                    <ul v-if="options.length" class="flex flex-col gap-2">
                         <li v-for="app in options" :key="app.packageName">
-                            <div class="app-row" :class="{ 'is-linked': app.linked }">
-                                <span class="app-mark" :class="{ 'is-on': app.linked }">
-                                    <UIcon :name="app.linked ? 'i-heroicons-check' : 'i-heroicons-device-phone-mobile'" class="text-[16px]" />
+                            <div class="app-row" :class="{ 'is-linked': app.hasAccount }">
+                                <span class="app-mark" :class="{ 'is-on': app.hasAccount }">
+                                    <UIcon :name="app.hasAccount ? 'i-heroicons-check' : 'i-heroicons-device-phone-mobile'" class="text-[16px]" />
                                 </span>
 
                                 <span class="app-body">
                                     <span class="app-name">{{ app.label }}</span>
                                     <span class="app-meta">
-                                        <template v-if="app.linked">Tertaut ke {{ app.accountName }}</template>
-                                        <template v-else>{{ app.packageName }}</template>
+                                        {{ app.hasAccount ? app.accountName : app.packageName }}
                                     </span>
                                 </span>
 
-                                <!--
-                                  Aksi tunggal per baris. Tertaut = ceklis, tidak
-                                  ada tombol. Belum tertaut = tombol Tautkan yang
-                                  membuka form pembuatan akun.
-                                -->
-                                <span v-if="app.linked" class="app-done">Tertaut</span>
+                                <span v-if="app.hasAccount" class="app-done">Sudah ada</span>
                                 <button
                                     v-else
                                     type="button"
                                     class="app-link press"
                                     :disabled="isCreating"
                                     @click="startCreate(app)">
-                                    Tautkan
+                                    Buat akun
                                 </button>
                             </div>
                         </li>
                     </ul>
+
+                    <p v-else class="text-xs leading-relaxed" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+                        Tidak ada aplikasi bank yang terdeteksi di perangkat ini.
+                        Tambahkan akun lewat kolom di bawah.
+                    </p>
 
                     <!--
                       Form pembuatan: muncul setelah aplikasi dipilih, dengan nama
@@ -180,16 +176,16 @@ const customOpeningBalance = ref('')
 /** Aplikasi yang sedang dibuatkan akun. */
 const draft = ref<{ app: IBankAppOption; name: string; openingBalance: string } | null>(null)
 
-const { refresh: refreshSources, appOptions, setMapping } = useNotificationSources()
+const { refresh: refreshSources, installedApps } = useNotificationSources()
 
 /**
- * Daftar aplikasi untuk ditampilkan.
+ * Daftar aplikasi yang ditampilkan = aplikasi TERPASANG di perangkat.
  *
- * `appOptions` menggabungkan aplikasi terpasang dengan yang didukung, lalu
- * menandai mana yang sudah punya akun. `hasAccount` inilah yang membuat baris
- * tidak bisa ditekan dua kali.
+ * `hasAccount` hanya menandai akunnya sudah dibuat atau belum. Penyambungan
+ * notifikasi tidak ikut menentukan isi daftar, jadi melepas sambungan di
+ * Pengaturan tidak membuat baris/akun hilang dari sini.
  */
-const options = computed(() => appOptions(bankStore.accounts ?? []))
+const options = computed(() => installedApps(bankStore.accounts ?? []))
 
 watch(isOpen, (open) => {
     if (!open) return
@@ -225,11 +221,12 @@ const startCreate = (app: IBankAppOption) => {
 }
 
 /**
- * Buat akun untuk aplikasi yang dipilih, lalu petakan aplikasinya sekaligus.
+ * Buat akun untuk aplikasi yang dipilih.
  *
- * Pemetaan butuh id akun, jadi harus setelah createOne selesai. Kalau pemetaan
- * gagal, akun sudah terlanjur jadi — user diberi tahu, bukan dibiarkan
- * mengira semuanya berhasil.
+ * TIDAK menyambungkan notifikasi. Penyambungan adalah urusan halaman
+ * Pengaturan, dan memisahkannya penting: kalau pembuatan akun ikut menulis
+ * pemetaan, melepas sambungan di Pengaturan akan membuat daftar ini berubah —
+ * padahal akunnya masih ada.
  */
 const confirmCreate = async () => {
     if (!draft.value) return
@@ -238,27 +235,12 @@ const confirmCreate = async () => {
     if (!name) return
 
     const balance = parseAmount(draft.value.openingBalance)
-    const packageName = draft.value.app.packageName
 
     await accountManager.createOne(name, {
         openingBalance: balance > 0 ? balance : undefined,
     })
 
-    const created = bankStore.accounts.find(
-        (a) => a.name.toLowerCase() === name.toLowerCase(),
-    )
-
     draft.value = null
-
-    if (created) {
-        try {
-            await setMapping(packageName, created.id)
-        } catch (e) {
-            console.error('Gagal memetakan aplikasi', e)
-        }
-    }
-
-    await refreshSources()
 }
 
 const createCustom = async () => {

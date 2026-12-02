@@ -13,7 +13,7 @@ import {
   sourceBank,
   sourceLabel,
 } from '../../constant/package.helper'
-import type { IBankAppOption } from './bankAppOptions'
+import { mapInstalledApps, type IBankAppOption } from './bankAppOptions'
 
 /** Satu baris pilihan aplikasi di form tambah akun. */
 export interface ISourceOption {
@@ -111,44 +111,53 @@ export const useNotificationSources = () => {
     })
   }
 
-  const accountFor = (sourcePkg: string) =>
-    mappings.value.find((m) => m.sourcePkg === sourcePkg)?.account ?? null
+  /**
+   * Aplikasi bank yang TERPASANG di perangkat.
+   *
+   * Inilah isi modal Tambah Akun: daftarnya cermin aplikasi yang ada di HP.
+   * Kalau BCA dihapus, barisnya hilang. Pemetaan notifikasi TIDAK menentukan
+   * isi daftar ini — `hasAccount` hanya menandai apakah akunnya sudah dibuat.
+   *
+   * Sebelumnya daftar ini diambil dari katalog package, sehingga aplikasi yang
+   * sudah dihapus tetap muncul.
+   */
+  const installedApps = (accounts: { id: string; name: string }[]): IBankAppOption[] =>
+    mapInstalledApps(
+      installed.value,
+      mappings.value,
+      accounts,
+      sourceLabel,
+      sourceBank,
+    )
 
   /**
-   * Daftar aplikasi bank untuk dijadikan akun.
+   * Semua aplikasi yang DIDUKUNG, dari katalog.
    *
-   * Satu daftar, bukan dua: aplikasi terpasang dan aplikasi yang didukung
-   * tetapi tidak terpasang digabung, dengan label dari perangkat bila ada.
-   *
-   * `linked` dihitung dari PEMETAAN, bukan kemiripan nama. Sebelumnya status
-   * "Sudah ada" ditebak dari nama akun, sehingga akun "BNI" tidak cocok dengan
-   * label "BNI (Wondr)" dan tetap tampil "Buat" padahal sudah tertaut.
+   * Dipakai halaman Pengaturan: di sana yang relevan adalah aplikasi mana yang
+   * tersambung ke notifikasi, bukan mana yang terpasang di HP ini. Notifikasi
+   * bisa datang dari perangkat lain, jadi katalognya tetap lengkap.
    */
-  const appOptions = (accounts: { id: string; name: string }[]): IBankAppOption[] => {
-    const installedMap = new Map(installed.value.map((a) => [a.packageName, a]))
-    const accountById = new Map(accounts.map((a) => [a.id, a]))
-
+  const catalogApps = (): IBankAppOption[] => {
     return ALLOWED_PACKAGES.map((pkg) => {
-      const device = installedMap.get(pkg)
-      const label = device?.label ?? sourceLabel(pkg)
       const mapping = mappings.value.find((m) => m.sourcePkg === pkg)
-      const linkedAccount = mapping ? accountById.get(mapping.accountId) ?? null : null
+      const device = installed.value.find((a) => a.packageName === pkg)
 
       return {
         packageName: pkg,
-        label,
+        label: device?.label ?? sourceLabel(pkg),
         installed: !!device,
         mappedTo: mapping?.account?.name ?? null,
-        // Aplikasi yang menunjuk akun LAIN tidak bisa ditautkan ulang di sini;
-        // memindahkannya diam-diam akan membajak akun yang sudah benar.
-        conflict: !!linkedAccount,
+        conflict: false,
         bank: sourceBank(pkg) ?? '',
-        linked: !!linkedAccount,
-        accountName: linkedAccount?.name ?? null,
-        installedOnDevice: !!device,
+        hasAccount: !!mapping,
+        accountName: mapping?.account?.name ?? null,
+        connectedTo: mapping?.account?.name ?? null,
       }
     })
   }
+
+  const accountFor = (sourcePkg: string) =>
+    mappings.value.find((m) => m.sourcePkg === sourcePkg)?.account ?? null
 
   /**
    * Tautkan satu aplikasi ke satu akun.
@@ -193,7 +202,8 @@ export const useNotificationSources = () => {
     canDetectInstalled,
     refresh,
     optionsFor,
-    appOptions,
+    installedApps,
+    catalogApps,
     accountFor,
     link,
     unlink,

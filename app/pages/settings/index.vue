@@ -43,13 +43,13 @@ class="text-sm font-medium"
         </div>
       </section>
 
-      <!-- ============ 2. Sumber yang sudah tertaut ============
-           Hanya yang tertaut yang ditampilkan.
+      <!-- ============ 2. Sumber notifikasi ============
+           SATU bagian untuk semua aplikasi yang didukung, dengan status
+           sambungan di kanan.
 
-           Badge "Aktif" sebelumnya menyesatkan: nilainya `captureAvailable`,
-           yaitu "perangkat ini bisa menangkap notifikasi" — sama untuk SEMUA
-           baris, termasuk yang belum ditautkan. Jadi BNI tampak "Aktif"
-           padahal belum tentu meneruskan apa pun. -->
+           Bagian "Pemetaan ke Akun" dan "Kelola tautan" dihapus: menyambungkan
+           dan melepaskan dilakukan langsung di baris ini, jadi hanya ada satu
+           tempat yang bisa berbeda. -->
       <section class="flex flex-col gap-2">
         <p
 class="text-sm font-medium"
@@ -57,63 +57,53 @@ class="text-sm font-medium"
           Sumber notifikasi
         </p>
 
-        <p v-if="!linkedSources.length" class="text-[11px]" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Belum ada aplikasi yang ditautkan. Tautkan dari tombol Tambah di halaman Akun.
+        <p v-if="!bankStore.accounts.length" class="text-[11px]" :class="ui.isDark ? 'text-amber-300/70' : 'text-amber-700'">
+          Belum ada akun. Buat akun dulu agar notifikasi bisa diteruskan.
         </p>
 
         <ul v-else class="flex flex-col gap-1.5">
           <li
-            v-for="src in linkedSources" :key="src.pkg"
-            class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
-            :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-            <div class="min-w-0">
-              <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ src.label }}
-              </p>
-              <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ src.accountName ? `Diteruskan ke ${src.accountName}` : 'Belum ada akun tujuan' }}
-              </p>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <!-- ============ 3. Lepas tautan ============
-           Pengaturan pemetaan yang dulu terpisah DIHAPUS.
-
-           Alasannya: menautkan aplikasi kini terjadi sekaligus saat akun dibuat
-           (satu aksi "Tautkan"), sehingga akun tujuan selalu pasti. Menyediakan
-           pemetaan manual di sini hanya membuat dua tempat yang bisa berbeda —
-           persis kebingungan "BNI aktif di sini tapi 'Buat' di modal Tambah".
-
-           Yang tersisa hanya jalan keluar: melepas tautan. -->
-      <section v-if="linkedSources.length" class="flex flex-col gap-2">
-        <p
-class="text-sm font-medium"
-          :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Kelola tautan
-        </p>
-
-        <ul class="flex flex-col gap-1.5">
-          <li
-            v-for="src in linkedSources" :key="src.pkg"
+            v-for="app in sources" :key="app.packageName"
             class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
             :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
             <div class="min-w-0">
               <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ src.label }}
+                {{ app.label }}
               </p>
               <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ src.accountName ?? 'Belum ada akun tujuan' }}
+                {{ app.connectedTo ? `Tersambung ke ${app.connectedTo}` : 'Belum tersambung' }}
               </p>
             </div>
 
-            <button
-              type="button"
-              class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition shrink-0"
-              @click="clearMapping(src.pkg)">
-              Lepas
-            </button>
+            <!--
+              Status di kanan, satu sumbu: tersambung atau belum. Tersambung =
+              ceklis + Lepaskan. Belum = tombol Sambungkan yang membuka picker
+              akun.
+            -->
+            <div class="flex items-center gap-2 shrink-0">
+              <span
+                v-if="app.connectedTo"
+                class="flex items-center gap-1 text-[11px] font-medium text-emerald-500">
+                <UIcon name="i-heroicons-check-circle" class="text-sm" />
+                Tersambung
+              </span>
+
+              <button
+                v-if="app.connectedTo"
+                type="button"
+                class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
+                @click="askDisconnect(app)">
+                Lepaskan
+              </button>
+              <button
+                v-else
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
+                :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
+                @click="askConnect(app)">
+                Sambungkan
+              </button>
+            </div>
           </li>
         </ul>
       </section>
@@ -187,19 +177,20 @@ import PageHeader from '~/components/layout/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotificationSources } from '~/composables/useNotificationSources'
 import { useNotifier } from '~/composables/useNotifier'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'
 import { transactionService } from '~/services/transaction.service'
-import { sourceLabel } from '../../../constant/package.helper'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
 const ui = useUIStore()
 const bankStore = useBankStore()
 const { handleLogout } = useDrawerActions()
+const { openContext } = useDrawerContext()
 const { notifySuccess, notifyError } = useNotifier()
-const { refresh, removeMapping, mappings, appOptions } = useNotificationSources()
+const { refresh, link, unlink, catalogApps } = useNotificationSources()
 
 onMounted(async () => {
   if (!bankStore.accounts.length) {
@@ -213,25 +204,48 @@ onMounted(async () => {
   await refresh()
 })
 
-// Pemilihan akun manual dihapus bersama bagian "Pemetaan ke Akun": penautan
-// kini terjadi sekali saat akun dibuat, jadi tidak ada dua tempat yang bisa
-// berbeda. Yang tersisa hanya melepas tautan.
+/**
+ * Sambungkan satu aplikasi ke sebuah akun.
+ *
+ * Membuka picker akun di drawer, lalu menyimpan pemetaannya. Ini SATU-SATUNYA
+ * tempat menyambungkan — modal Tambah Akun tidak lagi menulis pemetaan, supaya
+ * melepaskan sambungan di sini tidak mengubah daftar di modal.
+ */
+const askConnect = (app: { packageName: string; label: string }) => {
+  openContext('account-picker', {
+    full: true,
+    payload: { pickerFor: 'settings-mapping' },
+    onPick: async (accountId) => {
+      try {
+        await link(app.packageName, accountId)
+        notifySuccess(`Notifikasi ${app.label} tersambung`, 'success')
+      } catch {
+        notifyError('Gagal menyambungkan notifikasi', 'error')
+      }
+    },
+  })
+}
 
-const clearMapping = (sourcePkg: string) => {
+/**
+ * Lepaskan sambungan.
+ *
+ * Hanya menghapus PEMETAAN notifikasi. Akun Ledger tidak disentuh, dan daftar
+ * di modal Tambah Akun tidak berubah — akunnya tetap ada di sana.
+ */
+const askDisconnect = (app: { packageName: string; label: string }) => {
   ui.openConfirmModal({
-    title: 'Hapus pemetaan?',
-    description:
-      'Notifikasi dari sumber ini tidak lagi otomatis diarahkan ke akun tersebut.',
-    confirmText: 'Hapus',
+    title: 'Lepaskan sambungan?',
+    description: `Notifikasi dari ${app.label} berhenti diteruskan ke akunnya. Akun dan riwayatnya tidak terhapus.`,
+    confirmText: 'Lepaskan',
     cancelText: 'Batal',
     variant: 'danger',
-    icon: 'i-heroicons-exclamation-triangle',
+    icon: 'i-heroicons-link-slash',
     onConfirm: async () => {
       try {
-        await removeMapping(sourcePkg)
-        notifySuccess('Pemetaan dihapus', 'success')
+        await unlink(app.packageName)
+        notifySuccess('Sambungan dilepas', 'success')
       } catch {
-        notifyError('Gagal menghapus pemetaan', 'error')
+        notifyError('Gagal melepas sambungan', 'error')
       }
     },
   })
@@ -245,33 +259,14 @@ const captureAvailable = computed(() => {
 })
 
 /**
- * Sumber notifikasi yang SUDAH DITAUTKAN.
+ * Baris sumber notifikasi: SEMUA aplikasi yang didukung, masing-masing dengan
+ * status sambungannya.
  *
- * Daftar ini berasal dari pemetaan server, bukan dari konstanta klien. Itulah
- * bedanya dengan versi lama yang menampilkan semua bank dan memberi badge
- * "Aktif" — badge itu sebenarnya hanya berarti "perangkat bisa menangkap",
- * sama untuk semua baris, sehingga BNI tampak aktif padahal belum tertaut.
- *
- * Label aplikasi diambil dari daftar yang didukung; package yang tidak dikenal
- * (ditautkan manual) tetap ditampilkan apa adanya supaya tidak hilang diam-diam.
+ * Memakai katalog, bukan daftar aplikasi terpasang: notifikasi bisa datang dari
+ * perangkat lain, jadi yang relevan di sini adalah "apakah sumber ini
+ * tersambung", bukan "apakah aplikasinya ada di HP ini".
  */
-const linkedSources = computed(() => {
-  const catalog = appOptions(bankStore.accounts ?? [])
-
-  return mappings.value.map((m) => {
-    const known = catalog.find((c) => c.packageName === m.sourcePkg)
-    return {
-      pkg: m.sourcePkg,
-      label: known?.label ?? sourceLabel(m.sourcePkg),
-      accountName: m.account?.name ?? null,
-    }
-  })
-})
-
-// Peringatan "sumber belum dipetakan" ikut dihapus: sumber yang ditampilkan di
-// sini sudah PASTI tertaut, jadi tidak ada lagi sumber "belum dipetakan" yang
-// perlu diperingatkan. Daftar aplikasi yang bisa ditautkan ada di modal Tambah
-// Akun, tempat tindakannya berada.
+const sources = computed(() => catalogApps())
 </script>
 
 <style scoped>

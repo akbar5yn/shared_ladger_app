@@ -38,6 +38,7 @@ Legenda status penjaga:
 | 12 | 2026-12-02 | Build gagal walau test hijau | Typecheck root tidak menyertakan file test | Pakai `.nuxt/tsconfig.json` + `bun run build` | **test** dijalankan lewat build |
 | 13 | 2026-12-02 | Modal Tambah Akun menampilkan tiga label bercampur (Terpasang/Sudah ada/Buat); BNI "Aktif" di Pengaturan tapi "Buat" di modal | Status ditebak dari KEMIRIPAN NAMA akun, bukan dari pemetaan; badge "Aktif" hanya berarti "perangkat bisa menangkap" | Status satu sumbu (tertaut/belum) dari pemetaan; badge menyesatkan dihapus | **test** `lib/notification-allowlist` + `components/…` |
 | 14 | 2026-12-02 | "Tautkan aplikasi apa pun" tidak mungkin berfungsi | Daftar izin hardcode di TIGA tempat, dua di antaranya membuang notifikasi sebelum server | Daftar izin per user di server, ditulis ke storage perangkat | **test** `lib/notification-allowlist` (14 test) |
+| 15 | 2026-12-02 | Modal Tambah Akun menampilkan aplikasi yang sudah dihapus dari HP; melepas sambungan di Pengaturan mengubah isi modal | Modal dan Pengaturan membaca SATU sumber (pemetaan), sehingga dua urusan berbeda saling mengubah | Modal = `mapInstalledApps()` (cermin perangkat, `hasAccount` dari akun); Pengaturan = `catalogApps()` (status sambungan); pembuatan akun tidak lagi menulis pemetaan | **test** `lib/bankAppOptions` + `lib/notification-separation` |
 
 ---
 
@@ -71,6 +72,59 @@ dengan menyuntikkan kembali hardcode → test gagal, lalu dipulihkan → lulus.
 - [x] manual: modal menampilkan satu aksi per baris (diverifikasi di browser)
 - [x] manual: Pengaturan hanya menampilkan yang tertaut
 - [ ] manual di perangkat: tautkan aplikasi → notifikasi masuk ke akun yang benar
+
+---
+
+## Selesai: dua urusan, dua sumber data (2026-12-02)
+
+**Gejala yang dilaporkan:** modal Tambah Akun tetap menampilkan aplikasi yang
+sudah dihapus dari HP ("gua baru hapus BCA, harusnya di listing modal nggak
+ada"). Terpisah lagi: melepas sambungan notifikasi di Pengaturan membuat daftar
+di modal ikut berubah, padahal akunnya masih ada ("nggak bakal nyentuh state
+yang ada di modal").
+
+**Akar masalah:** modal dan Pengaturan sama-sama membaca PEMETAAN. Padahal itu
+dua hal berbeda — modal menjawab *"apakah akunnya sudah dibuat?"*, Pengaturan
+menjawab *"apakah notifikasinya tersambung?"* — dan keduanya ternyata
+bergantung pada data yang sama.
+
+**Yang dikerjakan:**
+
+| Tempat | Sumber data | Menjawab |
+| --- | --- | --- |
+| Modal Tambah Akun | `mapInstalledApps()` — daftar dari perangkat | Apakah akun sudah dibuat? |
+| Pengaturan | `catalogApps()` — katalog yang didukung | Apakah notifikasi tersambung? |
+
+Dua perubahan pendukung yang membuat pemisahan ini benar-benar berlaku:
+
+- `confirmCreate()` **tidak lagi memanggil `setMapping()`**. Kalau pembuatan akun
+  ikut menulis pemetaan, melepas sambungan akan mengubah daftar modal.
+- `askConnect()` di Pengaturan membuka drawer pemilih akun (`account-picker`,
+  `pickerFor: 'settings-mapping'`), dan `askDisconnect()` hanya memanggil
+  `unlink()` — tidak pernah menyentuh akun.
+
+**Bukti:** 107 test frontend lulus, `vue-tsc -p .nuxt/tsconfig.json` bersih, lint
+bersih, `bun run build` sukses. Di browser (staging + endpoint pemetaan dimock):
+
+- Sebelum: `Blu by BCA Digital | Belum tersambung | Sambungkan`
+- Klik Sambungkan → drawer **"Pilih Akun"** terbuka, 3 akun tampil
+- Pilih akun → PUT `{sourcePkg:'com.bcadigital.blu', accountId:'cmx47emyg000801mruveox2dh'}`
+- Sesudah: `Blu by BCA Digital | Tersambung ke akun | Tersambung | Lepaskan`
+- Klik Lepaskan → `Blu by BCA Digital | Belum tersambung | Sambungkan`
+- Sepanjang itu, baris **Bank Aladin tidak berubah sama sekali**
+
+**Penjaga:**
+
+- [x] test: `mapInstalledApps()` hanya memakai apa yang dilaporkan perangkat
+- [x] test: `mapInstalledApps()` mengosongkan daftar bila perangkat kosong
+- [x] test: melepas sambungan tidak mengubah `hasAccount` / `accountName`
+- [x] test: modal tidak memanggil `setMapping()`/`link()`
+- [x] test: modal tidak memakai `catalogApps()`/`ALLOWED_PACKAGES`
+- [x] test: Pengaturan punya `askConnect` + `askDisconnect`, dan `unlink()` saja
+- [x] test: bagian "Pemetaan ke Akun" / "Kelola tautan" tidak ada lagi
+- [x] manual: alur Sambungkan → pilih akun → status berubah (diverifikasi)
+- [x] manual: alur Lepaskan → status kembali, akun lain tidak tersentuh
+- [ ] manual di perangkat: daftar modal hanya aplikasi terpasang (butuh APK)
 
 ---
 
