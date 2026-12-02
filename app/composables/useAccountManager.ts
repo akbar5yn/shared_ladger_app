@@ -73,15 +73,22 @@ export const useAccountManager = () => {
         }
     }
 
-    // Rekonsiliasi saldo akun: server mencatat selisih sebagai adjustment.
+    /**
+     * Rekonsiliasi saldo akun: server mencatat selisih sebagai adjustment.
+     *
+     * Mengembalikan `delta` yang tercatat (0 bila saldo sudah cocok) atau
+     * `null` bila gagal, supaya UI bisa menyebut apa yang berubah.
+     */
     const reconcile = async (accountId: string, actualBalance: number, note?: string) => {
         isCreating.value = true
         try {
-            await transactionService().reconcileAccount(accountId, actualBalance, note)
+            const res = await transactionService().reconcileAccount(accountId, actualBalance, note)
             await refreshAccount()
+            return res?.delta ?? 0
         } catch (e) {
             console.error('Reconcile error', e)
             notifyError('Gagal menyesuaikan saldo', 'error')
+            return null
         } finally {
             isCreating.value = false
         }
@@ -152,11 +159,11 @@ export const useAccountManager = () => {
     }
 
     /**
-     * Hapus akun kosong.
+     * Hapus akun BESERTA riwayatnya.
      *
-     * Server menolak bila akun punya transaksi (400). Penolakan itu bukan
-     * kegagalan tak terduga, jadi pesannya diteruskan apa adanya agar user
-     * tahu harus menonaktifkan, bukan menekan tombol lagi.
+     * Server ikut menghapus transaksi akun ini. Karena itu pemanggil wajib
+     * menampilkan dialog konfirmasi yang menyebut JUMLAH transaksinya dulu —
+     * angka itu diambil dari `transactionCount` akun.
      */
     const removeAccount = async (accountId: string) => {
         isCreating.value = true
@@ -167,11 +174,7 @@ export const useAccountManager = () => {
         } catch (e: unknown) {
             const err = e as { data?: { message?: string }; message?: string }
             console.error('Delete account error', e)
-            notifyError(
-                err?.data?.message ??
-                    'Gagal menghapus akun. Bila akun sudah punya transaksi, nonaktifkan saja.',
-                'error',
-            )
+            notifyError(err?.data?.message ?? 'Gagal menghapus akun', 'error')
             return false
         } finally {
             isCreating.value = false

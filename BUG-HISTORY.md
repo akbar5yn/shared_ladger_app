@@ -39,6 +39,8 @@ Legenda status penjaga:
 | 13 | 2026-12-02 | Modal Tambah Akun menampilkan tiga label bercampur (Terpasang/Sudah ada/Buat); BNI "Aktif" di Pengaturan tapi "Buat" di modal | Status ditebak dari KEMIRIPAN NAMA akun, bukan dari pemetaan; badge "Aktif" hanya berarti "perangkat bisa menangkap" | Status satu sumbu (tertaut/belum) dari pemetaan; badge menyesatkan dihapus | **test** `lib/notification-allowlist` + `components/…` |
 | 14 | 2026-12-02 | "Tautkan aplikasi apa pun" tidak mungkin berfungsi | Daftar izin hardcode di TIGA tempat, dua di antaranya membuang notifikasi sebelum server | Daftar izin per user di server, ditulis ke storage perangkat | **test** `lib/notification-allowlist` (14 test) |
 | 15 | 2026-12-02 | Modal Tambah Akun menampilkan aplikasi yang sudah dihapus dari HP; melepas sambungan di Pengaturan mengubah isi modal | Modal dan Pengaturan membaca SATU sumber (pemetaan), sehingga dua urusan berbeda saling mengubah | Modal = `mapInstalledApps()` (cermin perangkat, `hasAccount` dari akun); Pengaturan = `catalogApps()` (status sambungan); pembuatan akun tidak lagi menulis pemetaan | **test** `lib/bankAppOptions` + `lib/notification-separation` |
+| 16 | 2026-12-02 | Akun yang sudah punya riwayat mustahil dihapus (server 400, tombol disabled) | Takut meninggalkan riwayat yatim, jadi akunnya diblokir total | `remove()` ikut menghapus transaksi dalam satu `$transaction`; tombol selalu aktif, konfirmasi menyebut jumlahnya | **test** backend `account.service.spec` (remove) + `components/EditAccountModal` |
+| 17 | 2026-12-02 | Saldo bank salah catat dan tidak bisa diperbaiki dari aplikasi | Endpoint `POST /accounts/:id/reconcile` sudah ada, tapi frontend tidak punya jalur memakainya | Input "Saldo seharusnya" + `Terapkan` di modal Kelola akun; selisih jadi transaksi `adjustment` | **test** `components/EditAccountModal` (perbarui saldo) |
 
 ---
 
@@ -128,6 +130,76 @@ bersih, `bun run build` sukses. Di browser (staging + endpoint pemetaan dimock):
 
 ---
 
+## Selesai: akun bisa dihapus berriwayat, dan saldo bisa diperbaiki (2026-12-02)
+
+**Dua laporan:** "tolong bisa tetep di hapus bank yang udah ke daftar dan punya
+riwayat" dan "tolong bisa dong bikinin update saldo banknya karena kalo saldonya
+jadi gk sesuai dan salah catat gk bisa di update".
+
+**1. Hapus akun beserta riwayatnya**
+
+Sebelumnya diblokir di dua lapis: server melempar `400`, dan tombolnya disabled
+dengan teks "Hapus tidak tersedia (punya riwayat)". Alasan aslinya benar —
+`Transaction.accountId` opsional tanpa `onDelete`, jadi menghapus akun saja
+meninggalkan riwayat yatim.
+
+Keputusan: **transaksinya ikut dihapus.** Implementasinya:
+
+| Lapis | Sebelum | Sesudah |
+| --- | --- | --- |
+| Server | `400` bila `transactionCount > 0` | `$transaction`: `deleteMany` transaksi (asal + tujuan transfer) lalu hapus akun |
+| `findAll` | `_count.transactions` saja | `_count.transactions + _count.incomingTransfers` |
+| Tombol | disabled bila berriwayat | selalu aktif |
+| Konfirmasi | "belum punya transaksi" | "beserta **27** transaksi" |
+
+Angka di dialog konfirmasi wajib akurat, karena itu satu-satunya peringatan sebelum
+data hilang permanen. `_count.transactions` hanya menghitung relasi `transactions`
+(akun sebagai asal), sehingga transfer masuk tidak terhitung — karena itu
+`incomingTransfers` ikut dipakai.
+
+**2. Perbarui saldo**
+
+Endpoint `POST /accounts/:id/reconcile` **sudah ada** sejak awal dan sudah benar:
+selisih dicatat sebagai transaksi `adjustment`, bukan income/expense (requirement
+§03). Yang belum ada hanya jalur di UI, jadi `reconcile()` di composable tidak
+pernah dipanggil siapa pun.
+
+Ditambahkan di modal Kelola akun: input "Saldo seharusnya" + tombol `Terapkan`.
+Saldo tetap tidak ditulis langsung — server yang menghitung — supaya angkanya
+tidak mungkin menyimpang dari ledger.
+
+**Penjaga yang berubah (bukan dihapus):** `EditAccountModal.test.ts` sebelumnya
+mengunci aturan LAMA (`isDeletable`, `:disabled="!isDeletable"`). Test-nya
+ditulis ulang untuk mengunci aturan BARU, termasuk asersi negatif
+`not.toMatch(/isDeletable/)` supaya gerbang itu tidak kembali diam-diam.
+
+**Bukti:** 404 test backend (6 baru), 113 test frontend, `vue-tsc` + lint bersih,
+`bun run build` dan `yarn build` sukses. Di browser (endpoint hapus & rekonsiliasi
+dimock agar data staging tidak rusak):
+
+- Baris peringatan: `Menghapus akun ini ikut menghapus 27 transaksi beserta riwayatnya.`
+- Tombol `Hapus akun ini` → `disabled: false`
+- Dialog: `Akun "Aladin" beserta 27 transaksi akan dihapus permanen. Tidak bisa dibatalkan.`
+- DELETE terpanggil: `DELETE /accounts/cmx47aufl000101mrt53mkwum`
+- Isi `9999999` → `Terapkan` aktif → `POST {actualBalance: 9999999}` →
+  `Selisih Rp 91.765 dicatat sebagai penyesuaian saldo.`
+
+**Penjaga:**
+
+- [x] test: `remove()` memanggil `deleteMany` dengan filter asal + tujuan transfer
+- [x] test: transaksi dan akun dihapus dalam SATU `$transaction`
+- [x] test: `transactionCount` menjumlahkan transfer masuk
+- [x] test: tombol hapus tidak lagi punya gerbang `isDeletable`
+- [x] test: konfirmasi menyebut jumlah transaksi
+- [x] test: modal memakai `reconcile`, bukan menulis `openingBalance`
+- [x] test: `reconcileAccount` membuka envelope (`unwrap<{ delta }`)
+- [x] manual: alur hapus penuh sampai DELETE terpanggil (diverifikasi)
+- [x] manual: alur saldo → catatan penyesuaian muncul (diverifikasi)
+- [ ] di perangkat setelah deploy: hapus akun bertransaksi benar-benar ikut
+      menghapus riwayatnya (butuh backend `7d4af36`+ ter-deploy)
+
+---
+
 ## Catatan untuk penulis berikutnya
 
 - Angka uang selalu integer rupiah, dan **saldo berasal dari server**.
@@ -135,3 +207,10 @@ bersih, `bun run build` sukses. Di browser (staging + endpoint pemetaan dimock):
 - Satu bank bisa punya beberapa aplikasi. Jangan pernah menyatukan atas nama bank.
 - Kalau sebuah perilaku hanya dijaga "manual", perlakukan sebagai risiko: bug #11
   lolos justru karena tidak ada test yang memeriksa scroll.
+- `ConfirmModal` hanya dipasang di dalam `Drawer.vue`, dan `BaseModal`-nya
+  teleport ke `<body>` sebagai `<div>` biasa — **bukan** `role="dialog"`. Mengujinya
+  dengan `getByRole('dialog')` akan bilang tidak ada, padahal dialognya tampil.
+  Cari lewat teksnya, atau lewat `div` ber-zona `z-[480]`.
+- Kalau perilaku berubah, tulis ulang test-nya dan tambahkan asersi NEGATIF
+  (`not.toMatch(...)`) untuk aturan lama. Bug #16 lolos karena test-nya justru
+  mengunci aturan yang salah.

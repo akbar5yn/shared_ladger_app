@@ -2,20 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 /**
- * Regression test: aturan edit & hapus akun.
+ * Regression test: aturan edit, hapus, dan koreksi saldo akun.
  *
- * Keputusan produk (2026-12-02): akun yang sudah punya transaksi TIDAK boleh
- * dihapus, hanya boleh dinonaktifkan.
+ * Dua keputusan produk yang saling terpisah (2026-12-02):
  *
- * Alasannya ada di schema: `Transaction.accountId` opsional tanpa onDelete,
- * jadi menghapus akun tidak menghapus transaksinya — barisnya tetap ada
- * dengan akun kosong. Riwayat jadi yatim: nominalnya masih masuk laporan,
- * tapi tidak bisa lagi ditelusuri ke akun mana pun.
+ * 1. HAPUS akun yang sudah punya transaksi BOLEH, dan transaksinya ikut
+ *    terhapus. Sebelumnya diblokir (server 400 + tombol disabled) karena
+ *    `Transaction.accountId` opsional tanpa onDelete — menghapus akun tanpa
+ *    menyentuh transaksinya meninggalkan riwayat yatim. Karena itu sekarang
+ *    transaksinya ikut dihapus, dan konfirmasinya menyebut JUMLAHnya.
  *
- * Test ini mengunci tiga hal yang mudah rusak diam-diam:
- *   1. server menolak hapus bila ada transaksi,
- *   2. UI memakai jumlah transaksi untuk membedakan akun kosong,
- *   3. saldo tidak pernah dikirim dari form edit (koreksi lewat rekonsiliasi).
+ * 2. SALDO bisa diperbaiki lewat penyesuaian. Endpoint `reconcile` sudah ada
+ *    di server; yang belum ada jalurnya di UI, sehingga salah catat tidak bisa
+ *    diperbaiki. Saldo tetap tidak ditulis langsung — selisihnya dicatat
+ *    sebagai transaksi adjustment supaya punya jejak.
+ *
+ * Test ini mengunci hal-hal yang mudah rusak diam-diam.
  */
 
 // Akar proyek dari cwd, bukan dari kedalaman folder test ini: rantai
@@ -29,6 +31,15 @@ const modal = read('app/components/accounts/EditAccountModal.vue')
 const manager = read('app/composables/useAccountManager.ts')
 const service = read('app/services/transaction.service.ts')
 const types = read('app/types/ITransaction.ts')
+
+const stripComments = (source: string): string =>
+  source
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+
+const modalCode = stripComments(modal)
+const modalTemplate = stripComments(modal.slice(0, modal.indexOf('<script')))
 
 describe('Tipe akun', () => {
   it('membawa jumlah transaksi dari server', () => {
@@ -46,19 +57,28 @@ describe('Service akun', () => {
     expect(service).toMatch(/updateAccount/)
     expect(service).toMatch(/method:\s*'PATCH'/)
   })
+
+  it('membuka envelope pada respons rekonsiliasi', () => {
+    // `apiFetch` mengembalikan `{success, data}`. Tanpa unwrap, UI membaca
+    // `delta` dari objek envelope dan selalu mendapat undefined.
+    expect(service).toMatch(/unwrap<\{ delta: number \}>/)
+  })
 })
 
 describe('Composable akun', () => {
-  it('meneruskan pesan penolakan server saat hapus gagal', () => {
-    // Penolakan karena ada riwayat bukan kegagalan tak terduga: user harus
-    // diberi tahu bahwa jalan keluarnya menonaktifkan.
+  it('meneruskan pesan kegagalan server saat hapus gagal', () => {
     expect(manager).toMatch(/removeAccount/)
     expect(manager).toMatch(/err\?\.data\?\.message/)
   })
 
-  it('menyediakan jalur nonaktifkan sebagai ganti hapus', () => {
+  it('menyediakan jalur nonaktifkan', () => {
     expect(manager).toMatch(/setActive/)
     expect(manager).toMatch(/isActive/)
+  })
+
+  it('reconcile mengembalikan delta, bukan sekadar berhasil/gagal', () => {
+    expect(manager).toMatch(/return res\?\.delta \?\? 0/)
+    expect(manager).toMatch(/return null/)
   })
 
   it('tidak mengirim saldo saat mengubah metadata', () => {
@@ -70,22 +90,62 @@ describe('Composable akun', () => {
   })
 })
 
-describe('EditAccountModal', () => {
-  it('mengizinkan hapus hanya bila akun belum punya transaksi', () => {
-    expect(modal).toMatch(/isDeletable[\s\S]*?transactionCount\.value === 0/)
+describe('EditAccountModal — hapus', () => {
+  it('mengizinkan hapus pada akun yang punya riwayat', () => {
+    // Sebelumnya ada gerbang `isDeletable` yang mematikan tombol bila
+    // `transactionCount > 0`, sehingga akun bertransaksi mustahil dihapus.
+    expect(modalCode).not.toMatch(/isDeletable/)
+    expect(modalCode).not.toMatch(/Hapus tidak tersedia/)
+    expect(modalTemplate).toMatch(/:disabled="isCreating"/)
   })
 
-  it('menonaktifkan tombol hapus, tidak sekadar menyembunyikannya', () => {
-    // User perlu tahu MENGAPA tidak bisa, dan nonaktifkan adalah jalan keluarnya.
-    expect(modal).toMatch(/:disabled="!isDeletable/)
-  })
-
-  it('menyebut jumlah transaksi pada penjelasannya', () => {
-    expect(modal).toMatch(/sudah punya \{\{ transactionCount \}\} transaksi/)
+  it('menyebut jumlah transaksi yang ikut terhapus', () => {
+    expect(modalCode).toMatch(/beserta \$\{count\} transaksi/)
+    expect(modalTemplate).toMatch(/ikut menghapus \{\{ transactionCount \}\} transaksi/)
   })
 
   it('menanyakan konfirmasi sebelum menghapus', () => {
-    expect(modal).toMatch(/openConfirmModal/)
-    expect(modal).toMatch(/variant:\s*'danger'/)
+    expect(modalCode).toMatch(/openConfirmModal/)
+    expect(modalCode).toMatch(/variant:\s*'danger'/)
   })
 })
+
+describe('EditAccountModal — perbarui saldo', () => {
+  it('punya input saldo seharusnya dan tombol Terapkan', () => {
+    expect(modalTemplate).toMatch(/placeholder="Saldo seharusnya"/)
+    expect(modalTemplate).toMatch(/label="Terapkan"/)
+  })
+
+  it('memakai reconcile, bukan menulis saldo langsung', () => {
+    expect(modalCode).toMatch(/accountManager\.reconcile\(/)
+    expect(modalCode).not.toMatch(/openingBalance:/)
+  })
+
+  it('menyebut bahwa selisih dicatat sebagai penyesuaian', () => {
+    expect(modalCode).toMatch(/dicatat sebagai penyesuaian saldo/)
+  })
+
+  it('menolak angka yang sama dengan saldo sekarang', () => {
+    expect(modalCode).toMatch(/value !== account\.value\?\.balance/)
+  })
+
+  it('mereset input dan catatan setiap kali modal dibuka', () => {
+    // Kalau tidak, catatan hasil penyesuaian akun sebelumnya tertinggal dan
+    // terbaca sebagai milik akun yang sedang dibuka.
+    const openBlock = modalCode.match(/const open = \(id: string\) => \{[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(openBlock).toBeTruthy()
+    expect(openBlock).toMatch(/targetBalance\.value = ''/)
+    expect(openBlock).toMatch(/balanceNote\.value = ''/)
+  })
+})
+
+/**
+ * Verifikasi browser (wajib setelah perubahan ini):
+ *
+ *  1. Buka Kelola akun pada akun berriwayat → tombol "Hapus akun ini" aktif,
+ *     peringatan menyebut jumlah transaksi.
+ *  2. Tekan → dialog "beserta N transaksi" → akun dan transaksinya hilang
+ *     bersama, tidak ada sisa di halaman Transaksi.
+ *  3. Isi "Saldo seharusnya" berbeda → Terapkan → saldo berubah dan muncul
+ *     "Selisih Rp X dicatat sebagai penyesuaian saldo".
+ */

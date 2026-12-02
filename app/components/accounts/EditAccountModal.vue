@@ -43,17 +43,44 @@
 
         <div class="flex flex-col gap-4">
           <!--
-            Saldo tidak bisa diubah dari sini. Saldo dihitung server dari saldo
-            awal + mutasi; mengubahnya langsung akan membuat angka menyimpang
-            dari ledger. Koreksi nominal punya jalurnya sendiri (rekonsiliasi)
-            supaya selisihnya tercatat sebagai transaksi adjustment.
+            Saldo tidak bisa diubah langsung: saldo dihitung server dari saldo
+            awal + mutasi, jadi menulis angka bebas akan membuatnya menyimpang
+            dari ledger. Koreksinya lewat penyesuaian, yang mencatat selisih
+            sebagai transaksi adjustment — punya jejak, dan tidak mencemari
+            laporan pemasukan/pengeluaran.
           -->
           <div
-            class="rounded-xl p-3 text-xl font-bold figure"
-            :class="ui.isDark ? 'bg-slate-800/60 text-white' : 'bg-slate-50 text-slate-900'">
-            {{ transactionStore.formatIDR(account?.balance) }}
-            <p class="text-xs font-normal text-gray-400 mt-1">
-              Saldo dihitung dari mutasi. Koreksi lewat penyesuaian saldo.
+            class="rounded-xl p-3 border"
+            :class="ui.isDark ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-gray-200'">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-medium" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                  Saldo
+                </p>
+                <p class="text-[11px] text-gray-400">Dihitung dari mutasi</p>
+              </div>
+              <p class="text-lg font-bold figure" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                {{ transactionStore.formatIDR(account?.balance) }}
+              </p>
+            </div>
+
+            <div class="flex gap-2 mt-3">
+              <UInput
+                v-model="targetBalance" placeholder="Saldo seharusnya"
+                inputmode="numeric" class="flex-1 min-w-0"
+                :ui="{ base: inputUi }" @input="onBalanceInput" />
+              <UButton
+                color="warning" label="Terapkan"
+                class="px-4 font-bold rounded-xl shrink-0"
+                :loading="isCreating" :disabled="!canReconcile"
+                @click="applyBalance" />
+            </div>
+
+            <p
+              v-if="balanceNote"
+              class="text-[11px] mt-2 leading-relaxed"
+              :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+              {{ balanceNote }}
             </p>
           </div>
 
@@ -86,17 +113,21 @@
             <USwitch v-model="active" />
           </div>
 
+          <!--
+            Konsekuensi hapus ditulis apa adanya. Angka transaksinya penting:
+            inilah yang ikut terhapus, dan user harus tahu sebelum menekan.
+          -->
           <div
             class="rounded-xl p-3 text-[11px] leading-relaxed border"
-            :class="isDeletable
+            :class="hasHistory
               ? (ui.isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-200' : 'bg-rose-50 border-rose-200 text-rose-800')
               : (ui.isDark ? 'bg-slate-800/60 border-slate-700 text-slate-300' : 'bg-slate-50 border-gray-200 text-slate-600')">
-            <template v-if="isDeletable">
-              Akun ini belum punya transaksi, jadi bisa dihapus permanen.
+            <template v-if="hasHistory">
+              Menghapus akun ini ikut menghapus {{ transactionCount }} transaksi
+              beserta riwayatnya. Tidak bisa dibatalkan.
             </template>
             <template v-else>
-              Akun ini sudah punya {{ transactionCount }} transaksi, jadi tidak
-              bisa dihapus. Nonaktifkan saja agar riwayatnya tetap utuh.
+              Akun ini belum punya transaksi, jadi bisa dihapus permanen.
             </template>
           </div>
         </div>
@@ -114,19 +145,15 @@
             </div>
 
             <!--
-              Hapus hanya untuk akun kosong. Tombolnya dinonaktifkan, bukan
-              disembunyikan: user perlu tahu mengapa, dan nonaktifkan adalah
-              jalan keluarnya.
+              Tombol selalu aktif. Yang membatasi adalah konfirmasi di
+              belakangnya, yang menyebut jumlah transaksi yang ikut terhapus.
             -->
             <button
               type="button"
-              class="w-full py-2 rounded-xl text-xs font-bold transition"
-              :class="isDeletable
-                ? 'text-rose-500 active:scale-[0.99]'
-                : (ui.isDark ? 'text-slate-600' : 'text-slate-300')"
-              :disabled="!isDeletable || isCreating"
+              class="w-full py-2 rounded-xl text-xs font-bold transition text-rose-500 active:scale-[0.99] disabled:opacity-40"
+              :disabled="isCreating"
               @click="confirmDelete">
-              {{ isDeletable ? 'Hapus akun ini' : 'Hapus tidak tersedia (punya riwayat)' }}
+              Hapus akun ini
             </button>
           </div>
         </template>
@@ -140,6 +167,7 @@ import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAccountManager } from '~/composables/useAccountManager'
+import { applyAmountFormat, formatThousands, parseAmount } from '~/utils/amount'
 import type { IDataAccount } from '~/types/ITransaction'
 
 const ui = useUIStore()
@@ -155,6 +183,11 @@ const institution = ref('')
 const active = ref(true)
 const nameError = ref('')
 
+// Saldo seharusnya, dalam format ribuan yang diedit user.
+const targetBalance = ref('')
+// Hasil penyesuaian terakhir; kosong bila belum ada atau belum cocok.
+const balanceNote = ref('')
+
 const { isCreating } = accountManager
 
 const account = computed<IDataAccount | null>(
@@ -163,10 +196,18 @@ const account = computed<IDataAccount | null>(
 
 const transactionCount = computed(() => account.value?.transactionCount ?? 0)
 
-// Akun boleh dihapus hanya bila belum punya riwayat.
-const isDeletable = computed(() => !!account.value && transactionCount.value === 0)
+// Akun dengan riwayat tetap boleh dihapus — konsekuensinya (riwayat ikut
+// terhapus) yang disebut di dialog konfirmasi.
+const hasHistory = computed(() => transactionCount.value > 0)
 
 const canSave = computed(() => name.value.trim().length > 0)
+
+// Perlu angka valid dan berbeda dari saldo sekarang; kalau sama, server
+// memang tidak akan mencatat apa pun.
+const canReconcile = computed(() => {
+  const value = parseAmount(targetBalance.value)
+  return value > 0 && value !== account.value?.balance
+})
 
 /** Buka modal untuk satu akun, dengan nilai saat ini sebagai titik awal. */
 const open = (id: string) => {
@@ -178,7 +219,37 @@ const open = (id: string) => {
   institution.value = found.institution ?? ''
   active.value = found.isActive !== false
   nameError.value = ''
+  targetBalance.value = ''
+  balanceNote.value = ''
   isOpen.value = true
+}
+
+const onBalanceInput = (event: Event) => {
+  targetBalance.value = formatThousands(applyAmountFormat(event))
+}
+
+/**
+ * Samakan saldo dengan kenyataan.
+ *
+ * Server mencatat selisihnya sebagai transaksi adjustment, jadi angkanya
+ * berubah punya jejak dan tidak masuk hitungan pemasukan/pengeluaran.
+ */
+const applyBalance = async () => {
+  if (!account.value || !canReconcile.value) return
+
+  const target = account.value
+  const delta = await accountManager.reconcile(
+    target.id,
+    parseAmount(targetBalance.value),
+  )
+
+  if (delta === null) return
+
+  balanceNote.value =
+    delta === 0
+      ? 'Saldo sudah cocok, tidak ada yang berubah.'
+      : `Selisih ${transactionStore.formatIDR(Math.abs(delta))} dicatat sebagai penyesuaian saldo.`
+  targetBalance.value = ''
 }
 
 const save = async () => {
@@ -205,12 +276,17 @@ const save = async () => {
 }
 
 const confirmDelete = () => {
-  if (!account.value || !isDeletable.value) return
+  if (!account.value) return
 
   const target = account.value
+  const count = transactionCount.value
+
   ui.openConfirmModal({
     title: 'Hapus akun?',
-    description: `Akun "${target.name}" belum punya transaksi. Menghapusnya permanen dan tidak bisa dibatalkan.`,
+    description:
+      count > 0
+        ? `Akun "${target.name}" beserta ${count} transaksi akan dihapus permanen. Tidak bisa dibatalkan.`
+        : `Akun "${target.name}" belum punya transaksi. Menghapusnya permanen dan tidak bisa dibatalkan.`,
     confirmText: 'Hapus',
     cancelText: 'Batal',
     variant: 'danger',
