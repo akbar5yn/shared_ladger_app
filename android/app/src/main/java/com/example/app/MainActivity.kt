@@ -119,6 +119,64 @@ class InstalledAppsPlugin : Plugin() {
             call.reject("Gagal membaca daftar aplikasi: ${e.message}")
         }
     }
+
+    /**
+     * Simpan daftar package yang boleh ditangkap untuk user ini.
+     *
+     * Ini yang menggantikan hardcode di listener. Klien memanggilnya dengan
+     * hasil endpoint `allowed-packages` (yaitu package yang sudah ditautkan),
+     * sehingga listener menangkap aplikasi yang benar-benar dipilih user —
+     * bukan daftar yang ditulis mati di kode.
+     *
+     * Ditulis ke SharedPreferences yang sama dengan yang dibaca listener;
+     * keduanya memakai kunci dari `NotificationPrefs`.
+     */
+    @PluginMethod
+    fun saveAllowedPackages(call: PluginCall) {
+        try {
+            val array = call.getArray("packages")
+            val values = ArrayList<String>()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    array.optString(i)
+                        ?.trim()
+                        ?.lowercase()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { values.add(it) }
+                }
+            }
+
+            // Satu package per baris: mudah dibaca listener tanpa parser JSON,
+            // dan tidak ada escaping yang bisa salah.
+            NotificationPrefs.open(context)
+                .edit()
+                .putString(NotificationPrefs.KEY_ALLOWED_PACKAGES, values.joinToString("\n"))
+                .apply()
+
+            call.resolve(JSObject().apply { put("count", values.size) })
+        } catch (e: Exception) {
+            call.reject("Gagal menyimpan daftar izin: ${e.message}")
+        }
+    }
+
+    /** Baca kembali daftar izin, untuk verifikasi di UI. */
+    @PluginMethod
+    fun getAllowedPackages(call: PluginCall) {
+        try {
+            val raw = NotificationPrefs.open(context)
+                .getString(NotificationPrefs.KEY_ALLOWED_PACKAGES, "") ?: ""
+
+            val values = JSArray()
+            raw.split("\n")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .forEach { values.put(it) }
+
+            call.resolve(JSObject().apply { put("packages", values) })
+        } catch (e: Exception) {
+            call.reject("Gagal membaca daftar izin: ${e.message}")
+        }
+    }
 }
 
 // 2. MAIN ACTIVITY

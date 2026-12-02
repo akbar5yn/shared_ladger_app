@@ -43,17 +43,27 @@ class="text-sm font-medium"
         </div>
       </section>
 
-      <!-- ============ 2. Sumber yang didukung ============ -->
+      <!-- ============ 2. Sumber yang sudah tertaut ============
+           Hanya yang tertaut yang ditampilkan.
+
+           Badge "Aktif" sebelumnya menyesatkan: nilainya `captureAvailable`,
+           yaitu "perangkat ini bisa menangkap notifikasi" — sama untuk SEMUA
+           baris, termasuk yang belum ditautkan. Jadi BNI tampak "Aktif"
+           padahal belum tentu meneruskan apa pun. -->
       <section class="flex flex-col gap-2">
         <p
 class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Sumber Notifikasi
+          Sumber notifikasi
         </p>
 
-        <ul class="flex flex-col gap-1.5">
+        <p v-if="!linkedSources.length" class="text-[11px]" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          Belum ada aplikasi yang ditautkan. Tautkan dari tombol Tambah di halaman Akun.
+        </p>
+
+        <ul v-else class="flex flex-col gap-1.5">
           <li
-            v-for="src in sources" :key="src.pkg"
+            v-for="src in linkedSources" :key="src.pkg"
             class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
             :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
             <div class="min-w-0">
@@ -61,39 +71,32 @@ class="text-sm font-medium"
                 {{ src.label }}
               </p>
               <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ src.pkg }}
+                {{ src.accountName ? `Diteruskan ke ${src.accountName}` : 'Belum ada akun tujuan' }}
               </p>
             </div>
-            <span
-              class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
-              :class="src.enabled
-                ? 'bg-emerald-500/15 text-emerald-500'
-                : 'bg-slate-500/15 text-slate-400'">
-              {{ src.enabled ? 'Aktif' : 'Tidak aktif' }}
-            </span>
           </li>
         </ul>
       </section>
 
-      <!-- ============ 3. Pemetaan sumber → akun ============
-           Pemetaan eksplisit (dokumen §6). Satu paket bank bisa mewakili
-           beberapa rekening, jadi user menetapkannya di sini — bukan ditebak
-           dari nama akun. -->
-      <section class="flex flex-col gap-2">
+      <!-- ============ 3. Lepas tautan ============
+           Pengaturan pemetaan yang dulu terpisah DIHAPUS.
+
+           Alasannya: menautkan aplikasi kini terjadi sekaligus saat akun dibuat
+           (satu aksi "Tautkan"), sehingga akun tujuan selalu pasti. Menyediakan
+           pemetaan manual di sini hanya membuat dua tempat yang bisa berbeda —
+           persis kebingungan "BNI aktif di sini tapi 'Buat' di modal Tambah".
+
+           Yang tersisa hanya jalan keluar: melepas tautan. -->
+      <section v-if="linkedSources.length" class="flex flex-col gap-2">
         <p
 class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Pemetaan ke Akun
-        </p>
-
-        <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Tentukan akun Ledger untuk tiap sumber notifikasi. Tanpa pemetaan,
-          notifikasi hanya otomatis masuk bila kamu punya tepat satu akun.
+          Kelola tautan
         </p>
 
         <ul class="flex flex-col gap-1.5">
           <li
-            v-for="src in sources" :key="src.pkg"
+            v-for="src in linkedSources" :key="src.pkg"
             class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
             :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
             <div class="min-w-0">
@@ -101,49 +104,18 @@ class="text-sm font-medium"
                 {{ src.label }}
               </p>
               <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ accountFor(src.pkg)?.name ?? 'Belum dipetakan' }}
+                {{ src.accountName ?? 'Belum ada akun tujuan' }}
               </p>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
-                :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
-                @click="chooseAccount(src.pkg)">
-                {{ accountFor(src.pkg) ? 'Ubah' : 'Pilih akun' }}
-              </button>
-              <button
-                v-if="accountFor(src.pkg)"
-                type="button"
-                class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
-                @click="clearMapping(src.pkg)">
-                Hapus
-              </button>
-            </div>
+            <button
+              type="button"
+              class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition shrink-0"
+              @click="clearMapping(src.pkg)">
+              Lepas
+            </button>
           </li>
         </ul>
-
-        <p v-if="!bankStore.accounts.length" class="text-[11px]" :class="ui.isDark ? 'text-amber-300/70' : 'text-amber-700'">
-          Belum ada akun. Tambahkan akun terlebih dahulu.
-        </p>
-
-        <!--
-          Peringatan yang mencegah notifikasi hilang diam-diam.
-
-          Selama user punya lebih dari satu akun, sumber tanpa pemetaan tidak
-          bisa ditebak server: notifikasinya berhenti di "perlu pilih akun".
-          Tanpa peringatan ini, gejalanya tampak seperti "notifikasi tidak
-          terdeteksi" padahal hanya belum dipetakan.
-        -->
-        <p
-          v-else-if="unmappedSources.length"
-          class="text-[11px] leading-relaxed rounded-lg px-2.5 py-2"
-          :class="ui.isDark ? 'bg-amber-500/10 text-amber-200' : 'bg-amber-50 text-amber-800'">
-          {{ unmappedSources.length }} sumber belum dipetakan:
-          {{ unmappedSources.map((s) => s.label).join(', ') }}.
-          Notifikasi dari sumber itu tidak akan otomatis masuk ke akun mana pun.
-        </p>
       </section>
 
       <!-- ============ 4. Privasi ============
@@ -215,21 +187,19 @@ import PageHeader from '~/components/layout/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
-import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotificationSources } from '~/composables/useNotificationSources'
 import { useNotifier } from '~/composables/useNotifier'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'
 import { transactionService } from '~/services/transaction.service'
-import { ALLOWED_PACKAGES, sourceLabel } from '../../../constant/package.helper'
+import { sourceLabel } from '../../../constant/package.helper'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
 const ui = useUIStore()
 const bankStore = useBankStore()
 const { handleLogout } = useDrawerActions()
-const { openContext } = useDrawerContext()
 const { notifySuccess, notifyError } = useNotifier()
-const { accountFor, refresh, setMapping, removeMapping } = useNotificationSources()
+const { refresh, removeMapping, mappings, appOptions } = useNotificationSources()
 
 onMounted(async () => {
   if (!bankStore.accounts.length) {
@@ -243,23 +213,9 @@ onMounted(async () => {
   await refresh()
 })
 
-// Pilih akun lewat drawer (bukan dropdown), lalu simpan pemetaannya.
-// Tanpa returnTo: pemanggilnya halaman, bukan drawer — drawer cukup tertutup
-// setelah memilih.
-const chooseAccount = (sourcePkg: string) => {
-  openContext('account-picker', {
-    full: true,
-    payload: { pickerFor: 'settings-mapping' },
-    onPick: async (accountId) => {
-      try {
-        await setMapping(sourcePkg, accountId)
-        notifySuccess('Pemetaan akun disimpan', 'success')
-      } catch {
-        notifyError('Gagal menyimpan pemetaan', 'error')
-      }
-    },
-  })
-}
+// Pemilihan akun manual dihapus bersama bagian "Pemetaan ke Akun": penautan
+// kini terjadi sekali saat akun dibuat, jadi tidak ada dua tempat yang bisa
+// berbeda. Yang tersisa hanya melepas tautan.
 
 const clearMapping = (sourcePkg: string) => {
   ui.openConfirmModal({
@@ -282,32 +238,40 @@ const clearMapping = (sourcePkg: string) => {
 }
 
 // Plugin native hanya ada di build Android. Di web penangkapan memang tidak
-// mungkin, jadi statusnya harus jujur — bukan "aktif".
+// mungkin.
 const captureAvailable = computed(() => {
   if (!import.meta.client) return false
   return isNotificationStorageAvailable()
 })
 
-const sources = computed(() =>
-  ALLOWED_PACKAGES.map((pkg) => ({
-    pkg,
-    label: sourceLabel(pkg),
-    enabled: captureAvailable.value,
-  })),
-)
-
 /**
- * Sumber yang belum punya akun tujuan.
+ * Sumber notifikasi yang SUDAH DITAUTKAN.
  *
- * Hanya relevan bila user punya lebih dari satu akun: dengan tepat satu akun,
- * server tetap bisa menebak. Dengan dua atau lebih, sumber tanpa pemetaan
- * berhenti di "perlu pilih akun" — jadi ini peringatan yang berguna, bukan
- * kebisingan.
+ * Daftar ini berasal dari pemetaan server, bukan dari konstanta klien. Itulah
+ * bedanya dengan versi lama yang menampilkan semua bank dan memberi badge
+ * "Aktif" — badge itu sebenarnya hanya berarti "perangkat bisa menangkap",
+ * sama untuk semua baris, sehingga BNI tampak aktif padahal belum tertaut.
+ *
+ * Label aplikasi diambil dari daftar yang didukung; package yang tidak dikenal
+ * (ditautkan manual) tetap ditampilkan apa adanya supaya tidak hilang diam-diam.
  */
-const unmappedSources = computed(() => {
-  if (bankStore.accounts.length <= 1) return []
-  return sources.value.filter((s) => !accountFor(s.pkg))
+const linkedSources = computed(() => {
+  const catalog = appOptions(bankStore.accounts ?? [])
+
+  return mappings.value.map((m) => {
+    const known = catalog.find((c) => c.packageName === m.sourcePkg)
+    return {
+      pkg: m.sourcePkg,
+      label: known?.label ?? sourceLabel(m.sourcePkg),
+      accountName: m.account?.name ?? null,
+    }
+  })
 })
+
+// Peringatan "sumber belum dipetakan" ikut dihapus: sumber yang ditampilkan di
+// sini sudah PASTI tertaut, jadi tidak ada lagi sumber "belum dipetakan" yang
+// perlu diperingatkan. Daftar aplikasi yang bisa ditautkan ada di modal Tambah
+// Akun, tempat tindakannya berada.
 </script>
 
 <style scoped>

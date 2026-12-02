@@ -9,6 +9,15 @@ export interface IInstalledApp {
 
 interface IInstalledAppsPlugin {
   getInstalledApps(options: { packages: string[] }): Promise<{ apps: IInstalledApp[] }>
+  /**
+   * Tulis daftar package yang boleh ditangkap ke storage perangkat.
+   *
+   * Listener notifikasi membacanya, jadi inilah yang membuat "tautkan aplikasi
+   * apa pun" benar-benar berfungsi — tanpa ini, listener memakai daftar
+   * hardcode dan aplikasi yang ditautkan tidak akan pernah tertangkap.
+   */
+  saveAllowedPackages(options: { packages: string[] }): Promise<{ count: number }>
+  getAllowedPackages(): Promise<{ packages: string[] }>
 }
 
 /**
@@ -57,6 +66,38 @@ export const installedBankApps = async (
     return Array.isArray(res?.apps) ? res.apps : []
   } catch (e) {
     console.error('Gagal membaca daftar aplikasi terpasang', e)
+    return []
+  }
+}
+
+/**
+ * Tulis daftar tautan ke perangkat.
+ *
+ * Dipanggil setiap kali daftar tautan berubah (tautkan / lepas / muat ulang).
+ * Kegagalan tidak boleh menggagalkan aksi user: pemetaan di server sudah
+ * tersimpan, dan daftar ini akan disegarkan lagi saat aplikasi dibuka.
+ */
+export const saveAllowedPackages = async (packages: string[]): Promise<boolean> => {
+  if (!isInstalledAppsAvailable()) return false
+
+  try {
+    const res = await installedAppsPlugin().saveAllowedPackages({ packages })
+    return typeof res?.count === 'number'
+  } catch (e) {
+    console.error('Gagal menyimpan daftar izin ke perangkat', e)
+    return false
+  }
+}
+
+/** Baca kembali daftar yang tersimpan di perangkat (untuk verifikasi). */
+export const readAllowedPackages = async (): Promise<string[]> => {
+  if (!isInstalledAppsAvailable()) return []
+
+  try {
+    const res = await installedAppsPlugin().getAllowedPackages()
+    return Array.isArray(res?.packages) ? res.packages : []
+  } catch (e) {
+    console.error('Gagal membaca daftar izin perangkat', e)
     return []
   }
 }

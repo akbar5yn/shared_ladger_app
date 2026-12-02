@@ -17,6 +17,11 @@ Before changing any frontend code, read **`FRONTEND.md`** — it holds the folde
 structure, the test location rule, the design tokens, and the list of pitfalls
 that already caused real bugs. The `frontend-guide` skill wraps it.
 
+Before changing **behaviour**, read **`BUG-HISTORY.md`**. It records every bug
+that has already happened with the guard that prevents it. Any behaviour change
+must add a row there plus its guard (a test, or documented manual steps) in the
+same commit.
+
 Read the file you are about to edit in full, and the test that covers it, before
 proposing a change.
 

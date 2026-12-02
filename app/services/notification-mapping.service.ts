@@ -41,6 +41,19 @@ export const notificationMappingService = () => ({
     )
   },
 
+  /**
+   * Package yang boleh ditangkap untuk user ini.
+   *
+   * Sumber kebenaran daftar izin. Klien menuliskannya ke perangkat supaya
+   * listener native hanya menangkap aplikasi yang benar-benar ditautkan.
+   */
+  async allowedPackages(): Promise<string[]> {
+    const res = await unwrap<{ packages: string[] }>(
+      apiFetch('/notification-mappings/allowed-packages', { method: 'GET' }),
+    )
+    return Array.isArray(res?.packages) ? res.packages : []
+  },
+
   // Upsert: satu sumber hanya menunjuk satu akun.
   set(sourcePkg: string, accountId: string): Promise<INotificationMapping> {
     return unwrap(

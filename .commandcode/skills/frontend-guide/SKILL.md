@@ -13,10 +13,16 @@ dan bug yang sama muncul lagi karena kontraknya tidak tertulis.
 
 1. Baca `FRONTEND.md` di akar `shared_ladger_app/`. Kalau belum membaca, jangan
    mengedit apa pun.
-2. Baca berkas yang akan diubah (utuh, bukan potongan) di sesi ini.
-3. Cari test yang mengunci perilaku itu di `app/utils/tests/`.
-4. Baca `AUDIT-MONEY-BUFFER.md` bila tugas menyentuh perilaku produk
+2. Baca `BUG-HISTORY.md` sebelum mengubah **perilaku**. Setiap bug yang pernah
+   terjadi punya penjaga; jangan mengulanginya.
+3. Baca berkas yang akan diubah (utuh, bukan potongan) di sesi ini.
+4. Cari test yang mengunci perilaku itu di `app/utils/tests/`.
+5. Baca `AUDIT-MONEY-BUFFER.md` bila tugas menyentuh perilaku produk
    (uang terlindungi, survival, kategori pokok, siklus gajian).
+
+Setiap perubahan perilaku **wajib** menambah baris di `BUG-HISTORY.md` beserta
+penjaganya (test, atau langkah manual yang ditulis) di commit yang sama.
+Perbaikan tanpa penjaga dianggap belum selesai.
 
 Kalau permintaan bertentangan dengan `FRONTEND.md`, sampaikan dan perbarui
 dokumen itu di commit yang sama. Jangan diam-diam menyimpang.

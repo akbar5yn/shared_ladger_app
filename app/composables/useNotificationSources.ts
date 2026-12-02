@@ -5,6 +5,7 @@ import {
 import {
   installedBankApps,
   isInstalledAppsAvailable,
+  saveAllowedPackages,
   type IInstalledApp,
 } from '~/services/installedApps'
 import {
@@ -12,7 +13,7 @@ import {
   sourceBank,
   sourceLabel,
 } from '../../constant/package.helper'
-import { suggestedAccountName, type IBankAppOption } from './bankAppOptions'
+import type { IBankAppOption } from './bankAppOptions'
 
 /** Satu baris pilihan aplikasi di form tambah akun. */
 export interface ISourceOption {
@@ -57,12 +58,31 @@ export const useNotificationSources = () => {
     try {
       mappings.value = await notificationMappingService().list()
       installed.value = await installedBankApps(ALLOWED_PACKAGES)
+
+      // Segarkan daftar izin di perangkat setiap kali tautan dimuat.
+      //
+      // Ini yang membuat listener native mengikuti data server, bukan daftar
+      // hardcode. Tanpa langkah ini, aplikasi yang ditautkan tetap tidak
+      // tertangkap sampai user menutup-buka aplikasi.
+      await syncAllowedToDevice()
     } catch (e) {
       console.error('Gagal memuat sumber notifikasi', e)
       error.value = 'Gagal memuat daftar aplikasi.'
     } finally {
       isLoading.value = false
     }
+  }
+
+  /**
+   * Tulis daftar tautan ke storage perangkat.
+   *
+   * Kegagalan tidak dilempar: pemetaan di server sudah tersimpan, dan daftar
+   * ini akan disegarkan lagi saat aplikasi dibuka. Yang penting user tidak
+   * melihat error hanya karena perangkat gagal menulis satu file.
+   */
+  const syncAllowedToDevice = async () => {
+    const packages = mappings.value.map((m) => m.sourcePkg)
+    await saveAllowedPackages(packages)
   }
 
   /**
@@ -100,39 +120,53 @@ export const useNotificationSources = () => {
    * Satu daftar, bukan dua: aplikasi terpasang dan aplikasi yang didukung
    * tetapi tidak terpasang digabung, dengan label dari perangkat bila ada.
    *
-   * `hasAccount` dihitung dari nama akun yang cocok dengan label aplikasi —
-   * ini pendekatan yang sama dengan `isCreated` di useAccountManager, supaya
-   * modal tidak punya dua definisi berbeda tentang "akun ini sudah ada".
+   * `linked` dihitung dari PEMETAAN, bukan kemiripan nama. Sebelumnya status
+   * "Sudah ada" ditebak dari nama akun, sehingga akun "BNI" tidak cocok dengan
+   * label "BNI (Wondr)" dan tetap tampil "Buat" padahal sudah tertaut.
    */
   const appOptions = (accounts: { id: string; name: string }[]): IBankAppOption[] => {
     const installedMap = new Map(installed.value.map((a) => [a.packageName, a]))
-    const names = accounts.map((a) => a.name.toLowerCase())
+    const accountById = new Map(accounts.map((a) => [a.id, a]))
 
     return ALLOWED_PACKAGES.map((pkg) => {
       const device = installedMap.get(pkg)
       const label = device?.label ?? sourceLabel(pkg)
       const mapping = mappings.value.find((m) => m.sourcePkg === pkg)
-      const mappedAccountId = mapping?.accountId ?? null
-
-      // Cocokkan akun berdasarkan nama: label aplikasi yang dipangkas.
-      // Akun "Blu BCA" cocok untuk aplikasi berlabel "Blu BCA".
-      const suggested = suggestedAccountName(label).toLowerCase()
-      const match = names.findIndex(
-        (n) => n === suggested || n.includes(suggested) || suggested.includes(n),
-      )
-      const matchedAccount = match >= 0 ? accounts[match] : null
+      const linkedAccount = mapping ? accountById.get(mapping.accountId) ?? null : null
 
       return {
         packageName: pkg,
         label,
         installed: !!device,
         mappedTo: mapping?.account?.name ?? null,
-        conflict: !!mappedAccountId && mappedAccountId !== matchedAccount?.id,
+        // Aplikasi yang menunjuk akun LAIN tidak bisa ditautkan ulang di sini;
+        // memindahkannya diam-diam akan membajak akun yang sudah benar.
+        conflict: !!linkedAccount,
         bank: sourceBank(pkg) ?? '',
-        hasAccount: !!matchedAccount,
-        accountName: matchedAccount?.name ?? null,
+        linked: !!linkedAccount,
+        accountName: linkedAccount?.name ?? null,
+        installedOnDevice: !!device,
       }
     })
+  }
+
+  /**
+   * Tautkan satu aplikasi ke satu akun.
+   *
+   * Menulis pemetaan di server, lalu menyegarkan daftar izin perangkat.
+   * Keduanya harus terjadi bersamaan: pemetaan tanpa daftar izin berarti
+   * notifikasi tetap dibuang di perangkat, dan daftar izin tanpa pemetaan
+   * berarti notifikasi masuk tanpa akun tujuan.
+   */
+  const link = async (sourcePkg: string, accountId: string) => {
+    await notificationMappingService().set(sourcePkg, accountId)
+    await refresh()
+  }
+
+  /** Lepas tautan: aplikasi berhenti ditangkap untuk user ini. */
+  const unlink = async (sourcePkg: string) => {
+    await notificationMappingService().remove(sourcePkg)
+    await refresh()
   }
 
   const setMapping = async (sourcePkg: string, accountId: string) => {
@@ -161,6 +195,8 @@ export const useNotificationSources = () => {
     optionsFor,
     appOptions,
     accountFor,
+    link,
+    unlink,
     setMapping,
     setMappings,
     removeMapping,

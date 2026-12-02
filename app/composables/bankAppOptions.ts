@@ -1,25 +1,20 @@
 import type { ISourceOption } from '~/composables/useNotificationSources'
 
 /**
- * Satu aplikasi bank yang bisa dijadikan akun.
+ * Satu aplikasi bank di modal Tambah Akun.
  *
- * Daftar ini DIGABUNG dari dua sumber, bukan dua daftar terpisah:
- *  1. aplikasi bank yang terpasang di perangkat (plugin native),
- *  2. aplikasi yang didukung tetapi tidak terpasang (notifikasi bisa datang
- *     dari perangkat lain, jadi tetap ditawarkan).
- *
- * Menggabungkannya di sini menjawab keluhan "BCA aktif tapi Blu BCA tidak ada
- * di daftar": sebelumnya daftar bank dan daftar aplikasi adalah dua bagian
- * terpisah di modal yang sama, dengan dua tombol berbeda, sehingga user harus
- * menebak mana yang dipakai.
+ * Statusnya SATU sumbu: apakah aplikasi ini sudah punya akun tujuan di Ledger.
+ * Sebelumnya ada tiga label bercampur (Terpasang / Sudah ada / Buat) yang
+ * mencampur fakta perangkat dengan fakta data, sehingga developer sendiri
+ * bingung membedakannya.
  */
 export interface IBankAppOption extends ISourceOption {
-  /** Nama bank pemilik aplikasi, untuk mengelompokkan. */
-  bank: string
-  /** Ada akun Ledger yang memakai aplikasi ini. */
-  hasAccount: boolean
-  /** Nama akun yang sudah memakai aplikasi ini, bila ada. */
+  /** Ada akun Ledger yang menerima notifikasi aplikasi ini. */
+  linked: boolean
+  /** Nama akun yang tertaut, bila ada. */
   accountName: string | null
+  /** Terpasang di perangkat. Ini keterangan, bukan status utama. */
+  installedOnDevice: boolean
 }
 
 /** Nama akun yang wajar untuk sebuah aplikasi. */
@@ -28,6 +23,7 @@ export const suggestedAccountName = (label: string): string => {
   // sebagai kunci pencocokan di backend — jadi dipangkas ke bentuk yang stabil.
   return label
     .replace(/\s+by\s+.*$/i, '')
+    .replace(/\s*\(.*?\)\s*/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }

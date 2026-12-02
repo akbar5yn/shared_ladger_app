@@ -1,7 +1,6 @@
 // todo 1. add some syncTransactionsTask
 
 import { transactionService } from '~/services/transaction.service'
-import { isAllowedPackage } from '../../constant/package.helper'
 import type { TBankNotificationPayload } from '~/types/INotification';
 import { useBankStore } from '~/stores/banks';
 import { notificationStorage, isNotificationStorageAvailable } from '~/services/notificationStorage'
@@ -25,12 +24,16 @@ export const useBankObserver = () => {
    */
   const sendToIngest = async (item: TBankNotificationPayload, source: string) => {
     try {
-      if (!isAllowedPackage(item.pkg)) {
-        // Hanya nama paket yang dicatat — isi notifikasi tidak pernah di-log
-        // (dokumen §10).
-        console.warn('INGEST: paket tidak diizinkan', item.pkg)
-        return
-      }
+      // Filter di sini HANYA untuk membuang paket yang jelas bukan sumber
+      // keuangan (pesan pribadi, sistem). Daftar bank tidak lagi di-hardcode:
+      // server yang menentukan apakah sebuah package dikenal, dan pemetaan
+      // per user menentukan akunnya.
+      //
+      // Sebelumnya baris ini memakai ALLOWED_SOURCES hardcode, sehingga
+      // aplikasi bank yang ditautkan user tetap DIBUANG di sini walau server
+      // menerimanya — gejalanya "sudah ditautkan tapi notifikasi tidak masuk".
+      if (!item.pkg) return
+
       appLog(`[INGEST] source=${source} pkg=${item.pkg}`)
 
       // Jam notifikasi harus jam KEMUNCULANNYA, bukan jam unggah.

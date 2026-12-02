@@ -50,36 +50,44 @@
                       SATU daftar aplikasi, bukan "daftar bank" + "pilih aplikasi"
                       terpisah.
 
-                      Keluhan aslinya: BCA tampil aktif, tetapi Blu BCA — yang
-                      aplikasinya terpasang dan mengirim notifikasi — tidak ada
-                      di daftar, karena daftarnya hanya bank. Sekarang tiap baris
-                      adalah APLIKASI, jadi Blu muncul sebagai barisnya sendiri
-                      dan bisa punya akun sendiri.
+                      Tiap baris adalah APLIKASI (bukan bank), karena satu bank
+                      bisa punya beberapa aplikasi — BCA mobile dan Blu by BCA
+                      Digital adalah rekening berbeda.
+
+                      Statusnya satu sumbu: sudah tertaut atau belum. Sebelumnya
+                      ada tiga label bercampur (Terpasang / Sudah ada / Buat)
+                      yang mencampur fakta perangkat dengan fakta data.
                     -->
                     <ul class="flex flex-col gap-2">
                         <li v-for="app in options" :key="app.packageName">
-                            <button
-                                type="button"
-                                class="app-row press"
-                                :class="{ 'is-added': app.hasAccount }"
-                                :disabled="app.hasAccount || isCreating"
-                                @click="startCreate(app)">
-                                <span class="app-mark">
-                                    <UIcon :name="app.hasAccount ? 'i-heroicons-check' : 'i-heroicons-plus'" class="text-[16px]" />
+                            <div class="app-row" :class="{ 'is-linked': app.linked }">
+                                <span class="app-mark" :class="{ 'is-on': app.linked }">
+                                    <UIcon :name="app.linked ? 'i-heroicons-check' : 'i-heroicons-device-phone-mobile'" class="text-[16px]" />
                                 </span>
 
                                 <span class="app-body">
                                     <span class="app-name">{{ app.label }}</span>
                                     <span class="app-meta">
-                                        {{ app.accountName ?? app.packageName }}
-                                        <template v-if="!app.installed"> · tidak terpasang</template>
+                                        <template v-if="app.linked">Tertaut ke {{ app.accountName }}</template>
+                                        <template v-else>{{ app.packageName }}</template>
                                     </span>
                                 </span>
 
-                                <span v-if="app.hasAccount" class="app-tag">Sudah ada</span>
-                                <span v-else-if="app.installed" class="app-tag is-live">Terpasang</span>
-                                <span v-else class="app-tag">Buat</span>
-                            </button>
+                                <!--
+                                  Aksi tunggal per baris. Tertaut = ceklis, tidak
+                                  ada tombol. Belum tertaut = tombol Tautkan yang
+                                  membuka form pembuatan akun.
+                                -->
+                                <span v-if="app.linked" class="app-done">Tertaut</span>
+                                <button
+                                    v-else
+                                    type="button"
+                                    class="app-link press"
+                                    :disabled="isCreating"
+                                    @click="startCreate(app)">
+                                    Tautkan
+                                </button>
+                            </div>
                         </li>
                     </ul>
 
@@ -269,7 +277,7 @@ const createCustom = async () => {
 </script>
 
 <style scoped lang="scss">
-/* Satu baris per aplikasi. Satu ikon, satu label, satu keadaan. */
+/* Satu baris per aplikasi. Satu ikon, satu label, satu aksi. */
 .app-row {
     width: 100%;
     display: flex;
@@ -282,8 +290,30 @@ const createCustom = async () => {
     background: var(--surface);
 }
 
-.app-row.is-added {
-    opacity: 0.6;
+.app-row.is-linked {
+    opacity: 0.7;
+}
+
+/* Aksi per baris: satu tombol, bukan seluruh baris bisa ditekan. */
+.app-link {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--accent-fill);
+    color: var(--accent-ink);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.app-done {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--pos);
+    white-space: nowrap;
 }
 
 .app-mark {
@@ -326,16 +356,9 @@ const createCustom = async () => {
     white-space: nowrap;
 }
 
-.app-tag {
-    flex-shrink: 0;
-    font-size: 11px;
-    font-weight: 400;
-    line-height: 16px;
-    color: var(--ink-3);
-}
-
-.app-tag.is-live {
-    color: var(--pos);
+.app-mark.is-on {
+    background: var(--accent-fill);
+    color: var(--accent-ink);
 }
 
 .draft {
