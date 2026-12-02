@@ -11,7 +11,22 @@
     id="drawer"
     class="pointer-events-auto fixed inset-x-0 rounded-t-[28px] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden transition-all"
     :style="{
-      top: isMounted ? `${currentTop}px` : '100vh',
+      // Saat panel SEDANG bergerak (drag/settle/buka), pakai `currentTop`
+      // supaya animasinya jalan. Saat sudah tertutup, posisi DIKUNCI ke
+      // `snapTops.closed` (nilainya sama dengan `limits.max`).
+      //
+      // Kenapa dikunci: `currentTop` bisa basi. Modal yang dibuka dari aksi
+      // cepat memakai scroll-lock dan keyboard mengubah tinggi viewport, lalu
+      // `updatePositions()` menghitung ulang `limits.max` — sementara
+      // `currentTop` bisa saja tertinggal di nilai lama. Akibatnya panel
+      // berhenti di atas posisi tertutupnya: isi menyembul dan teks petunjuk
+      // terdorong ke atas. Mengunci ke `snapTops.closed` membuat gejala itu
+      // tidak mungkin terjadi, apa pun yang berubah selama modal terbuka.
+      top: !isMounted
+        ? '100vh'
+        : isOpen || isDragging || isSettling
+          ? `${currentTop}px`
+          : `${snapTops.closed}px`,
       // Berhenti DI ATAS bottom nav supaya tab tetap bisa ditekan.
       bottom: `${navHeight}px`,
       // SKALA Z-INDEX (satu-satunya tempat yang mendokumentasikannya):
@@ -73,8 +88,16 @@
     <!-- Isi drawer ditentukan oleh KONTEKS aktif (dokumen §4). Hanya satu
          konteks pada satu waktu; tidak ada drawer bersarang.
          id dipakai useDrawerUI.measureCompact untuk mengukur tinggi isi panel
-         aksi cepat, supaya drawer berhenti tepat setelah isinya habis. -->
-    <div id="drawer-content" class="relative flex-1 overflow-y-auto px-6 pb-6 no-scrollbar">
+         aksi cepat, supaya drawer berhenti tepat setelah isinya habis.
+
+         `invisible` saat tertutup: penjaga terakhir supaya isi tidak pernah
+         terlihat walau posisi panel salah. Tetap memakai `visibility`, bukan
+         `display`, supaya tata letak (dan perhitungan tinggi di
+         measureCompact) tidak berubah. -->
+    <div
+      id="drawer-content"
+      class="relative flex-1 overflow-y-auto px-6 pb-6 no-scrollbar"
+      :class="isOpen ? '' : 'invisible'">
       <slot>
         <DrawerQuickActions v-if="context === 'quick-actions'" />
         <DrawerCategoryPicker v-else-if="context === 'category-picker'" />
@@ -127,6 +150,7 @@ const { context, reset: resetDrawerContext } = useDrawerContext()
 const {
   currentTop,
   isDragging,
+  isSettling,
   isMounted,
   navHeight,
   onTouchStart,
@@ -138,6 +162,7 @@ const {
   toggle,
   isOpen,
   isHalf,
+  snapTops,
   setProfile,
   measureCompact,
   aboveModal,

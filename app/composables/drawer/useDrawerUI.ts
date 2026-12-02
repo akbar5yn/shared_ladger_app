@@ -319,5 +319,5 @@ export const useDrawerUI = () => {
         }
     };
 
-    return { currentTop, isDragging, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, isCompact, snapTops, profile, aboveModal, isInstant, setProfile, measureCompact, toggle, openDrawer, openHalf, openFull, openCompact, closeDrawer, closeDrawerInstant };
+    return { currentTop, isDragging, isSettling, isMounted, onTouchStart, onTouchMove, onTouchEnd, updatePositions, initialHeight, navHeight, isSpendingLocked, initObserver, isOpen, isHalf, isCompact, snapTops, profile, aboveModal, isInstant, setProfile, measureCompact, toggle, openDrawer, openHalf, openFull, openCompact, closeDrawer, closeDrawerInstant };
 };
