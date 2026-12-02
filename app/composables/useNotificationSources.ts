@@ -7,7 +7,12 @@ import {
   isInstalledAppsAvailable,
   type IInstalledApp,
 } from '~/services/installedApps'
-import { ALLOWED_PACKAGES } from '../../constant/package.helper'
+import {
+  ALLOWED_PACKAGES,
+  sourceBank,
+  sourceLabel,
+} from '../../constant/package.helper'
+import { suggestedAccountName, type IBankAppOption } from './bankAppOptions'
 
 /** Satu baris pilihan aplikasi di form tambah akun. */
 export interface ISourceOption {
@@ -21,6 +26,7 @@ export interface ISourceOption {
   /** Tidak bisa dipakai: sudah menunjuk akun lain. */
   conflict: boolean
 }
+
 
 /**
  * Pemilihan aplikasi sumber notifikasi untuk sebuah akun.
@@ -88,6 +94,47 @@ export const useNotificationSources = () => {
   const accountFor = (sourcePkg: string) =>
     mappings.value.find((m) => m.sourcePkg === sourcePkg)?.account ?? null
 
+  /**
+   * Daftar aplikasi bank untuk dijadikan akun.
+   *
+   * Satu daftar, bukan dua: aplikasi terpasang dan aplikasi yang didukung
+   * tetapi tidak terpasang digabung, dengan label dari perangkat bila ada.
+   *
+   * `hasAccount` dihitung dari nama akun yang cocok dengan label aplikasi —
+   * ini pendekatan yang sama dengan `isCreated` di useAccountManager, supaya
+   * modal tidak punya dua definisi berbeda tentang "akun ini sudah ada".
+   */
+  const appOptions = (accounts: { id: string; name: string }[]): IBankAppOption[] => {
+    const installedMap = new Map(installed.value.map((a) => [a.packageName, a]))
+    const names = accounts.map((a) => a.name.toLowerCase())
+
+    return ALLOWED_PACKAGES.map((pkg) => {
+      const device = installedMap.get(pkg)
+      const label = device?.label ?? sourceLabel(pkg)
+      const mapping = mappings.value.find((m) => m.sourcePkg === pkg)
+      const mappedAccountId = mapping?.accountId ?? null
+
+      // Cocokkan akun berdasarkan nama: label aplikasi yang dipangkas.
+      // Akun "Blu BCA" cocok untuk aplikasi berlabel "Blu BCA".
+      const suggested = suggestedAccountName(label).toLowerCase()
+      const match = names.findIndex(
+        (n) => n === suggested || n.includes(suggested) || suggested.includes(n),
+      )
+      const matchedAccount = match >= 0 ? accounts[match] : null
+
+      return {
+        packageName: pkg,
+        label,
+        installed: !!device,
+        mappedTo: mapping?.account?.name ?? null,
+        conflict: !!mappedAccountId && mappedAccountId !== matchedAccount?.id,
+        bank: sourceBank(pkg) ?? '',
+        hasAccount: !!matchedAccount,
+        accountName: matchedAccount?.name ?? null,
+      }
+    })
+  }
+
   const setMapping = async (sourcePkg: string, accountId: string) => {
     await notificationMappingService().set(sourcePkg, accountId)
     await refresh()
@@ -112,6 +159,7 @@ export const useNotificationSources = () => {
     canDetectInstalled,
     refresh,
     optionsFor,
+    appOptions,
     accountFor,
     setMapping,
     setMappings,

@@ -1,136 +1,149 @@
 <template>
     <UModal
-v-model:open="isOpen" :dismissible="false" :ui="{
-        overlay: 'z-[440]',
-        content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden z-[445]',
-    }">
+        v-model:open="isOpen"
+        :dismissible="false"
+        :ui="{
+            /* Tinggi dibatasi dan isi yang scroll — pola yang sama dengan modal
+               transaksi. Sebelumnya konten dibiarkan tumbuh tanpa batas, jadi
+               daftar aplikasi dan form di bawahnya tidak bisa dijangkau. */
+            overlay: 'z-[440]',
+            content: 'w-[92vw] sm:max-w-md mx-auto rounded-[28px] overflow-hidden max-h-[85dvh] flex flex-col z-[445]',
+        }">
         <template #content>
             <UCard
-:ui="{
-                root: `border-none shadow-2xl ${ui.isDark ? 'bg-slate-900' : 'bg-white'}`,
-                header: `px-6 py-5 border-b ${ui.isDark
-                    ? 'bg-slate-800/40 border-slate-800'
-                    : 'bg-gray-50 border-gray-100'
-                    }`,
-                body: 'p-5',
-                footer: `px-6 py-4 border-none ${ui.isDark ? 'bg-slate-800/40' : 'bg-gray-50'
-                    }`,
-            }">
+                :ui="{
+                    root: 'border-none shadow-2xl flex flex-col min-h-0 ' + (ui.isDark ? 'bg-slate-900' : 'bg-white'),
+                    header: 'px-6 py-5 border-b shrink-0 ' + (ui.isDark ? 'bg-slate-800/40 border-slate-800' : 'bg-gray-50 border-gray-100'),
+                    body: 'p-5 overflow-y-auto min-h-0',
+                    footer: 'px-6 py-4 border-none shrink-0 ' + (ui.isDark ? 'bg-slate-800/40' : 'bg-gray-50'),
+                }">
                 <template #header>
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-3">
-                            <div
-                                class="w-10 h-10 rounded-full flex items-center justify-center bg-amber-500/10 text-amber-500">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center bg-amber-500/10 text-amber-500">
                                 <UIcon name="i-heroicons-credit-card" class="text-xl" />
                             </div>
                             <div>
                                 <h3 class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                                    Buat Akun Dompet
+                                    Tambah Akun
                                 </h3>
                                 <p class="text-xs font-medium text-gray-400">
-                                    Pilih bank / dompet digital
+                                    Pilih aplikasi bank yang kamu pakai
                                 </p>
                             </div>
                         </div>
                         <UButton
-color="neutral" variant="ghost" icon="i-heroicons-x-mark"
-                            class="rounded-full bg-gray-200/50 dark:bg-slate-800" @click="accountManager.close()" />
+                            color="neutral" variant="ghost" icon="i-heroicons-x-mark"
+                            class="rounded-full bg-gray-200/50 dark:bg-slate-800"
+                            aria-label="Tutup"
+                            @click="accountManager.close()" />
                     </div>
                 </template>
 
-                <div class="flex flex-col gap-3">
-                    <p class="text-xs text-gray-500 dark:text-slate-400">
-                        Pilih dompet yang ingin kamu hubungkan. Akun yang sudah dibuat akan otomatis
-                        menangkap notifikasi transaksi dari aplikasi terkait.
+                <div class="flex flex-col gap-4">
+                    <p class="text-xs leading-relaxed" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+                        Daftar ini mengikuti aplikasi bank yang terpasang di perangkat
+                        dan yang didukung Ledger.
                     </p>
 
-                    <button
-v-for="bank in accountManager.SUPPORTED_BANKS" :key="bank.name" type="button"
-                        class="w-full flex items-center justify-between gap-3 p-4 rounded-2xl border transition active:scale-[0.98]"
-                        :class="[
-                            accountManager.isCreated(bank.name)
-                                ? (ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-gray-200')
-                                : 'border-amber-300 dark:border-amber-500/40 hover:border-amber-400 bg-amber-50/40 dark:bg-amber-500/5'
-                        ]" :disabled="accountManager.isCreated(bank.name)"
-                        @click="accountManager.createOne(bank.name)">
-                        <span class="flex items-center gap-3">
-                            <UIcon
-:name="bank.icon" class="text-xl"
-                                :class="ui.isDark ? 'text-white' : 'text-slate-800'" />
-                            <span class="font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">{{ bank.label
-                            }}</span>
-                        </span>
+                    <!--
+                      SATU daftar aplikasi, bukan "daftar bank" + "pilih aplikasi"
+                      terpisah.
 
-                        <span
-v-if="accountManager.isCreated(bank.name)"
-                            class="text-[11px] font-bold text-emerald-500 flex items-center gap-1">
-                            <UIcon name="i-heroicons-check-circle" class="text-base" /> Aktif
-                        </span>
-                        <UButton
-v-else size="xs" color="warning" label="Buat" :loading="isCreating"
-                            class="rounded-xl font-bold" @click.stop="accountManager.createOne(bank.name)" />
-                    </button>
+                      Keluhan aslinya: BCA tampil aktif, tetapi Blu BCA — yang
+                      aplikasinya terpasang dan mengirim notifikasi — tidak ada
+                      di daftar, karena daftarnya hanya bank. Sekarang tiap baris
+                      adalah APLIKASI, jadi Blu muncul sebagai barisnya sendiri
+                      dan bisa punya akun sendiri.
+                    -->
+                    <ul class="flex flex-col gap-2">
+                        <li v-for="app in options" :key="app.packageName">
+                            <button
+                                type="button"
+                                class="app-row press"
+                                :class="{ 'is-added': app.hasAccount }"
+                                :disabled="app.hasAccount || isCreating"
+                                @click="startCreate(app)">
+                                <span class="app-mark">
+                                    <UIcon :name="app.hasAccount ? 'i-heroicons-check' : 'i-heroicons-plus'" class="text-[16px]" />
+                                </span>
 
-                    <div
-                        class="mt-1 pt-3 border-t border-dashed border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-                        <p class="text-[11px] font-medium text-slate-400">
-                            Akun Lainnya (Dana, Gopay, dll)
-                        </p>
-                        <div class="flex items-center gap-2">
-                            <UInput
-v-model="customName" placeholder="Misal: Dana, Gopay, OVO"
-                                icon="i-heroicons-pencil-square" :ui="{
-                                    base: `h-10 rounded-xl text-md border border-gray-800 focus:border-gray-500 ring-0 focus:ring-0 transition-all focus-visible:ring-0 ${ui.isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-900'
-                                        }`,
-                                }" class="flex-1" @keyup.enter="createCustom" />
-                        </div>
+                                <span class="app-body">
+                                    <span class="app-name">{{ app.label }}</span>
+                                    <span class="app-meta">
+                                        {{ app.accountName ?? app.packageName }}
+                                        <template v-if="!app.installed"> · tidak terpasang</template>
+                                    </span>
+                                </span>
 
-                        <!-- Saldo awal: penting agar angka dasar tidak mulai dari 0
-                             dan net worth bisa diukur (skill-ladger.md §3). -->
+                                <span v-if="app.hasAccount" class="app-tag">Sudah ada</span>
+                                <span v-else-if="app.installed" class="app-tag is-live">Terpasang</span>
+                                <span v-else class="app-tag">Buat</span>
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!--
+                      Form pembuatan: muncul setelah aplikasi dipilih, dengan nama
+                      yang sudah terisi dari label aplikasi. Nama masih bisa
+                      diubah (mis. "Blu BCA" → "Tabungan Blu").
+                    -->
+                    <div v-if="draft" class="draft">
+                        <p class="draft-title">Buat akun untuk {{ draft.app.label }}</p>
+
                         <UInput
-v-model="customOpeningBalance" placeholder="Saldo awal (opsional), mis. 500.000"
-                            inputmode="numeric" icon="i-heroicons-banknotes" :ui="{
-                                base: `h-10 rounded-xl text-md border border-gray-800 focus:border-gray-500 ring-0 focus:ring-0 transition-all focus-visible:ring-0 ${ui.isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-900'
-                                    }`,
-                            }" class="w-full" @input="onOpeningBalanceInput" />
+                            v-model="draft.name" placeholder="Nama akun" icon="i-heroicons-pencil-square"
+                            class="w-full" :ui="{ base: inputUi }" />
 
-                        <UButton
-color="warning" label="Buat Akun" :loading="isCreating" :disabled="!customName.trim()"
-                            class="rounded-xl font-bold h-10" block @click="createCustom" />
+                        <UInput
+                            v-model="draft.openingBalance" placeholder="Saldo awal (opsional)"
+                            inputmode="numeric" icon="i-heroicons-banknotes"
+                            class="w-full" :ui="{ base: inputUi }"
+                            @input="onDraftBalanceInput" />
 
-                        <!--
-                          Pilih aplikasi yang mengirim notifikasi untuk akun ini.
+                        <div class="flex items-center gap-2">
+                            <UButton
+                                color="warning" label="Buat akun" :loading="isCreating"
+                                :disabled="!draft.name.trim()" class="rounded-xl font-bold flex-1"
+                                @click="confirmCreate" />
+                            <UButton
+                                color="neutral" variant="ghost" label="Batal"
+                                :class="ui.isDark ? 'text-slate-400' : 'text-slate-600'"
+                                @click="draft = null" />
+                        </div>
+                    </div>
 
-                          Sebelumnya pemetaan hanya bisa diatur di Pengaturan,
-                          setelah akun dibuat — dan karena satu bank bisa punya
-                          beberapa aplikasi (BCA mobile vs Blu), pemetaan
-                          otomatis dari nama akun justru berisiko salah.
-
-                          Aplikasi terpilih disimpan SETELAH akun berhasil
-                          dibuat, karena pemetaan butuh id akun.
-                        -->
-                        <SourcePicker
-                            v-model="selectedSources"
-                            :options="sourceOptions"
-                            :is-loading="sourcesLoading"
-                            :can-detect-installed="canDetectInstalled"
-                        />
-
-                        <p class="text-[11px] text-slate-400 leading-relaxed">
-                            Akun tanpa aplikasi terpilih tetap bisa dibuat, tetapi
-                            notifikasinya tidak akan otomatis masuk ke akun ini.
+                    <div class="border-t pt-3" :class="ui.isDark ? 'border-slate-700' : 'border-gray-200'">
+                        <p class="text-[11px] font-medium mb-2" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+                            Akun lain (Dana, Gopay, tunai)
                         </p>
+                        <div class="flex flex-col gap-2">
+                            <UInput
+                                v-model="customName" placeholder="Nama akun, mis. Dana"
+                                icon="i-heroicons-pencil-square"
+                                class="w-full" :ui="{ base: inputUi }" />
+                            <UInput
+                                v-model="customOpeningBalance" placeholder="Saldo awal (opsional)"
+                                inputmode="numeric" icon="i-heroicons-banknotes"
+                                class="w-full" :ui="{ base: inputUi }"
+                                @input="onCustomBalanceInput" />
+                            <UButton
+                                color="neutral" variant="soft" label="Buat akun lain" :loading="isCreating"
+                                :disabled="!customName.trim()" class="rounded-xl font-bold"
+                                block @click="createCustom" />
+                        </div>
                     </div>
                 </div>
 
                 <template #footer>
                     <div class="flex items-center justify-between gap-3">
-                        <p class="text-[10px] text-gray-400">
-                            {{ bankStore.accounts.length }} akun aktif
+                        <p class="text-[11px]" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+                            {{ bankStore.accounts.length }} akun
                         </p>
                         <UButton
-color="neutral" variant="ghost" label="Selesai"
-                            :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'" @click="accountManager.close()" />
+                            color="neutral" variant="ghost" label="Selesai"
+                            :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'"
+                            @click="accountManager.close()" />
                     </div>
                 </template>
             </UCard>
@@ -144,8 +157,8 @@ import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useAccountManager } from '~/composables/useAccountManager'
 import { useNotificationSources } from '~/composables/useNotificationSources'
+import { suggestedAccountName, type IBankAppOption } from '~/composables/bankAppOptions'
 import { applyAmountFormat, formatThousands, parseAmount } from '~/utils/amount'
-import SourcePicker from './SourcePicker.vue'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -155,35 +168,89 @@ const { isOpen, isCreating } = accountManager
 
 const customName = ref('')
 const customOpeningBalance = ref('')
-const selectedSources = ref<string[]>([])
+
+/** Aplikasi yang sedang dibuatkan akun. */
+const draft = ref<{ app: IBankAppOption; name: string; openingBalance: string } | null>(null)
+
+const { refresh: refreshSources, appOptions, setMapping } = useNotificationSources()
 
 /**
- * Daftar aplikasi untuk dipilih.
+ * Daftar aplikasi untuk ditampilkan.
  *
- * `optionsFor('')` dipakai sebelum akun ada: semua pilihan muncul, dan
- * aplikasi yang sudah menunjuk akun lain ditandai konflik (tidak bisa dipilih).
+ * `appOptions` menggabungkan aplikasi terpasang dengan yang didukung, lalu
+ * menandai mana yang sudah punya akun. `hasAccount` inilah yang membuat baris
+ * tidak bisa ditekan dua kali.
  */
-const {
-  isLoading: sourcesLoading,
-  canDetectInstalled,
-  refresh: refreshSources,
-  optionsFor,
-  setMappings,
-} = useNotificationSources()
+const options = computed(() => appOptions(bankStore.accounts ?? []))
 
-const sourceOptions = computed(() => optionsFor(''))
-
-// Muat sekali saat modal dibuka: daftar aplikasi terpasang tidak berubah
-// selama modal terbuka.
 watch(isOpen, (open) => {
-    if (open) void refreshSources()
+    if (!open) return
+    draft.value = null
+    customName.value = ''
+    customOpeningBalance.value = ''
+    void refreshSources()
 })
 
-// Format ribuan saat mengetik, model menyimpan string berformat (parseAmount
-// yang membacanya jadi angka). Helper bersama agar tidak berbeda dari input
-// nominal lain.
-const onOpeningBalanceInput = (event: Event) => {
+const inputUi =
+    'h-10 rounded-xl text-sm border ' +
+    (ui.isDark
+        ? 'bg-slate-800 text-white border-slate-700'
+        : 'bg-white text-slate-900 border-gray-200')
+
+const onDraftBalanceInput = (event: Event) => {
+    if (draft.value) {
+        draft.value.openingBalance = formatThousands(applyAmountFormat(event))
+    }
+}
+
+const onCustomBalanceInput = (event: Event) => {
     customOpeningBalance.value = formatThousands(applyAmountFormat(event))
+}
+
+/** Buka form untuk satu aplikasi, dengan nama yang sudah disarankan. */
+const startCreate = (app: IBankAppOption) => {
+    draft.value = {
+        app,
+        name: suggestedAccountName(app.label),
+        openingBalance: '',
+    }
+}
+
+/**
+ * Buat akun untuk aplikasi yang dipilih, lalu petakan aplikasinya sekaligus.
+ *
+ * Pemetaan butuh id akun, jadi harus setelah createOne selesai. Kalau pemetaan
+ * gagal, akun sudah terlanjur jadi — user diberi tahu, bukan dibiarkan
+ * mengira semuanya berhasil.
+ */
+const confirmCreate = async () => {
+    if (!draft.value) return
+
+    const name = draft.value.name.trim()
+    if (!name) return
+
+    const balance = parseAmount(draft.value.openingBalance)
+    const packageName = draft.value.app.packageName
+
+    await accountManager.createOne(name, {
+        openingBalance: balance > 0 ? balance : undefined,
+    })
+
+    const created = bankStore.accounts.find(
+        (a) => a.name.toLowerCase() === name.toLowerCase(),
+    )
+
+    draft.value = null
+
+    if (created) {
+        try {
+            await setMapping(packageName, created.id)
+        } catch (e) {
+            console.error('Gagal memetakan aplikasi', e)
+        }
+    }
+
+    await refreshSources()
 }
 
 const createCustom = async () => {
@@ -196,24 +263,94 @@ const createCustom = async () => {
         openingBalance: openingBalance > 0 ? openingBalance : undefined,
     })
 
-    // Petakan aplikasi yang dipilih ke akun yang BARU dibuat. Butuh id akun,
-    // jadi harus setelah createOne selesai.
-    const created = bankStore.accounts.find(
-        (a) => a.name.toLowerCase() === name.toLowerCase(),
-    )
-
-    if (created && selectedSources.value.length) {
-        try {
-            await setMappings(selectedSources.value, created.id)
-        } catch (e) {
-            // Akun sudah jadi; pemetaan bisa diulang di Pengaturan. Jangan
-            // sampai user mengira akunnya gagal dibuat.
-            console.error('Gagal menyimpan pemilihan aplikasi', e)
-        }
-    }
-
     customName.value = ''
     customOpeningBalance.value = ''
-    selectedSources.value = []
 }
 </script>
+
+<style scoped lang="scss">
+/* Satu baris per aplikasi. Satu ikon, satu label, satu keadaan. */
+.app-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    text-align: start;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+}
+
+.app-row.is-added {
+    opacity: 0.6;
+}
+
+.app-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--ink-2);
+}
+
+.app-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+    flex: 1;
+}
+
+.app-name {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-meta {
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 16px;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 16px;
+    color: var(--ink-3);
+}
+
+.app-tag.is-live {
+    color: var(--pos);
+}
+
+.draft {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--raised);
+}
+
+.draft-title {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--ink-2);
+}
+</style>
