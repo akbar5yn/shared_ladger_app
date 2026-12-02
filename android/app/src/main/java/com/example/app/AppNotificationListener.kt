@@ -143,12 +143,17 @@ class AppNotificationListener : NotificationListenerService() {
         val cleanTitle = title.replace("\"", "\\\"")
         val cleanText = text.replace("\"", "\\\"")
         val notifId = "$pkg-$postTime"
+        // Kunci HARUS sama dengan yang dibaca klien (BANK_NOTIFICATION_KEYS di
+        // useBankObserver: timestamp/time/postTime). Sebelumnya di sini ditulis
+        // "time" sementara klien hanya membaca "timestamp", sehingga jam
+        // kejadian hilang dan transaksi tercatat pada jam notifikasi diunggah.
         val newData = """
             {
                 "id":"$notifId",
                 "title":"$cleanTitle",
                 "text":"$cleanText",
                 "pkg":"$pkg",
+                "timestamp":$postTime,
                 "time":$postTime
             }
         """.trimIndent()

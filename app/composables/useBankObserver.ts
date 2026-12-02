@@ -6,6 +6,7 @@ import type { TBankNotificationPayload } from '~/types/INotification';
 import { useBankStore } from '~/stores/banks';
 import { notificationStorage, isNotificationStorageAvailable } from '~/services/notificationStorage'
 import { notificationService } from '~/services/notification.service';
+import { notificationTime } from '~/utils/transaction-time'
 
 const NotificationStorage = notificationStorage()
 let isObserved = false
@@ -32,13 +33,21 @@ export const useBankObserver = () => {
       }
       appLog(`[INGEST] source=${source} pkg=${item.pkg}`)
 
+      // Jam notifikasi harus jam KEMUNCULANNYA, bukan jam unggah.
+      //
+      // Antrean lokal dari AppNotificationListener menulis kunci "time",
+      // sedangkan event realtime memakai "timestamp". Membaca satu nama saja
+      // membuat jalur antrean kehilangan jamnya, lalu server mengisi dengan
+      // waktu sekarang — persis gejala "notif jam 18.29 tercatat 20.19".
+      const occurredAt = notificationTime(item)
+
       return await notificationService().ingest({
-        notificationId: item.id || `${item.pkg}-${item.timestamp ?? Date.now()}`,
+        notificationId: item.id || `${item.pkg}-${occurredAt ?? Date.now()}`,
         sourcePkg: item.pkg,
         sourceApp: item.pkg,
         title: item.title,
         text: item.text,
-        occurredAt: item.timestamp,
+        occurredAt,
       })
     } catch (err) {
       console.error('INGEST ERROR', err)

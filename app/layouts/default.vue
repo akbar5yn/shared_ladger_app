@@ -37,9 +37,9 @@
 </template>
 
 <script setup lang="ts">
-import Drawer from "~/components/dashboard/Drawer.vue";
-import DashboardHeader from "~/components/dashboard/DashboardHeader.vue";
-import BottomNav from "~/components/ui/BottomNav.vue";
+import Drawer from "~/components/drawer/Drawer.vue";
+import DashboardHeader from "~/components/layout/DashboardHeader.vue";
+import BottomNav from "~/components/layout/BottomNav.vue";
 import { useUIStore } from "~/stores/ui";
 import { useBankStore } from "~/stores/banks";
 import { useAuthStore } from "~/stores/auth";

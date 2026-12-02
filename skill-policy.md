@@ -8,6 +8,7 @@ Source of truth for which skills may be used in this project. Maintained manuall
 | --- | --- | --- |
 | project-gate | user (global) | Foundation gate — runs first every session |
 | project-skill-audit | project | Refreshes skill-audit-report.md |
+| frontend-guide | project | Read `FRONTEND.md` before touching any frontend code |
 
 ## Allowed
 
