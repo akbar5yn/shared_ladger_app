@@ -127,6 +127,23 @@ class="text-sm font-medium"
         <p v-if="!bankStore.accounts.length" class="text-[11px]" :class="ui.isDark ? 'text-amber-300/70' : 'text-amber-700'">
           Belum ada akun. Tambahkan akun terlebih dahulu.
         </p>
+
+        <!--
+          Peringatan yang mencegah notifikasi hilang diam-diam.
+
+          Selama user punya lebih dari satu akun, sumber tanpa pemetaan tidak
+          bisa ditebak server: notifikasinya berhenti di "perlu pilih akun".
+          Tanpa peringatan ini, gejalanya tampak seperti "notifikasi tidak
+          terdeteksi" padahal hanya belum dipetakan.
+        -->
+        <p
+          v-else-if="unmappedSources.length"
+          class="text-[11px] leading-relaxed rounded-lg px-2.5 py-2"
+          :class="ui.isDark ? 'bg-amber-500/10 text-amber-200' : 'bg-amber-50 text-amber-800'">
+          {{ unmappedSources.length }} sumber belum dipetakan:
+          {{ unmappedSources.map((s) => s.label).join(', ') }}.
+          Notifikasi dari sumber itu tidak akan otomatis masuk ke akun mana pun.
+        </p>
       </section>
 
       <!-- ============ 4. Privasi ============
@@ -278,6 +295,19 @@ const sources = computed(() =>
     enabled: captureAvailable.value,
   })),
 )
+
+/**
+ * Sumber yang belum punya akun tujuan.
+ *
+ * Hanya relevan bila user punya lebih dari satu akun: dengan tepat satu akun,
+ * server tetap bisa menebak. Dengan dua atau lebih, sumber tanpa pemetaan
+ * berhenti di "perlu pilih akun" — jadi ini peringatan yang berguna, bukan
+ * kebisingan.
+ */
+const unmappedSources = computed(() => {
+  if (bankStore.accounts.length <= 1) return []
+  return sources.value.filter((s) => !accountFor(s.pkg))
+})
 </script>
 
 <style scoped>
