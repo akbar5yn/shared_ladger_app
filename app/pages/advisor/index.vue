@@ -1,9 +1,8 @@
 <template>
   <div class="advisor-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Analisis"
-      title="Advisor"
-      subtitle="Rekomendasi berbasis aturan, bukan nasihat profesional." />
+      title="Analisis"
+      subtitle="Rekomendasi berbasis aturan, bukan nasihat profesional" />
 
     <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
       <DrawerAdvisor />
@@ -12,9 +11,9 @@
 </template>
 
 <script setup lang="ts">
-import DrawerAdvisor from '~/components/dashboard/drawer/DrawerAdvisor.vue'
+import DrawerAdvisor from '~/components/drawer/DrawerAdvisor.vue'
 
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 </script>

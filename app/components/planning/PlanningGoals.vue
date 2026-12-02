@@ -92,7 +92,7 @@ class="flex justify-between text-sm"
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAdvisor } from '~/composables/useAdvisor'
-import PlanningCrudModal from './PlanningCrudModal.vue'
+import PlanningCrudModal from '~/components/planning/PlanningCrudModal.vue'
 import type { IFinancialGoal } from '~/services/fund.service'
 
 const ui = useUIStore()

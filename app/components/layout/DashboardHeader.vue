@@ -17,7 +17,24 @@
       </button>
       <div class="flex flex-col gap-0.5 min-w-0">
         <span class="name truncate">{{ userInfo?.name ?? 'Pengguna' }}</span>
-        <span class="scope truncate">{{ scopeLabel }}</span>
+        <!--
+          Akun aktif harus terbaca dari halaman mana pun.
+
+          Sebelumnya konteks ini hanya berupa teks kecil ("Rekening BCA") yang
+          mudah terlewat, padahal seluruh angka di layar bergantung padanya:
+          transaksi yang dicatat akan masuk ke akun ini. Sekarang ditandai
+          badge supaya terbaca sebagai keadaan, bukan keterangan.
+        -->
+        <button
+          v-if="accountLabel"
+          type="button"
+          class="account-badge press"
+          :aria-label="`Akun aktif: ${accountLabel}. Ganti akun`"
+          @click="pickAccount">
+          <span class="badge-dot" />
+          <span class="badge-text truncate">{{ accountLabel }}</span>
+        </button>
+        <span v-else class="scope truncate">Belum ada akun</span>
       </div>
     </div>
 
@@ -47,16 +64,35 @@
 import { useAuthStore } from '~/stores/auth'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { isDebugEnabled } from '~/utils/app-env'
 
 const { userInfo } = useAuthStore()
 const themeStore = useUIStore()
 const bankStore = useBankStore()
+const { openContext } = useDrawerContext()
 const router = useRouter()
 const imgLoaded = ref(false)
 
 const goSettings = () => {
   void router.push('/settings')
+}
+
+/** Nama akun aktif, sumber tunggal untuk badge di header. */
+const accountLabel = computed(() => {
+  const acc = bankStore.accounts.find((a) => a.id === bankStore.activeAccountId)
+  return acc ? acc.name.toUpperCase() : ''
+})
+
+/**
+ * Badge ini juga jalan pintas: menekannya membuka pemilih akun, jadi akun
+ * bisa diganti dari halaman mana pun tanpa kembali ke Beranda.
+ */
+const pickAccount = () => {
+  openContext('account-picker', {
+    payload: { pickerFor: 'set-active' },
+    full: true,
+  })
 }
 
 // Header is transparent at rest and gains a surface only once content scrolls
@@ -133,12 +169,7 @@ onUnmounted(() => {
 
 const isDark = computed(() => themeStore.isDark)
 
-// Which money this header is talking about. The name alone does not say it.
-const scopeLabel = computed(() => {
-  const account = bankStore.currentAccount
-  if (!account) return 'Semua akun'
-  return `Rekening ${account.name.toUpperCase()}`
-})
+// Konteks akun kini dipakai sebagai badge (`accountLabel`), bukan teks kecil.
 
 function onImgLoad() {
   imgLoaded.value = true
@@ -222,6 +253,36 @@ const onProfileTap = () => {
   font-weight: 400;
   line-height: 16px;
   color: var(--ink-3);
+}
+
+/* Badge akun aktif. Sengaja berbentuk pil tipis dengan titik, bukan teks biasa:
+   ini keadaan yang menentukan ke mana uang dicatat, jadi harus terbaca. */
+.account-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  align-self: flex-start;
+}
+
+.badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--accent-fill);
+}
+
+.badge-text {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0;
 }
 
 .icon-btn {

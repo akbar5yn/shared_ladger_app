@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 
 /**
  * Regression test: pemilihan akun di modal "Pindah Dana".
@@ -27,16 +26,17 @@ import { fileURLToPath } from 'node:url'
  * komentar di akhir berkas.
  */
 
-// `import.meta.url` menunjuk ke berkas ini (app/components/dashboard/), jadi
-// naik tiga tingkat untuk mencapai akar proyek.
-const root = fileURLToPath(new URL('../../../', import.meta.url))
+// Akar proyek dari cwd, bukan dari kedalaman folder test ini: rantai
+// '../../' berubah setiap kali test dipindah, dan diam-diam menunjuk folder
+// yang salah. Vitest selalu berjalan dari akar proyek.
+const root = process.cwd() + '/'
 
 // Line ending dinormalkan ke "\n": di Windows berkas di-checkout sebagai CRLF,
 // dan pola yang berakhir `\)\n` tidak akan cocok dengan `)\r\n`.
 const read = (relative: string) =>
   readFileSync(`${root}${relative}`, 'utf8').replace(/\r\n/g, '\n')
 
-const transferModal = read('app/components/dashboard/TransferModal.vue')
+const transferModal = read('app/components/transactions/TransferModal.vue')
 const mainCss = read('app/assets/css/main.css')
 
 /** Semua nilai z-index yang dipakai di sebuah berkas, sebagai angka. */

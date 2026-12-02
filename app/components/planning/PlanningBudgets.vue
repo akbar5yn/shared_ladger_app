@@ -94,7 +94,7 @@ class="w-full h-1.5 rounded-full overflow-hidden"
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAdvisor } from '~/composables/useAdvisor'
-import PlanningCrudModal from './PlanningCrudModal.vue'
+import PlanningCrudModal from '~/components/planning/PlanningCrudModal.vue'
 import type { IBudgetUsage } from '~/services/fund.service'
 
 const ui = useUIStore()

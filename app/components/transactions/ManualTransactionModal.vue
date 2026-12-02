@@ -137,6 +137,7 @@ import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import type { TCategory } from '~/types/ITransaction'
 import { formatThousands, normalizeDigits } from '~/utils/amount'
+import { manualTransactionDate } from '~/utils/transaction-time'
 
 const ui = useUIStore()
 const bankStore = useBankStore()
@@ -167,6 +168,16 @@ const form = reactive({
   category: undefined as TCategory | undefined,
   transactionDate: today(),
 })
+
+/**
+ * Tanggal transaksi dari pilihan user, dengan JAM yang sebenarnya.
+ *
+ * Input `<input type="date">` hanya membawa tanggal. Versi lama menempelkan
+ * `T12:00:00` ke semuanya, sehingga transaksi pukul 20.00 tercatat 12.00.
+ * Aturannya ada di `manualTransactionDate` (app/utils) supaya bisa diuji.
+ */
+const resolveTransactionDate = (): string =>
+  manualTransactionDate(form.transactionDate)
 
 // Nominal diketik sebagai teks supaya bisa pakai titik ribuan.
 const amountInput = ref('')
@@ -283,9 +294,7 @@ const submit = async () => {
     amount: form.amount,
     type: form.type,
     category: form.category,
-    transactionDate: form.transactionDate
-      ? new Date(`${form.transactionDate}T12:00:00`).toISOString()
-      : undefined,
+    transactionDate: resolveTransactionDate(),
   })
 }
 </script>

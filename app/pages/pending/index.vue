@@ -1,17 +1,13 @@
 <template>
   <div class="pending-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Peninjauan"
-      title="Notifikasi Masuk"
-      subtitle="Belum jadi transaksi sampai kamu tekan Simpan.">
+      title="Notifikasi masuk"
+      subtitle="Belum jadi transaksi sampai kamu tekan Simpan">
       <template #action>
-        <button
-          type="button"
-          class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
-          :class="ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'"
-          @click="reload">
-          Muat ulang
-        </button>
+        <PageAction
+          label="Muat ulang"
+          icon="i-heroicons-arrow-path"
+          @click="reload" />
       </template>
     </PageHeader>
 
@@ -103,7 +99,8 @@
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
+import PageAction from '~/components/layout/PageAction.vue'
 import { useUIStore } from '~/stores/ui'
 import { useNotifications } from '~/composables/useNotifications'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'

@@ -3,12 +3,15 @@
     <PageHeader title="Akun" subtitle="Saldo tiap rekening dan dompet">
       <template #action>
         <div class="header-actions">
-          <button type="button" class="btn-quiet press" @click="openAccountPicker">
-            Akun aktif
-          </button>
-          <button type="button" class="btn-primary press" @click="accountManager.open()">
-            Tambah
-          </button>
+          <PageAction
+            label="Akun aktif"
+            icon="i-heroicons-banknotes"
+            @click="openAccountPicker" />
+          <PageAction
+            label="Tambah"
+            icon="i-heroicons-plus"
+            variant="primary"
+            @click="accountManager.open()" />
         </div>
       </template>
     </PageHeader>
@@ -92,14 +95,15 @@
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
+import PageAction from '~/components/layout/PageAction.vue'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAccountManager } from '~/composables/useAccountManager'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
-import CreateAccountModal from '~/components/dashboard/CreateAccountModal.vue'
-import SavingsAccountModal from '~/components/dashboard/SavingsAccountModal.vue'
-import EditAccountModal from '~/components/dashboard/EditAccountModal.vue'
+import CreateAccountModal from '~/components/accounts/CreateAccountModal.vue'
+import SavingsAccountModal from '~/components/accounts/SavingsAccountModal.vue'
+import EditAccountModal from '~/components/accounts/EditAccountModal.vue'
 import { useAccountSavings } from '~/composables/useAccountSavings'
 import type { IDataAccount, TAccountType } from '~/types/ITransaction'
 
@@ -230,16 +234,6 @@ const metaFor = (acc: IDataAccount) => {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.btn-quiet {
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--raised);
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
 }
 
 .btn-primary {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { spendRatio } from './spend-ratio'
+import { spendRatio } from '~/utils/spend-ratio'
 
 /**
  * Regression test: "Efisiensi Saldo" melaporkan 100% walaupun pengeluaran

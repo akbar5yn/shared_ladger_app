@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 
 /**
  * Regression test: aturan edit & hapus akun.
@@ -19,11 +18,14 @@ import { fileURLToPath } from 'node:url'
  *   3. saldo tidak pernah dikirim dari form edit (koreksi lewat rekonsiliasi).
  */
 
-const root = fileURLToPath(new URL('../../../', import.meta.url))
+// Akar proyek dari cwd, bukan dari kedalaman folder test ini: rantai
+// '../../' berubah setiap kali test dipindah, dan diam-diam menunjuk folder
+// yang salah. Vitest selalu berjalan dari akar proyek.
+const root = process.cwd() + '/'
 const read = (relative: string) =>
   readFileSync(`${root}${relative}`, 'utf8').replace(/\r\n/g, '\n')
 
-const modal = read('app/components/dashboard/EditAccountModal.vue')
+const modal = read('app/components/accounts/EditAccountModal.vue')
 const manager = read('app/composables/useAccountManager.ts')
 const service = read('app/services/transaction.service.ts')
 const types = read('app/types/ITransaction.ts')

@@ -1,35 +1,19 @@
 <template>
   <div class="transactions-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Catatan"
       title="Transaksi"
-      subtitle="Hanya transaksi yang sudah terkonfirmasi.">
+      subtitle="Hanya transaksi yang sudah terkonfirmasi">
       <template #action>
-        <!--
-          `shrink-0` + `whitespace-nowrap` di kedua tombol: keadaan yang
-          dibungkus (wrap) sama sekali. PageHeader sudah menahan slot aksi
-          dari penyusutan; baris ini menambah pengaman kedua agar teks satu
-          kata seperti "Muat ulang" tidak pernah pecah jadi dua baris.
-          Berat 500, bukan 700 — tombol bukan judul.
-        -->
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap active:scale-95 transition-colors"
-            :class="hasFilter
-              ? (ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white')
-              : (ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700')"
-            @click="openFilter">
-            Filter
-            <UIcon v-if="hasFilter" name="i-heroicons-check-badge" class="text-xs" />
-          </button>
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap active:scale-95 transition-colors"
-            :class="ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'"
-            @click="reload">
-            Muat ulang
-          </button>
+        <div class="header-actions">
+          <PageAction
+            label="Filter"
+            icon="i-heroicons-funnel"
+            :dot="hasFilter"
+            @click="openFilter" />
+          <PageAction
+            label="Muat ulang"
+            icon="i-heroicons-arrow-path"
+            @click="reload" />
         </div>
       </template>
     </PageHeader>
@@ -55,9 +39,10 @@
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
+import PageAction from '~/components/layout/PageAction.vue'
 import { useUIStore } from '~/stores/ui'
-import DrawerHistory from '~/components/dashboard/drawer/DrawerHistory.vue'
+import DrawerHistory from '~/components/drawer/DrawerHistory.vue'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { formatThousands } from '~/utils/amount'
@@ -140,5 +125,13 @@ const reload = () => {
   height: 100%;
   min-height: 0;
   padding-top: 6rem;
+}
+
+/* Dua aksi kepala halaman berdampingan, tidak boleh menyusut sampai label
+   terpotong. Bentuk tombolnya milik PageAction, bukan halaman ini. */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>

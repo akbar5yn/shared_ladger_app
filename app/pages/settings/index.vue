@@ -1,9 +1,8 @@
 <template>
   <div class="settings-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Konfigurasi"
       title="Pengaturan"
-      subtitle="Izin notifikasi, sumber data, dan privasi." />
+      subtitle="Izin notifikasi, sumber data, dan privasi" />
 
     <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32 flex flex-col gap-5">
 
@@ -195,7 +194,7 @@ class="text-sm font-medium"
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'

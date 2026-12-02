@@ -1,9 +1,8 @@
 <template>
   <div class="planning-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Uang"
       title="Dana"
-      subtitle="Uang mana yang dilindungi, mana yang bisa dipakai." />
+      subtitle="Uang mana yang dilindungi, mana yang bisa dipakai" />
 
     <!-- Tab internal, bukan route terpisah — satu tanggung jawab halaman
          agar tidak membanjiri bottom nav (dokumen §9). -->
@@ -31,11 +30,11 @@
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
-import PlanningFunds from '~/components/dashboard/planning/PlanningFunds.vue'
-import PlanningBudgets from '~/components/dashboard/planning/PlanningBudgets.vue'
-import PlanningCategories from '~/components/dashboard/planning/PlanningCategories.vue'
+import PlanningFunds from '~/components/planning/PlanningFunds.vue'
+import PlanningBudgets from '~/components/planning/PlanningBudgets.vue'
+import PlanningCategories from '~/components/planning/PlanningCategories.vue'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 

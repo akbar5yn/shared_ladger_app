@@ -33,6 +33,26 @@
       </button>
     </div>
 
+    <!--
+      Pilih akun dari mana saja.
+
+      Sebelumnya akun aktif hanya bisa diganti dari Beranda (swipe kartu) atau
+      halaman Akun. Dari halaman Transaksi, mengganti akun berarti meninggalkan
+      halaman itu dua kali. Baris ini membuka pemilih akun yang sama tanpa
+      berpindah halaman.
+    -->
+    <button type="button" class="account-pick press" @click="pickAccount">
+      <span class="account-mark">
+        <UIcon name="i-heroicons-banknotes" class="text-[16px]" />
+      </span>
+      <span class="account-body">
+        <span class="account-label">Akun aktif</span>
+        <span class="account-name">{{ activeAccountName }}</span>
+      </span>
+      <span class="account-balance figure">{{ activeAccountBalance }}</span>
+      <UIcon name="i-heroicons-chevron-right" class="account-chevron text-[16px]" />
+    </button>
+
     <!-- The one rule the whole product depends on, stated once. -->
     <p class="note">
       Notifikasi bank masuk sebagai antrean. Tidak ada yang menjadi transaksi
@@ -46,6 +66,9 @@ import { useNotifications } from '~/composables/useNotifications'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { useTransferModal } from '~/composables/useTransferModal'
 import { useDrawerUI } from '~/composables/drawer/useDrawerUI'
+import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
+import { useBankStore } from '~/stores/banks'
+import { useTransactionStore } from '~/stores/useTransactionStore'
 
 const { open: openManualTransaction } = useManualTransaction()
 const { open: openTransfer } = useTransferModal()
@@ -71,6 +94,37 @@ const router = useRouter()
 const goPending = () => {
   void router.push('/pending')
 }
+
+/**
+ * Akun aktif ditampilkan di baris ini supaya user tahu ke akun mana transaksi
+ * akan dicatat SEBELUM menekan aksi di atas.
+ */
+const bankStore = useBankStore()
+const transactionStore = useTransactionStore()
+const { openContext } = useDrawerContext()
+
+const activeAccountName = computed(() => {
+  const acc = bankStore.accounts.find((a) => a.id === bankStore.activeAccountId)
+  return acc ? acc.name.toUpperCase() : 'Belum dipilih'
+})
+
+const activeAccountBalance = computed(() => {
+  const acc = bankStore.accounts.find((a) => a.id === bankStore.activeAccountId)
+  return acc ? transactionStore.formatIDR(acc.balance) : ''
+})
+
+/**
+ * Buka pemilih akun di drawer yang sama, tanpa berpindah halaman.
+ *
+ * `full: true` memberi panel ruang penuh karena daftar akun bisa panjang.
+ * Konteks diganti di tempat: tidak ada drawer bersarang.
+ */
+const pickAccount = () => {
+  openContext('account-picker', {
+    payload: { pickerFor: 'set-active' },
+    full: true,
+  })
+}
 </script>
 
 <style scoped lang="scss">
@@ -78,6 +132,70 @@ const goPending = () => {
   font-size: 12px;
   font-weight: 400;
   line-height: 16px;
+  color: var(--ink-3);
+}
+
+/* Baris akun aktif: satu target besar, angka di kanan, sejajar dengan
+   angka di halaman lain. */
+.account-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  text-align: start;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.account-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink-2);
+}
+
+.account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-label {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.account-name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-balance {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink-2);
+  flex-shrink: 0;
+}
+
+.account-chevron {
+  flex-shrink: 0;
   color: var(--ink-3);
 }
 
