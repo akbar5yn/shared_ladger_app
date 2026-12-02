@@ -1,23 +1,26 @@
 <template>
-  <!-- Bulan ini: arus kas lintas SEMUA akun, dari Financial Calculator di
-       server. Sengaja bukan per-akun — tampilan per-akun pernah menampilkan
-       Rp0 padahal ada pemasukan di akun lain, sehingga dua panel di layar
-       yang sama saling bertentangan (dokumen §3: hindari metrik duplikat). -->
+  <!-- Arus kas lintas SEMUA akun, dari Financial Calculator di server.
+       Sengaja bukan per-akun — tampilan per-akun pernah menampilkan Rp0
+       padahal ada pemasukan di akun lain, sehingga dua panel di layar yang
+       sama saling bertentangan (dokumen §3: hindari metrik duplikat). -->
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <div class="min-w-0">
         <p
           class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Bulan Ini
+          Arus Kas
         </p>
         <!--
-          Lingkup ditulis. Angka di bawah adalah arus kas SEMUA akun pada
-          bulan kalender, bukan saldo satu rekening — berbeda dari kartu
-          "Uang di rekening ini" di atas.
+          Lingkup ditulis: arus kas SEMUA akun sejak gajian terakhir, bukan
+          saldo satu rekening dan bukan bulan kalender.
+
+          Periode mengikuti SIKLUS GAJIAN, bukan bulan. Gajian tgl 28 membuat
+          bulan kalender menampilkan pemasukan 0 selama tanggal 1–27, sehingga
+          arus kas tampak minus tanpa ada yang salah dengan belanja.
         -->
         <p class="text-[10px] mt-0.5" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Semua akun · arus kas bulan kalender
+          Semua akun · sejak gajian terakhir
         </p>
       </div>
       <span class="text-sm" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
@@ -176,12 +179,19 @@ const signed = (value?: number) => {
 
 const periodLabel = computed(() => {
   const p = metrics.value?.period
-  if (!p) return '—'
-  const label = new Date(p.start).toLocaleDateString('id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  })
-  return p.isComplete ? label : `${label} · berjalan`
+  if (!p) return '-'
+
+  // Rentang tanggal, bukan nama satu bulan: periode mengikuti siklus gajian
+  // (mis. 28 Nov – 27 Des), sehingga menulis "November 2026" akan menyesatkan
+  // — mayoritas isinya justru Desember.
+  const short = (iso: string) =>
+    new Date(iso).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'Asia/Jakarta',
+    })
+
+  const range = `${short(p.start)} – ${short(p.end)}`
+  return p.isComplete ? range : `${range} · berjalan`
 })
 </script>
