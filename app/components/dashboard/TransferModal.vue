@@ -48,17 +48,31 @@
             laporan bulananmu tetap benar.
           </div>
 
+          <!--
+            Popup pilihan akun WAJIB punya z-index sendiri.
+
+            USelect merender daftar pilihan lewat portal ke <body> tanpa
+            z-index sama sekali, sedangkan overlay modal ini dinaikkan ke
+            z-[440]. Akibatnya daftar terlihat (ia digambar setelah overlay)
+            tetapi seluruhnya tertutup overlay, jadi tidak satu pun opsi bisa
+            diklik — "dari akun" dan "ke akun" tidak bisa dipilih.
+
+            z-[460] menaruhnya di atas overlay (440) dan konten (445), tetap
+            di bawah toast (600).
+          -->
           <UFormField label="Dari akun" :ui="{ label: labelUi }">
             <USelect
               v-model="form.fromAccountId" :items="accountOptions"
-              placeholder="Pilih akun asal" class="w-full" :ui="{ base: inputUi }"
+              placeholder="Pilih akun asal" class="w-full"
+              :ui="{ base: inputUi, content: popupUi }"
             />
           </UFormField>
 
           <UFormField label="Ke akun" :ui="{ label: labelUi }">
             <USelect
               v-model="form.toAccountId" :items="accountOptions"
-              placeholder="Pilih akun tujuan" class="w-full" :ui="{ base: inputUi }"
+              placeholder="Pilih akun tujuan" class="w-full"
+              :ui="{ base: inputUi, content: popupUi }"
             />
             <p v-if="sameAccount" class="text-xs text-rose-500 mt-1">
               Akun asal dan tujuan tidak boleh sama.
@@ -159,6 +173,13 @@ const labelUi = computed(
 const inputUi = computed(
   () =>
     `h-11 rounded-xl text-sm border ${ui.isDark ? 'bg-slate-800 text-white border-slate-700' : 'bg-white text-slate-900 border-gray-200'} focus:ring-0 focus-visible:ring-0`,
+)
+
+// The select list is portalled outside this modal, so it must outrank the
+// modal's own overlay (z-440). See `--z-popup` in main.css.
+const popupUi = computed(
+  () =>
+    `z-[460] ${ui.isDark ? 'bg-slate-800 text-white ring-slate-700' : 'bg-white text-slate-900 ring-gray-200'}`,
 )
 
 const close = () => {
