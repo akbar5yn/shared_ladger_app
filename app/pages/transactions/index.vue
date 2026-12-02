@@ -5,10 +5,17 @@
       title="Transaksi"
       subtitle="Hanya transaksi yang sudah terkonfirmasi.">
       <template #action>
-        <div class="flex items-center gap-2">
+        <!--
+          `shrink-0` + `whitespace-nowrap` di kedua tombol: keadaan yang
+          dibungkus (wrap) sama sekali. PageHeader sudah menahan slot aksi
+          dari penyusutan; baris ini menambah pengaman kedua agar teks satu
+          kata seperti "Muat ulang" tidak pernah pecah jadi dua baris.
+          Berat 500, bukan 700 — tombol bukan judul.
+        -->
+        <div class="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition flex items-center gap-1"
+            class="px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap active:scale-95 transition-colors"
             :class="hasFilter
               ? (ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white')
               : (ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700')"
@@ -18,7 +25,7 @@
           </button>
           <button
             type="button"
-            class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
+            class="px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap active:scale-95 transition-colors"
             :class="ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'"
             @click="reload">
             Muat ulang
@@ -53,6 +60,7 @@ import { useUIStore } from '~/stores/ui'
 import DrawerHistory from '~/components/dashboard/drawer/DrawerHistory.vue'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
+import { formatThousands } from '~/utils/amount'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
@@ -85,10 +93,20 @@ const filterSummary = computed(() => {
       f.type === 'income' ? 'Masuk' : f.type === 'expense' ? 'Keluar' : 'Pindah',
     )
   }
-  if (f.from) parts.push(`dari ${f.from}`)
-  if (f.to) parts.push(`sampai ${f.to}`)
-  if (f.min !== null) parts.push(`min ${f.min}`)
-  if (f.max !== null) parts.push(`maks ${f.max}`)
+  // Tanggal dibaca sebagai "5 Des", bukan "2026-12-05".
+  const readable = (iso: string) =>
+    new Date(iso).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Jakarta',
+    })
+  if (f.from) parts.push(`dari ${readable(f.from)}`)
+  if (f.to) parts.push(`sampai ${readable(f.to)}`)
+  // Nominal diformat ribuan seperti seluruh angka lain di aplikasi;
+  // "min 1000000" adalah angka satu-satunya yang tampil mentah.
+  if (f.min !== null) parts.push(`min ${formatThousands(String(f.min))}`)
+  if (f.max !== null) parts.push(`maks ${formatThousands(String(f.max))}`)
   return parts.join(' · ') || 'Semua transaksi'
 })
 

@@ -18,22 +18,36 @@
     </p>
 
     <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
+      <!--
+        Kolom kiri yang MENYERAP penyusutan (`flex-1 min-w-0`), kolom aksi
+        yang TIDAK boleh menyusut (`shrink-0`).
+
+        Tanpa ini judul + subjudul panjang menekan slot aksi sampai teks
+        tombolnya pecah — "Muat ulang" jadi dua baris. Membaliknya membuat
+        teks judul yang mengecil, yang jauh lebih wajar karena memang bisa
+        dipatahkan per kata.
+      -->
+      <div class="min-w-0 flex-1">
         <!--
           Berat 600, bukan 900. Hierarki datang dari ukuran dan warna, bukan
           dari tebal berlebih — judul 2xl sudah cukup menonjol dengan berat 600.
         -->
         <h1
-          class="text-2xl font-semibold tracking-tight leading-tight"
+          class="text-2xl font-semibold tracking-tight leading-tight break-words"
           :class="ui.isDark ? 'text-white' : 'text-slate-900'">
           {{ title }}
         </h1>
-        <p v-if="subtitle" class="text-sm mt-0.5" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
+        <p
+          v-if="subtitle"
+          class="text-sm mt-0.5 break-words"
+          :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
           {{ subtitle }}
         </p>
       </div>
 
-      <slot name="action" />
+      <div class="shrink-0">
+        <slot name="action" />
+      </div>
     </div>
   </header>
 </template>

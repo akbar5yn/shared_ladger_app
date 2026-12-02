@@ -4,8 +4,8 @@
       <p class="text-sm font-medium" :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
         Riwayat Transaksi
       </p>
-      <span class="text-sm font-bold" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-        {{ total }} item
+      <span class="text-sm font-medium" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+        {{ total }} transaksi
       </span>
     </div>
 
@@ -42,8 +42,10 @@ v-if="usedPercent !== null"
           :style="{ width: `${usedPercent}%` }" />
       </div>
 
-      <p class="text-sm leading-none" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
-        *Perbandingan total pengeluaran terhadap saldo aktual.
+      <!-- Tanpa tanda "*" di depan: itu penanda catatan kaki, tapi tidak ada
+           catatan kaki yang dirujuknya, jadi terbaca seperti sisa editan. -->
+      <p class="text-sm leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
+        Perbandingan total pengeluaran terhadap saldo aktual.
       </p>
     </div>
 
