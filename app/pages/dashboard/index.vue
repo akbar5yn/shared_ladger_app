@@ -145,8 +145,17 @@ watch(
 
 <style scoped>
 .dashboard-page {
-  /* Height reference for the absolute header and the scroll area. */
+  /* Height reference for the absolute header and the scroll area.
+
+     The flex column is load-bearing, not decoration: without it `.main-index`
+     has no definite height to shrink against, so `flex: 1 1 auto` does
+     nothing, the element grows to its full content height and never
+     overflows. The layout wrapper would then be the scroller instead, and the
+     header — which listens to `#main-slot` — would never see a scroll, so it
+     stayed transparent after scrolling. */
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
 }

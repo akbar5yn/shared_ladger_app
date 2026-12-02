@@ -127,6 +127,10 @@ export interface IDataAccount {
   currency?: string
   openingBalance?: number
   isActive?: boolean
+  // Jumlah transaksi yang menunjuk akun ini (sebagai sumber atau tujuan
+  // transfer). Dipakai UI untuk membedakan akun kosong (boleh dihapus) dari
+  // akun yang punya riwayat (hanya boleh dinonaktifkan).
+  transactionCount?: number
   createdAt: Date
 }
 

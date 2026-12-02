@@ -63,32 +63,72 @@ const goSettings = () => {
 // behind it. A gradient is unnecessary: one flat surface step plus a hairline
 // does the same job and does not tint the text under it.
 const scrolled = ref(false)
-let scrollTarget: HTMLElement | null = null
-let handleScroll: (() => void) | null = null
+let listeners: { el: HTMLElement; fn: () => void }[] = []
+let resizeObserver: ResizeObserver | null = null
 
-// `#main-slot` hanya ada di /dashboard. Halaman lain memakai container milik
-// layout, jadi harus ada fallback — tanpa itu header tidak pernah menjadi solid
-// di halaman selain Beranda.
-const findScroller = () =>
-  document.getElementById('main-slot') ??
-  document.querySelector<HTMLElement>('.glass-layer .main-slot')
+/**
+ * The pane that actually scrolls.
+ *
+ * This used to listen to `#main-slot` alone. When that element stopped being
+ * the scroller — its flex parent was removed and it grew to its full content
+ * height — the header silently stayed transparent forever, with no error to
+ * notice. So instead of trusting one selector, every plausible ancestor is
+ * observed and whichever one can actually scroll decides the state.
+ */
+const findScrollers = (): HTMLElement[] => {
+  const candidates = [
+    document.getElementById('main-slot'),
+    document.querySelector<HTMLElement>('.glass-layer .main-slot'),
+    document.querySelector<HTMLElement>('.glass-layer'),
+  ].filter((el): el is HTMLElement => !!el)
+
+  return [...new Set(candidates)]
+}
+
+// Seed the state from whichever pane is scrollable right now.
+const syncNow = () => {
+  const scroller = findScrollers().find((el) => el.scrollHeight > el.clientHeight)
+  scrolled.value = (scroller?.scrollTop ?? 0) > 4
+}
+
+const detach = () => {
+  for (const { el, fn } of listeners) el.removeEventListener('scroll', fn)
+  listeners = []
+}
+
+const attach = () => {
+  detach()
+
+  listeners = findScrollers().map((el) => {
+    const fn = () => {
+      // Only an element that can actually scroll decides the header state;
+      // otherwise the layout wrapper (which never moves) would keep resetting
+      // it to transparent.
+      if (el.scrollHeight <= el.clientHeight) return
+      scrolled.value = el.scrollTop > 4
+    }
+    el.addEventListener('scroll', fn, { passive: true })
+    return { el, fn }
+  })
+
+  syncNow()
+}
 
 onMounted(() => {
-  scrollTarget = findScroller()
-  if (!scrollTarget) return
+  attach()
 
-  handleScroll = () => {
-    scrolled.value = (scrollTarget?.scrollTop ?? 0) > 4
-  }
-
-  scrollTarget.addEventListener('scroll', handleScroll, { passive: true })
-  handleScroll()
+  // Content height changes as data lands, so the scrollable pane can change
+  // after mount. Re-syncing on resize keeps the header honest instead of
+  // silently pinned to the wrong element.
+  resizeObserver = new ResizeObserver(() => syncNow())
+  const target = document.querySelector<HTMLElement>('.glass-layer .main-slot')
+  if (target) resizeObserver.observe(target)
 })
 
 onUnmounted(() => {
-  if (scrollTarget && handleScroll) {
-    scrollTarget.removeEventListener('scroll', handleScroll)
-  }
+  detach()
+  resizeObserver?.disconnect()
+  resizeObserver = null
 })
 
 const isDark = computed(() => themeStore.isDark)

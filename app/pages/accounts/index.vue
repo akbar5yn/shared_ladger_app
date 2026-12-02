@@ -76,14 +76,24 @@
             </div>
 
             <div class="text-right shrink-0">
-              <p class="text-sm font-black" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+              <p class="text-sm font-black figure" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
                 {{ transactionStore.formatIDR(acc.balance) }}
               </p>
               <p class="text-[10px]" :class="acc.balance < 0 ? 'text-rose-500' : (ui.isDark ? 'text-slate-500' : 'text-gray-400')">
-                {{ acc.isActive ? 'Aktif' : 'Nonaktif' }}
+                {{ acc.isActive === false ? 'Nonaktif' : 'Aktif' }}
               </p>
             </div>
           </div>
+
+          <!-- Kelola: ubah nama, nyalakan/matikan, hapus bila masih kosong. -->
+          <button
+            type="button"
+            class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition active:scale-[0.99]"
+            :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'"
+            @click="openEdit(acc.id)">
+            <UIcon name="i-heroicons-pencil-square" class="text-sm" />
+            Kelola akun
+          </button>
 
           <!--
             Mode rekening simpanan (spec §8.3).
@@ -130,6 +140,7 @@
 
     <CreateAccountModal />
     <SavingsAccountModal ref="savingsModal" />
+    <EditAccountModal ref="editModal" />
   </div>
 </template>
 
@@ -142,6 +153,7 @@ import { useAccountManager } from '~/composables/useAccountManager'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import CreateAccountModal from '~/components/dashboard/CreateAccountModal.vue'
 import SavingsAccountModal from '~/components/dashboard/SavingsAccountModal.vue'
+import EditAccountModal from '~/components/dashboard/EditAccountModal.vue'
 import { useAccountSavings } from '~/composables/useAccountSavings'
 import type { TAccountType } from '~/types/ITransaction'
 import type { TAccountRole } from '~/services/fund.service'
@@ -160,6 +172,9 @@ const accounts = computed(() => bankStore.accounts ?? [])
 
 const savingsModal = ref<{ open: (accountId: string) => void } | null>(null)
 const openSavings = (accountId: string) => savingsModal.value?.open(accountId)
+
+const editModal = ref<{ open: (accountId: string) => void } | null>(null)
+const openEdit = (accountId: string) => editModal.value?.open(accountId)
 
 // Nominal yang sudah dialokasikan dari satu akun, lintas dana.
 const allocatedFor = (accountId: string) =>

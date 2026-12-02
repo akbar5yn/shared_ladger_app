@@ -107,5 +107,90 @@ export const useAccountManager = () => {
         }
     }
 
-    return { isOpen, isCreating, open, close, isCreated, createOne, createSelected, refreshAccount, reconcile, SUPPORTED_BANKS }
+    /**
+     * Ubah nama / institusi akun. Saldo tidak pernah dikirim dari sini:
+     * saldo dihitung server dari mutasi, jadi koreksi nominal harus lewat
+     * `reconcile` agar ada jejak transaksi adjustment.
+     */
+    const updateMeta = async (
+        accountId: string,
+        payload: { name?: string; institution?: string },
+    ) => {
+        isCreating.value = true
+        try {
+            await transactionService().updateAccount(accountId, payload)
+            await refreshAccount()
+            return true
+        } catch (e) {
+            console.error('Update account error', e)
+            notifyError('Gagal menyimpan perubahan akun', 'error')
+            return false
+        } finally {
+            isCreating.value = false
+        }
+    }
+
+    /**
+     * Nyalakan/matikan akun.
+     *
+     * Ini jalan keluar untuk akun yang sudah punya riwayat: akun nonaktif
+     * hilang dari daftar pilihan tanpa menghapus satu transaksi pun.
+     */
+    const setActive = async (accountId: string, isActive: boolean) => {
+        isCreating.value = true
+        try {
+            await transactionService().updateAccount(accountId, { isActive })
+            await refreshAccount()
+            return true
+        } catch (e) {
+            console.error('Toggle account error', e)
+            notifyError('Gagal mengubah status akun', 'error')
+            return false
+        } finally {
+            isCreating.value = false
+        }
+    }
+
+    /**
+     * Hapus akun kosong.
+     *
+     * Server menolak bila akun punya transaksi (400). Penolakan itu bukan
+     * kegagalan tak terduga, jadi pesannya diteruskan apa adanya agar user
+     * tahu harus menonaktifkan, bukan menekan tombol lagi.
+     */
+    const removeAccount = async (accountId: string) => {
+        isCreating.value = true
+        try {
+            await transactionService().deleteAccount(accountId)
+            await refreshAccount()
+            return true
+        } catch (e: unknown) {
+            const err = e as { data?: { message?: string }; message?: string }
+            console.error('Delete account error', e)
+            notifyError(
+                err?.data?.message ??
+                    'Gagal menghapus akun. Bila akun sudah punya transaksi, nonaktifkan saja.',
+                'error',
+            )
+            return false
+        } finally {
+            isCreating.value = false
+        }
+    }
+
+    return {
+        isOpen,
+        isCreating,
+        open,
+        close,
+        isCreated,
+        createOne,
+        createSelected,
+        refreshAccount,
+        reconcile,
+        updateMeta,
+        setActive,
+        removeAccount,
+        SUPPORTED_BANKS,
+    }
 }

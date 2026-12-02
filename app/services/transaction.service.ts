@@ -66,6 +66,17 @@ export function transactionService() {
       })
     },
 
+    /**
+     * Hapus akun. Server menolak (400) bila akun sudah punya transaksi:
+     * menghapusnya akan meninggalkan riwayat yatim. Untuk akun seperti itu
+     * pakai `updateAccount({ isActive: false })`.
+     */
+    deleteAccount(accountId: string) {
+      return apiFetch(`/accounts/${accountId}`, {
+        method: 'DELETE',
+      })
+    },
+
     // Tandai dua pending (keluar + masuk) sebagai transfer antar rekening.
     convertPairToTransfer(outgoingId: string, incomingId: string) {
       return apiFetch('/transactions/transfer/from-pair', {
