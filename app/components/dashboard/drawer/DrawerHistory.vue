@@ -21,31 +21,38 @@
       </div>
     </div>
 
-    <!-- Efisiensi Saldo: perbandingan total pengeluaran terhadap saldo aktual.
-         Ikut dipindah dari halaman /history lama ke drawer. -->
+    <!--
+      Berapa persen PEMASUKAN yang sudah terpakai.
+
+      Dulu blok ini membagi pengeluaran dengan SALDO akun. Saldo adalah sisa,
+      jadi rasionya melewati 100% begitu pengeluaran lebih dari separuh
+      pemasukan, lalu `Math.min(100, …)` menyembunyikannya menjadi "100%
+      terpakai" — persis laporan bug pada data 2.731.400 / 4.175.735.
+    -->
     <div class="space-y-2">
-          <div class="flex justify-between items-end text-sm font-medium">
-        <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">Efisiensi Saldo</span>
-        <span v-if="usedPercent === null" class="text-slate-400">Belum tersedia</span>
+      <div class="flex justify-between items-end text-sm font-medium">
+        <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">Terpakai dari pemasukan</span>
+        <span v-if="usedPercent === null" class="text-slate-400">Belum ada pemasukan</span>
         <span v-else :class="usedPercent > 80 ? 'text-rose-500' : 'text-amber-500'">
-          {{ usedPercent }}% Terpakai
+          {{ usedPercent }}%
         </span>
       </div>
 
       <div
-v-if="usedPercent !== null"
+        v-if="usedPercent !== null"
         class="w-full h-2 rounded-full overflow-hidden"
         :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
+        <!-- Lebar bar dibatasi 100% supaya tidak meluber, angkanya tetap jujur
+             (bisa lebih dari 100%) bila pengeluaran melampaui pemasukan. -->
         <div
           class="h-full transition-all duration-1000 ease-out rounded-full"
           :class="usedPercent > 90 ? 'bg-rose-500' : usedPercent > 70 ? 'bg-orange-400' : 'bg-amber-400'"
-          :style="{ width: `${usedPercent}%` }" />
+          :style="{ width: `${Math.min(100, usedPercent)}%` }" />
       </div>
 
-      <!-- Tanpa tanda "*" di depan: itu penanda catatan kaki, tapi tidak ada
-           catatan kaki yang dirujuknya, jadi terbaca seperti sisa editan. -->
       <p class="text-sm leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
-        Perbandingan total pengeluaran terhadap saldo aktual.
+        Pengeluaran dibanding pemasukan yang tercatat. Transfer antar akun
+        sendiri tidak dihitung.
       </p>
     </div>
 
@@ -117,6 +124,7 @@ import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { formatTime } from '~/utils/format-helper'
+import { spendRatio } from '~/utils/spend-ratio'
 import { ICON_LIBRARY } from '~/utils/useIconMapper'
 import { useEditTransaction } from '~/composables/useEditTransaction'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
@@ -157,17 +165,15 @@ const totalExpense = computed(() => {
   return list.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
 })
 
-// Persentase saldo terpakai (pengeluaran terhadap saldo akun aktif).
-// null = tidak bisa dihitung (saldo nol/negatif), bukan 0%.
+// Berapa persen pemasukan yang sudah terpakai (pengeluaran / pemasukan).
+// null = tidak bisa dihitung (belum ada pemasukan), bukan 0%.
 //
-// Sumber saldo: bankStore.currentAccount.balance (saldo terhitung server),
-// bukan saldo lokal. Sebelumnya dibaca dari transactionStore.actualBalance
-// yang punya empat penulis berbeda, sehingga angka ini bisa berbeda dari
-// angka di kartu saldo pada layar yang sama.
+// Sumbernya `spendRatio` di app/utils: dulu rasio ini membagi pengeluaran
+// dengan saldo akun, sehingga pengeluaran 2.731.400 atas pemasukan 4.175.735
+// tampil "100%" (189% di-clamp). Saldo adalah sisa, bukan dasar pembanding.
 const usedPercent = computed<number | null>(() => {
-  const balance = bankStore.currentAccount?.balance ?? 0
-  if (balance <= 0) return null
-  return Math.min(100, Math.round((totalExpense.value / balance) * 100))
+  const list = Array.isArray(transactionStore.history) ? transactionStore.history : []
+  return spendRatio(list)
 })
 
 // Dikelompokkan per tanggal, terbaru di atas.

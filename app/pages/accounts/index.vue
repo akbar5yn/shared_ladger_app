@@ -1,141 +1,88 @@
 <template>
-  <div class="accounts-page flex flex-col gap-4">
-    <PageHeader
-      eyebrow="Lokasi"
-      title="Akun"
-      subtitle="Di mana uang kamu berada.">
+  <div class="accounts-page">
+    <PageHeader title="Akun" subtitle="Saldo tiap rekening dan dompet">
       <template #action>
-        <div class="flex items-center gap-2">
-          <!-- Pilih akun aktif lewat drawer, bukan harus menggeser kartu di
-               Beranda satu per satu. -->
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
-            :class="ui.isDark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'"
-            @click="openAccountPicker">
+        <div class="header-actions">
+          <button type="button" class="btn-quiet press" @click="openAccountPicker">
             Akun aktif
           </button>
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-full text-sm font-bold active:scale-95 transition"
-            :class="ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white'"
-            @click="accountManager.open()">
+          <button type="button" class="btn-primary press" @click="accountManager.open()">
             Tambah
           </button>
         </div>
       </template>
     </PageHeader>
 
-    <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
-      <!-- Loading -->
-      <div v-if="bankStore.isLoading" class="flex flex-col gap-2">
-        <div
-          v-for="i in 3" :key="i"
-          class="h-20 rounded-2xl animate-pulse"
-          :class="ui.isDark ? 'bg-slate-800/60' : 'bg-slate-100'" />
+    <main class="accounts-main">
+      <!-- Loading: static blocks, no pulsing motion competing for attention. -->
+      <div v-if="bankStore.isLoading" class="flex flex-col gap-3">
+        <div v-for="i in 3" :key="i" class="surface r-card skeleton" />
       </div>
 
-      <!-- Kosong -->
-      <div
-        v-else-if="!accounts.length"
-        class="py-10 flex flex-col items-center gap-3 text-center">
-        <UIcon name="i-heroicons-banknotes" class="text-4xl text-slate-300" />
-        <p class="text-sm" :class="ui.isDark ? 'text-slate-400' : 'text-gray-500'">
-          Belum ada akun. Tambahkan rekening bank, tunai, atau e-wallet.
-        </p>
-        <button
-          type="button"
-          class="px-4 py-2 rounded-xl text-sm font-bold active:scale-95 transition"
-          :class="ui.isDark ? 'bg-amber-500 text-slate-950' : 'bg-amber-500 text-white'"
-          @click="accountManager.open()">
-          + Buat Akun
+      <div v-else-if="!accounts.length" class="surface r-card empty">
+        <UIcon name="i-heroicons-banknotes" class="text-[20px] empty-icon" />
+        <p class="empty-title">Belum ada akun</p>
+        <p class="note">Tambahkan rekening bank, tunai, atau e-wallet.</p>
+        <button type="button" class="btn-primary press empty-cta" @click="accountManager.open()">
+          Buat akun
         </button>
       </div>
 
-      <!-- Daftar akun -->
-      <ul v-else class="flex flex-col gap-2">
-        <li
-          v-for="acc in accounts" :key="acc.id"
-          class="rounded-2xl p-4 border flex flex-col gap-2"
-          :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ acc.name }}
-              </p>
-              <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ acc.institution || typeLabel(acc.accountType) }}
-                <span v-if="acc.role && acc.role !== 'none'">· {{ roleLabel(acc.role) }}</span>
-              </p>
-              <p
-                v-if="acc.ownerScope === 'business'"
-                class="text-[10px] font-bold mt-1 inline-block px-1.5 py-0.5 rounded"
-                :class="ui.isDark ? 'bg-indigo-500/15 text-indigo-300' : 'bg-indigo-50 text-indigo-600'">
-                Bisnis — tidak dihitung di net worth pribadi
-              </p>
-            </div>
+      <template v-else>
+        <p class="count">{{ accounts.length }} akun · {{ activeCount }} aktif</p>
 
-            <div class="text-right shrink-0">
-              <p class="text-sm font-black figure" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ transactionStore.formatIDR(acc.balance) }}
-              </p>
-              <p class="text-[10px]" :class="acc.balance < 0 ? 'text-rose-500' : (ui.isDark ? 'text-slate-500' : 'text-gray-400')">
-                {{ acc.isActive === false ? 'Nonaktif' : 'Aktif' }}
-              </p>
-            </div>
-          </div>
-
-          <!-- Kelola: ubah nama, nyalakan/matikan, hapus bila masih kosong. -->
-          <button
-            type="button"
-            class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition active:scale-[0.99]"
-            :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'"
-            @click="openEdit(acc.id)">
-            <UIcon name="i-heroicons-pencil-square" class="text-sm" />
-            Kelola akun
-          </button>
-
-          <!--
-            Mode rekening simpanan (spec §8.3).
-
-            Akun yang bertanda `safety` menampilkan status terlindungi beserta
-            nominalnya. Yang belum ditandai diberi jalan masuk ke mode ini —
-            sebelumnya `role` hanya disimpan dan tidak dipakai di mana pun,
-            jadi fiturnya tidak pernah bisa dijangkau user.
-          -->
-          <button
-            v-if="isSavingsAccount(acc.role)"
-            type="button"
-            class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg text-[11px] font-bold active:scale-[0.99] transition text-left"
-            :class="'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'"
-            :disabled="savingId === acc.id"
-            @click="openSavings(acc.id)">
-            <span class="flex items-center gap-1.5 min-w-0">
-              <UIcon name="i-heroicons-lock-closed" class="text-sm shrink-0" />
-              <span class="truncate">
-                Rekening simpanan · {{ transactionStore.formatIDR(allocatedFor(acc.id)) }} dilindungi
+        <ul class="account-list">
+          <li v-for="acc in accounts" :key="acc.id" class="surface r-card account">
+            <!--
+              Seluruh baris membuka Kelola. Satu target besar lebih mudah
+              ditekan daripada deretan tombol kecil, dan tombol aksi lain
+              cukup satu di bawah.
+            -->
+            <button type="button" class="account-row press" @click="openEdit(acc.id)">
+              <span class="account-mark">
+                <UIcon :name="typeIcon(acc.accountType)" class="text-[18px]" />
               </span>
-            </span>
-            <span class="shrink-0 underline decoration-dotted">Ubah</span>
-          </button>
 
-          <button
-            v-else
-            type="button"
-            class="py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition"
-            :class="ui.isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'"
-            @click="openSavings(acc.id)">
-            Jadikan rekening simpanan
-          </button>
-        </li>
-      </ul>
+              <span class="account-body">
+                <span class="account-name">{{ acc.name }}</span>
+                <span class="account-meta">{{ metaFor(acc) }}</span>
+              </span>
 
-      <p
-        class="mt-4 text-[11px] leading-relaxed"
-        :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
-        Saldo dihitung server dari saldo awal + seluruh transaksi terkonfirmasi.
-        Notifikasi yang belum ditinjau tidak mengurangi saldo ini.
-      </p>
+              <span class="account-right">
+                <span class="account-balance figure">{{ transactionStore.formatIDR(acc.balance) }}</span>
+                <span class="account-status" :class="{ 'is-off': acc.isActive === false }">
+                  <span class="status-dot" :class="isActiveAccount(acc.id) ? 'is-live' : 'is-idle'" />
+                  {{ statusFor(acc) }}
+                </span>
+              </span>
+            </button>
+
+            <!-- Signature yang sama dengan Beranda, di skala satu rekening:
+                 satu bar untuk uang terlindungi vs yang bisa dipakai. -->
+            <div v-if="protectedFor(acc.id) > 0" class="account-split-wrap">
+              <div class="account-split">
+                <div class="account-split-protected" :style="{ flexGrow: protectedRatio(acc) }"/>
+                <div class="account-split-spendable" :style="{ flexGrow: spendableRatio(acc) }"/>
+              </div>
+              <p class="account-note">
+                {{ transactionStore.formatIDR(protectedFor(acc.id)) }} dilindungi
+                · {{ transactionStore.formatIDR(spendableFor(acc)) }} bisa dipakai
+              </p>
+            </div>
+
+            <div class="account-actions">
+              <button type="button" class="link press" :disabled="savingId === acc.id" @click="openSavings(acc.id)">
+                {{ isSavingsAccount(acc.role) ? 'Ubah alokasi' : 'Jadikan rekening simpanan' }}
+              </button>
+            </div>
+          </li>
+        </ul>
+
+        <p class="note footnote">
+          Saldo dihitung server dari saldo awal dan seluruh transaksi terkonfirmasi.
+          Notifikasi yang belum ditinjau tidak mengurangi saldo ini.
+        </p>
+      </template>
     </main>
 
     <CreateAccountModal />
@@ -146,7 +93,6 @@
 
 <script setup lang="ts">
 import PageHeader from '~/components/ui/PageHeader.vue'
-import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAccountManager } from '~/composables/useAccountManager'
@@ -155,12 +101,10 @@ import CreateAccountModal from '~/components/dashboard/CreateAccountModal.vue'
 import SavingsAccountModal from '~/components/dashboard/SavingsAccountModal.vue'
 import EditAccountModal from '~/components/dashboard/EditAccountModal.vue'
 import { useAccountSavings } from '~/composables/useAccountSavings'
-import type { TAccountType } from '~/types/ITransaction'
-import type { TAccountRole } from '~/services/fund.service'
+import type { IDataAccount, TAccountType } from '~/types/ITransaction'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
-const ui = useUIStore()
 const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
 const accountManager = useAccountManager()
@@ -170,21 +114,45 @@ const { allocations, savingId, isSavingsAccount, load: loadAllocations } =
 
 const accounts = computed(() => bankStore.accounts ?? [])
 
+const activeCount = computed(
+  () => accounts.value.filter((a) => a.isActive !== false).length,
+)
+
 const savingsModal = ref<{ open: (accountId: string) => void } | null>(null)
 const openSavings = (accountId: string) => savingsModal.value?.open(accountId)
 
 const editModal = ref<{ open: (accountId: string) => void } | null>(null)
 const openEdit = (accountId: string) => editModal.value?.open(accountId)
 
+const isActiveAccount = (accountId: string) => bankStore.activeAccountId === accountId
+
+/**
+ * Tiga keadaan yang benar-benar berbeda, jadi tiap keadaan punya satu kata:
+ * akun yang sedang dipakai, akun aktif lain, dan akun nonaktif. Sebelumnya
+ * akun yang dipakai ditulis "Siap dipakai", yang tidak menjelaskan apa pun.
+ */
+const statusFor = (acc: IDataAccount) => {
+  if (acc.isActive === false) return 'Nonaktif'
+  return isActiveAccount(acc.id) ? 'Dipakai' : 'Aktif'
+}
+
 // Nominal yang sudah dialokasikan dari satu akun, lintas dana.
-const allocatedFor = (accountId: string) =>
+const protectedFor = (accountId: string) =>
   allocations.value
     .filter((a) => a.accountId === accountId)
     .reduce((sum, a) => sum + a.amount, 0)
 
+const spendableFor = (acc: IDataAccount) =>
+  Math.max(0, (acc.balance ?? 0) - protectedFor(acc.id))
+
+// Proporsi untuk bar. Nol tetap min-width di CSS, bukan warna palsu.
+const totalFor = (acc: IDataAccount) =>
+  Math.max(protectedFor(acc.id) + spendableFor(acc), 1)
+const protectedRatio = (acc: IDataAccount) => protectedFor(acc.id) / totalFor(acc)
+const spendableRatio = (acc: IDataAccount) => spendableFor(acc) / totalFor(acc)
+
 onMounted(loadAllocations)
 
-// Picker akun di drawer (dokumen §4D) untuk mengubah akun aktif.
 const openAccountPicker = () => {
   openContext('account-picker', {
     payload: { pickerFor: 'set-active' },
@@ -192,33 +160,298 @@ const openAccountPicker = () => {
   })
 }
 
-const typeLabel = (t?: TAccountType) => {
-  const map: Record<string, string> = {
-    bank: 'Bank',
-    cash: 'Tunai',
-    e_wallet: 'E-wallet',
-    investment: 'Investasi',
-    business: 'Bisnis',
-    other: 'Lainnya',
-  }
-  return t ? (map[t] ?? t) : 'Akun'
+const TYPE_LABEL: Record<string, string> = {
+  bank: 'Bank',
+  cash: 'Tunai',
+  e_wallet: 'E-wallet',
+  investment: 'Investasi',
+  business: 'Bisnis',
+  other: 'Lainnya',
 }
 
-const roleLabel = (r?: TAccountRole) => {
-  const map: Record<string, string> = {
-    operational: 'Operasional',
-    safety: 'Keamanan',
-    wealth: 'Kekayaan',
+const ROLE_LABEL: Record<string, string> = {
+  operational: 'Operasional',
+  safety: 'Rekening simpanan',
+  wealth: 'Kekayaan',
+}
+
+const typeLabel = (t?: TAccountType) => (t ? (TYPE_LABEL[t] ?? t) : 'Akun')
+
+const typeIcon = (t?: TAccountType) => {
+  switch (t) {
+    case 'cash':
+      return 'i-heroicons-banknotes'
+    case 'e_wallet':
+      return 'i-heroicons-device-phone-mobile'
+    case 'investment':
+      return 'i-heroicons-chart-bar'
+    case 'business':
+      return 'i-heroicons-briefcase'
+    default:
+      return 'i-heroicons-building-library'
   }
-  return r ? (map[r] ?? r) : ''
+}
+
+/**
+ * Satu baris meta: institusi (atau jenis akun bila tidak ada), lalu peran.
+ * Dulu tiga label berbeda dengan ukuran dan warna masing-masing; sekarang
+ * satu kalimat yang tenang.
+ */
+const metaFor = (acc: IDataAccount) => {
+  const parts = [acc.institution || typeLabel(acc.accountType)]
+  if (acc.role && acc.role !== 'none') parts.push(ROLE_LABEL[acc.role] ?? acc.role)
+  return parts.join(' · ')
 }
 </script>
 
 <style scoped>
 .accounts-page {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding-top: 6rem;
+  /* Clears the floating header (36px avatar + 12px padding + safe area). */
+  padding-top: 72px;
+}
+
+/* Only the list scrolls; the header stays put, same as Beranda. */
+.accounts-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 128px;
+}
+
+/* --- Header actions --------------------------------------- */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-quiet {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.btn-primary {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* --- Meta -------------------------------------------------- */
+.count {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+  margin-bottom: 12px;
+}
+
+.note {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--ink-3);
+}
+
+.footnote {
+  margin-top: 16px;
+  max-width: 44ch;
+}
+
+/* --- List -------------------------------------------------- */
+.account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.account {
+  padding: 16px;
+}
+
+.account-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+}
+
+/* One icon box width in every row, so the names start on the same line. */
+.account-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink-2);
+}
+
+.account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-meta {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.account-balance {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--ink);
+}
+
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* The active account is the one accent on the card. */
+.status-dot.is-live {
+  background: var(--accent);
+}
+
+.status-dot.is-idle {
+  background: var(--ink-3);
+  opacity: 0.5;
+}
+
+/* --- Split (same construction as Beranda) ------------------ */
+.account-split-wrap {
+  margin-top: 12px;
+}
+
+.account-split {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+
+.account-split-protected,
+.account-split-spendable {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 3px;
+}
+
+.account-split-protected {
+  background: var(--ink-3);
+  opacity: 0.45;
+}
+
+.account-split-spendable {
+  background: var(--accent-fill);
+}
+
+.account-note {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Actions ----------------------------------------------- */
+.account-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.link {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--accent);
+  background: transparent;
+}
+
+/* --- Empty / loading --------------------------------------- */
+.skeleton {
+  height: 76px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.empty-icon {
+  color: var(--ink-3);
+}
+
+.empty-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.empty-cta {
+  margin-top: 8px;
 }
 </style>
