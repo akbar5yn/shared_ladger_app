@@ -127,6 +127,10 @@ page gutter 16, gap between sections 16, gap inside a group 4–12.
   call it. `spend-ratio.ts` and `transaction-time.ts` exist for this reason.
 - **Prove the test catches the bug:** remove the fix, watch it fail, restore.
   A test that passes both before and after guarantees nothing.
+- **Typecheck the tests, not just the app.** `noUncheckedIndexedAccess` is on,
+  so `m[1]` from `matchAll` is `string | undefined`. Parse captures through a
+  helper that filters undefined once. The root `tsconfig.json` skips test files,
+  so only `.nuxt/tsconfig.json` (or `bun run build`) will catch it — see §8.
 
 Currently no DOM test environment (`@vue/test-utils`/`happy-dom`) is installed.
 Component tests therefore assert on source text. When adding one, state the
@@ -178,10 +182,16 @@ Each of these was found from real data, not from reading code.
 Run, from `shared_ladger_app/`:
 
 ```bash
-bun run test          # vitest, must be green
-bunx vue-tsc --noEmit -p tsconfig.json   # typecheck, no output = pass
-bunx eslint app       # lint, no output = pass
+bun run test                                    # vitest, must be green
+bunx vue-tsc --noEmit -p .nuxt/tsconfig.json    # typecheck, no output = pass
+bunx eslint app                                 # lint, no output = pass
+bun run build                                   # the only check that matches CI
 ```
+
+**Use `.nuxt/tsconfig.json`, not the root `tsconfig.json`.** The build
+typechecks `app/**` including `app/utils/tests/**`; the root config does not.
+That gap once let two type errors in a test file pass locally and fail the
+deploy build. If `bun run build` fails while the other checks pass, this is why.
 
 Then verify in a browser when the change is visual: use a real account against
 staging (`NUXT_PUBLIC_API_BASE=https://stg-ledger-api.akbarsyn.my.id`) rather

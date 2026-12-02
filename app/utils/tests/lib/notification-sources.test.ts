@@ -24,12 +24,24 @@ const read = (p: string) => readFileSync(`${root}${p}`, 'utf8').replace(/\r\n/g,
 const helper = read('constant/package.helper.ts')
 const backendBanks = read('../shared-ledger-api/src/common/constants/banks.constant.ts')
 
+/**
+ * Semua tangkapan grup pertama dari sebuah pola.
+ *
+ * `m[1]` bertipe `string | undefined` di TypeScript, dan `noUncheckedIndexedAccess`
+ * membuat setiap pemakaian harus disaring. Menyaring sekali di sini jauh lebih
+ * tenang daripada membubuhkan `!` di setiap pemakaian.
+ */
+const captureAll = (source: string, pattern: RegExp): string[] =>
+  [...source.matchAll(pattern)]
+    .map((m) => m[1])
+    .filter((v): v is string => typeof v === 'string')
+
 /** Ambil kata kunci dari daftar klien: { keyword: 'bca', ... } */
-const clientKeywords = [...helper.matchAll(/keyword:\s*'([^']+)'/g)].map((m) => m[1])
+const clientKeywords = captureAll(helper, /keyword:\s*'([^']+)'/g)
 
 /** Ambil nama bank + kata kunci dari konstanta backend. */
-const backendNames = [...backendBanks.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1])
-const backendKeywords = [...backendBanks.matchAll(/'([a-z0-9.]+)'/g)].map((m) => m[1])
+const backendNames = captureAll(backendBanks, /name:\s*'([^']+)'/g)
+const backendKeywords = captureAll(backendBanks, /'([a-z0-9.]+)'/g)
 
 describe('Daftar sumber notifikasi — klien vs backend', () => {
   it('mengenali setiap bank yang didukung backend', () => {
