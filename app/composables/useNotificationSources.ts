@@ -6,6 +6,7 @@ import {
   installedBankApps,
   isInstalledAppsAvailable,
   saveAllowedPackages,
+  searchInstalledApps,
   type IInstalledApp,
 } from '~/services/installedApps'
 import {
@@ -95,26 +96,15 @@ export const useNotificationSources = () => {
   /**
    * Tanya perangkat SEKARANG untuk aplikasi yang cocok dengan kata kunci.
    *
+   * Menanya SEMUA aplikasi terpasang, bukan hanya daftar package yang kita
+   * ketahui — jadi bank yang package aslinya belum pernah masuk kode tetap
+   * bisa ditemukan. Pencocokan berdasar label, bukan package name.
+   *
    * Berbeda dari `refresh()`: hasilnya tidak disimpan ke state, dan tidak
-   * menunggu pemetaan. Ini jalan keluar untuk deteksi yang kelihatan basi —
-   * user mengetik nama aplikasi, dan perangkat ditanya ulang saat itu juga.
+   * menunggu pemetaan.
    */
-  const searchInstalled = async (query: string): Promise<IInstalledApp[]> => {
-    const q = query.trim().toLowerCase()
-    if (!q) return []
-
-    try {
-      const all = await installedBankApps(ALLOWED_PACKAGES)
-      return all.filter(
-        (app) =>
-          app.label.toLowerCase().includes(q) ||
-          app.packageName.toLowerCase().includes(q),
-      )
-    } catch (e) {
-      console.error('Gagal mencari aplikasi terpasang', e)
-      return []
-    }
-  }
+  const searchInstalled = async (query: string): Promise<IInstalledApp[]> =>
+    searchInstalledApps(query)
 
   /**
    * Tulis daftar tautan ke storage perangkat.

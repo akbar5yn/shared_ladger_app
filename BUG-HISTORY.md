@@ -47,6 +47,7 @@ Legenda status penjaga:
 | 21 | 2026-12-02 | Kartu rekening di Beranda berbeda antara 1 bank dan 2 bank | `<dl v-if="accountCount > 1">` — dengan satu akun runtuh jadi satu kalimat, kehilangan angka "Bisa dipakai" | Kedua baris selalu tampil; hanya peringatan saldo minus yang bersyarat | **test** `components/BalanceCard` |
 | 22 | 2026-12-02 | "Buat akun lain" tidak bisa walau nama sudah diisi; UI membingungkan karena ada dua form | `createOne` menelan SEMUA error tanpa pesan lalu mengosongkan kolom nama; dua form sejajar dengan field identik | Satu form dua jalur + galat ditampilkan + `createOne` mengembalikan hasilnya | **test** `components/CreateAccountModal` |
 | 23 | 2026-12-02 | Ikon loading tombol tidak berputar | DUA `@keyframes spin`: milik `login_style.css` (hanya mengubah `--angle`) menang karena urutnya lebih akhir; ditambah `createOne` tidak pernah menyetel `isCreating` | Keyframes proyek diganti `angleSpin`; `createOne` kini menyetel `isCreating` | **test** `lib/styles` + `components/CreateAccountModal` |
+| 24 | 2026-12-02 | Bank Aladin terpasang tapi mustahil terdeteksi, dan pencarian tidak menemukannya | Package ditebak di kode: `com.aladin`, sedangkan package asli dari Google Play adalah `id.aladinbank.mobile`. Plugin hanya pernah menanyakan package yang ditebak, jadi tak peduli visibilitasnya, jawabannya selalu "tidak terpasang" | `QUERY_ALL_PACKAGES` + `searchInstalledApps` yang mengenumerasi SEMUA aplikasi dan mencocokkan LABEL; package resmi diperbaiki | **test** `lib/notification-sources` (3 baru) |
 
 ---
 
@@ -292,6 +293,69 @@ dan transform `matrix(0.9945, 0.1046, …)` — bukan identitas, jadi benar berp
 
 ---
 
+## Selesai: berhenti menebak package name (2026-12-02)
+
+**Laporan:** "kok gk muncul Aladin, padahal di HP saya banknya ke install —
+mending pakai QUERY_ALL_PACKAGES aja dari Android."
+
+**Akar masalah sebenarnya bukan izin, tapi data.** Kode menanyakan
+`com.aladin` ke `PackageManager`, sedangkan package resmi Bank Aladin di Google
+Play adalah `id.aladinbank.mobile` (diverifikasi langsung dari halaman Play
+Store). Karena plugin hanya pernah menanyakan package yang kita tebak,
+jawabannya selalu "tidak terpasang" — berapa pun izin yang dimiliki.
+
+Menariknya backend sudah memperingatkan ini di komentarnya:
+
+> *"Sengaja hanya berisi yang benar-benar diketahui. Menebak package
+> (`com.aladin`, `com.bni.btpn`) berbahaya"*
+
+`com.aladin` memang tebakan, dan tebakannya salah.
+
+**Apa yang berubah:**
+
+| Lapis | Sebelum | Sesudah |
+| --- | --- | --- |
+| Manifest | `<queries>` berisi 5 package tebakan | `QUERY_ALL_PACKAGES` |
+| Plugin | `for (pkg in candidates)` — hanya yang kita ketahui | `getInstalledApplications()` + cocokkan **label** |
+| Pencarian | memfilter `ALLOWED_PACKAGES` (buta) | `searchInstalledApps(query)` ke semua aplikasi |
+| Package Aladin | `com.aladin` (salah) | `id.aladinbank.mobile` (resmi) |
+
+**Kenapa ini cukup — server sudah siap.** Jalur live memakai
+`POST /notifications/ingest`, dan `NotificationService.ingest` **tidak punya**
+gerbang `detectBank` / "Bank not supported":
+
+```ts
+const sourcePkg = canonicalSource(dto.sourcePkg)
+const accountId = await this.matchAccount(userId, sourcePkg)  // pemetaan eksplisit → fallback 1 akun
+```
+
+Jadi begitu package-nya benar dan pemetaannya dibuat, bank baru langsung jalan
+tanpa mengubah server. (Gerbang `detectBank` hanya ada di `/transactions/ingest`
+yang sudah tidak dipakai aplikasi.)
+
+**Kenapa tidak memakai dua package untuk Aladin.** Varian
+`com.postrapps.aladin` (toko APK pihak ketiga) sempat ditambahkan, tapi test
+backend menangkap akibatnya: dua package membuat bank dianggap **ambigu** dan
+auto-map dimatikan — padahal keduanya aplikasi yang sama dari saluran berbeda.
+Dipakai satu (yang resmi); varian lain tetap bisa ditautkan lewat pencarian
+berbasis label.
+
+**Bukti:** 144 test frontend (3 baru), 404 test backend, `vue-tsc` + lint bersih,
+`gradlew assembleStagingDebug` sukses, `bun run build` + `yarn build` sukses.
+Manifest hasil merge stagingDebug berisi `QUERY_ALL_PACKAGES` dan **tidak** punya
+elemen `<queries>` (kemunculan `<queries>` di file itu hanya di teks komentar).
+
+**Penjaga:**
+
+- [x] test: pencarian memakai `searchInstalledApps`, bukan `ALLOWED_PACKAGES`
+- [x] test: manifest punya `QUERY_ALL_PACKAGES` dan tanpa elemen `<queries>`
+- [x] test: plugin native punya `searchInstalledApps` + `getInstalledApplications`
+- [x] test: package klien dan backend tetap sinkron
+- [x] build: APK terkompilasi dan izin masuk ke manifest hasil merge
+- [ ] di perangkat: ketik "aladin" → Bank Aladin muncul dengan package asli
+
+---
+
 ## Catatan untuk penulis berikutnya
 
 - Angka uang selalu integer rupiah, dan **saldo berasal dari server**.
@@ -313,3 +377,8 @@ dan transform `matrix(0.9945, 0.1046, …)` — bukan identitas, jadi benar berp
   `clientHeight` elemen yang dicurigai. Bug #1 terlihat mustahil hanya karena
   pengukuran saya memakai `querySelector('main-slot')` (selector TAG) padahal
   yang dimaksud `#main-slot` (selector ID).
+- **Jangan pernah menebak package name aplikasi pihak ketiga.** Bug #24 lahir
+  dari `com.aladin` yang ternyata `id.aladinbank.mobile`. Kalau butuh daftar
+  aplikasi, baca dari `PackageManager` dan cocokkan LABEL-nya; daftar package di
+  kode hanya boleh dipakai untuk hal yang memang tidak bisa dibaca dari
+  perangkat.

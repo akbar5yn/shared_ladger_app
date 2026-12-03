@@ -11,25 +11,28 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
-        Package aplikasi bank yang boleh dilihat aplikasi ini.
+        Visibilitas semua aplikasi terpasang.
 
-        Android 11+ menyembunyikan aplikasi lain kecuali dideklarasikan di sini.
-        Tanpa blok ini, plugin InstalledApps akan melaporkan "tidak terpasang"
-        untuk semua bank, dan fitur pilih aplikasi tidak akan menampilkan apa
-        pun.
+        Dibutuhkan supaya daftar bank di modal Tambah Akun bisa dibaca
+        langsung dari perangkat, tanpa menebak package name.
 
-        Sengaja TIDAK memakai QUERY_ALL_PACKAGES: mendaftar package yang
-        didukung sudah cukup, dan izin "lihat semua aplikasi" ditolak kebijakan
-        Play Store untuk aplikasi seperti ini.
-        (Padanan daftar: backend banks.constant.ts + klien package.helper.ts.)
+        Kenapa ini penting: sebelumnya daftar package ditebak di kode
+        (`com.aladin`), dan tebakannya salah — package asli Bank Aladin adalah
+        `id.aladinbank.mobile`. Akibatnya aplikasi itu mustahil terdeteksi
+        dan pencariannya tidak menemukan apa pun, karena plugin hanya pernah
+        menanyakan package yang kita tebak.
+
+        Dengan izin ini plugin memakai `PackageManager.getInstalledApplications()`
+        dan mencari berdasar LABEL, jadi nama package tidak perlu diketahui
+        lebih dulu. Bank baru langsung bisa ditemukan tanpa mengubah kode.
+
+        Catatan kebijakan: QUERY_ALL_PACKAGES adalah izin terbatas di Play
+        Store dan perlu justifikasi. Aplikasi ini belum dipublikasikan ke Play
+        Store, dan izinnya mudah dihapus kembali bila diperlukan. Mengandalkan
+        `<queries>` berarti kembali menebak daftar package — persis yang
+        menyebabkan bug ini.
     -->
-    <queries>
-        <package android:name="com.bca" />
-        <package android:name="com.bcadigital.blu" />
-        <package android:name="id.co.bni.wondr" />
-        <package android:name="com.aladin" />
-        <package android:name="org.telegram.messenger" />
-    </queries>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
         android:allowBackup="true"

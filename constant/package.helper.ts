@@ -25,7 +25,13 @@ export interface IAllowedSource {
 }
 
 export const ALLOWED_SOURCES: IAllowedSource[] = [
-  { pkg: 'com.aladin', label: 'Bank Aladin', bank: 'aladin' },
+  // Package resmi Bank Aladin dari Google Play. Sebelumnya `com.aladin` —
+  // sebuah tebakan yang salah, sehingga aplikasi ini mustahil terdeteksi
+  // padahal terpasang.
+  //
+  // Pencarian aplikasi memakai LABEL dari perangkat, jadi varian package lain
+  // tetap bisa ditemukan dan ditautkan manual tanpa mengubah daftar ini.
+  { pkg: 'id.aladinbank.mobile', label: 'Bank Aladin', bank: 'aladin' },
   { pkg: 'com.bca', label: 'BCA mobile', bank: 'bca' },
   { pkg: 'com.bcadigital.blu', label: 'Blu by BCA Digital', bank: 'bca' },
   { pkg: 'id.co.bni.wondr', label: 'BNI (Wondr)', bank: 'bni' },

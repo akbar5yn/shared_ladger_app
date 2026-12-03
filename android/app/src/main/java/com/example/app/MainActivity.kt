@@ -121,6 +121,59 @@ class InstalledAppsPlugin : Plugin() {
     }
 
     /**
+     * Cari aplikasi TERPASANG yang cocok dengan kata kunci.
+     *
+     * Berbeda dari `getInstalledApps`: method ini menanya SEMUA aplikasi di
+     * perangkat, bukan hanya daftar package yang kita tebak di kode. Karena
+     * itu ia bisa menemukan bank yang belum pernah masuk registry — persis
+     * kebutuhan "tambah aplikasi bank yang belum terdaftar".
+     *
+     * Pencocokan berdasar LABEL maupun package name, huruf kecil semua, jadi
+     * mengetik "aladin" menemukan "Bank Aladin" apa pun package aslinya.
+     *
+     * Mengandalkan izin QUERY_ALL_PACKAGES (lihat AndroidManifest). Tanpa izin
+     * itu, `getInstalledApplications` hanya mengembalikan aplikasi yang
+     * dideklarasikan di `<queries>` — dan kita sengaja tidak memakai itu lagi,
+     * karena menebak daftar package justru penyebab bug ini.
+     */
+    @PluginMethod
+    fun searchInstalledApps(call: PluginCall) {
+        try {
+            val query = (call.getString("query") ?: "").trim().lowercase()
+            val result = JSArray()
+
+            if (query.isNotEmpty()) {
+                val pm = context.packageManager
+                // Batas hasil: mengetik satu huruf bisa ratusan aplikasi, dan
+                // daftar sepanjang itu tidak terbaca di modal.
+                val limit = 30
+                var count = 0
+
+                for (info in pm.getInstalledApplications(PackageManager.GET_META_DATA)) {
+                    if (count >= limit) break
+
+                    val label = pm.getApplicationLabel(info).toString()
+                    val matches = label.lowercase().contains(query) ||
+                        info.packageName.lowercase().contains(query)
+
+                    if (matches) {
+                        val item = JSObject()
+                        item.put("packageName", info.packageName)
+                        item.put("label", label)
+                        item.put("enabled", info.enabled)
+                        result.put(item)
+                        count++
+                    }
+                }
+            }
+
+            call.resolve(JSObject().apply { put("apps", result) })
+        } catch (e: Exception) {
+            call.reject("Gagal mencari aplikasi: ${e.message}")
+        }
+    }
+
+    /**
      * Simpan daftar package yang boleh ditangkap untuk user ini.
      *
      * Ini yang menggantikan hardcode di listener. Klien memanggilnya dengan

@@ -10,6 +10,15 @@ export interface IInstalledApp {
 interface IInstalledAppsPlugin {
   getInstalledApps(options: { packages: string[] }): Promise<{ apps: IInstalledApp[] }>
   /**
+   * Cari di SEMUA aplikasi terpasang, bukan hanya daftar package yang kita
+   * ketahui.
+   *
+   * Inilah yang membuat bank baru bisa ditemukan tanpa menebak package
+   * name-nya: pencocokan berdasar label, jadi "aladin" menemukan "Bank
+   * Aladin" apa pun package aslinya. Butuh QUERY_ALL_PACKAGES di manifest.
+   */
+  searchInstalledApps(options: { query: string }): Promise<{ apps: IInstalledApp[] }>
+  /**
    * Tulis daftar package yang boleh ditangkap ke storage perangkat.
    *
    * Listener notifikasi membacanya, jadi inilah yang membuat "tautkan aplikasi
@@ -66,6 +75,31 @@ export const installedBankApps = async (
     return Array.isArray(res?.apps) ? res.apps : []
   } catch (e) {
     console.error('Gagal membaca daftar aplikasi terpasang', e)
+    return []
+  }
+}
+
+/**
+ * Cari aplikasi terpasang berdasar kata kunci — SEMUA aplikasi, bukan hanya
+ * yang ada di daftar package kita.
+ *
+ * Kenapa terpisah dari `installedBankApps`: fungsi itu hanya bisa menanyakan
+ * package yang sudah kita ketahui, jadi mustahil menemukan bank yang package
+ * aslinya belum pernah kita tebak (persis kasus Bank Aladin, yang package
+ * aslinya `id.aladinbank.mobile` sementara kodenya menanyakan `com.aladin`).
+ *
+ * Mengembalikan array kosong di luar Android, bukan melempar.
+ */
+export const searchInstalledApps = async (query: string): Promise<IInstalledApp[]> => {
+  const q = query.trim()
+  if (!q) return []
+  if (!isInstalledAppsAvailable()) return []
+
+  try {
+    const res = await installedAppsPlugin().searchInstalledApps({ query: q })
+    return Array.isArray(res?.apps) ? res.apps : []
+  } catch (e) {
+    console.error('Gagal mencari aplikasi terpasang', e)
     return []
   }
 }

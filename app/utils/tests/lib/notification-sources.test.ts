@@ -28,6 +28,19 @@ import {
 const root = process.cwd() + '/'
 const read = (p: string) => readFileSync(`${root}${p}`, 'utf8').replace(/\r\n/g, '\n')
 
+/**
+ * Buang komentar HTML dan JS.
+ *
+ * Komentar di berkas ini sengaja menyebut hal yang sudah dihapus untuk
+ * menjelaskan alasannya; memeriksa teks mentah akan menandai dokumentasi
+ * sebagai pelanggaran.
+ */
+const stripComments = (source: string): string =>
+  source
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+
 const backendBanks = read('../shared-ledger-api/src/common/constants/banks.constant.ts')
 
 /**
@@ -143,11 +156,46 @@ describe('Deteksi aplikasi terpasang', () => {
       .toBeLessThan(elseBranch)
   })
 
-  it('menyediakan pencarian langsung ke perangkat', () => {
+  it('menyediakan pencarian ke SEMUA aplikasi terpasang', () => {
+    // Pencarian tidak boleh dibatasi daftar package yang kita ketahui: itu
+    // justru penyebab Bank Aladin tidak pernah bisa ditemukan (package aslinya
+    // `id.aladinbank.mobile`, sementara kode menanyakan `com.aladin`).
     expect(sources).toMatch(/const searchInstalled = async/)
     expect(sources).toMatch(/searchInstalled,/)
-    // Hasilnya tidak disimpan ke state: pencarian adalah pertanyaan sekali
-    // jalan, bukan pengganti daftar utama.
-    expect(sources).toMatch(/return all\.filter\(/)
+    expect(sources).toMatch(/searchInstalledApps\(query\)/)
+
+    // Sisi layanan: memakai plugin `searchInstalledApps`, bukan
+    // `installedBankApps(ALLOWED_PACKAGES)` yang hanya menanya paket known.
+    const service = read('app/services/installedApps.ts')
+    expect(service).toMatch(/searchInstalledApps\(options: \{ query: string \}\)/)
+    expect(service).toMatch(/installedAppsPlugin\(\)\.searchInstalledApps\(/)
+
+    const body = service.slice(
+      service.indexOf('export const searchInstalledApps'),
+      service.indexOf('export const saveAllowedPackages'),
+    )
+    expect(body).not.toMatch(/ALLOWED_PACKAGES/)
+  })
+
+  it('manifest memakai QUERY_ALL_PACKAGES, bukan daftar <queries>', () => {
+    // `<queries>` berarti kembali menebak package name — persis yang membuat
+    // bug ini ada. Tanpa izin ini, `getInstalledApplications` hanya
+    // mengembalikan aplikasi yang dideklarasikan.
+    //
+    // Komentar di manifest sengaja menyebut `<queries>` untuk menjelaskan
+    // kenapa blok itu dihapus, jadi yang diperiksa hanya XML-nya.
+    const manifest = stripComments(read('android/app/src/main/AndroidManifest.xml'))
+
+    expect(manifest).toMatch(/android\.permission\.QUERY_ALL_PACKAGES/)
+    expect(manifest).not.toMatch(/<queries>/)
+  })
+
+  it('plugin native punya metode pencarian', () => {
+    const main = read('android/app/src/main/java/com/example/app/MainActivity.kt')
+
+    expect(main).toMatch(/fun searchInstalledApps\(call: PluginCall\)/)
+    // Enumerasi semua aplikasi, bukan iterasi daftar kandidat.
+    expect(main).toMatch(/getInstalledApplications\(/)
+    expect(main).toMatch(/getApplicationLabel\(/)
   })
 })
