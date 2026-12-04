@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="flex flex-col gap-4 text-base mt-10" :class="{ 'dark-text': isDark }">
     <section class="text-black" :class="{ 'dark-section': isDark }">
       <h1 class="text-[30px] text-center font-bold" @click="onTitleTap">Shared Ledger</h1>
@@ -65,7 +65,7 @@ id="password" v-model="formPassword" type="password" class="w-full text-sm"
 :disabled="isLoading" type="submit"
           class="bg-[#f9ab26] py-2 mt-4 text-black rounded-[10px] font-bold login-btn border border-black transition-all duration-300"
           :class="{ 'bg-[#f9ac267a] text-gray-500': isLoading }">
-          <span v-if="isLoading" class="loading">Loading</span>
+          <span v-if="isLoading" class="loading">Memuat</span>
           <span v-else>Sign in</span>
         </button>
       </form>
@@ -168,3 +168,4 @@ const formPassword = computed({
   color: #ffffff;
 }
 </style>
+

@@ -1,9 +1,8 @@
 <template>
   <div class="planning-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Tujuan"
-      title="Perencanaan"
-      subtitle="Uang disiapkan untuk apa." />
+      title="Dana"
+      subtitle="Uang mana yang dilindungi, mana yang bisa dipakai" />
 
     <!-- Tab internal, bukan route terpisah — satu tanggung jawab halaman
          agar tidak membanjiri bottom nav (dokumen §9). -->
@@ -25,26 +24,35 @@
     <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32">
       <PlanningFunds v-if="activeTab === 'funds'" />
       <PlanningBudgets v-else-if="activeTab === 'budgets'" />
-      <PlanningGoals v-else />
+      <PlanningCategories v-else />
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
-import PlanningFunds from '~/components/dashboard/planning/PlanningFunds.vue'
-import PlanningBudgets from '~/components/dashboard/planning/PlanningBudgets.vue'
-import PlanningGoals from '~/components/dashboard/planning/PlanningGoals.vue'
+import PlanningFunds from '~/components/planning/PlanningFunds.vue'
+import PlanningBudgets from '~/components/planning/PlanningBudgets.vue'
+import PlanningCategories from '~/components/planning/PlanningCategories.vue'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
 const ui = useUIStore()
 
+/**
+ * Tab Tujuan sengaja tidak ada di sini.
+ *
+ * Konsep The Money Buffer menggantikan "target kekayaan" sebagai hal utama
+ * yang ditampilkan, dan fitur goal/planner disembunyikan sampai fondasi
+ * aplikasi solid. Datanya TIDAK dihapus: tabel, endpoint, dan komponen
+ * PlanningGoals.vue tetap ada. Untuk memunculkannya lagi, tambahkan
+ * { id: 'goals', label: 'Tujuan' } dan komponennya di bawah.
+ */
 const tabs = [
   { id: 'funds', label: 'Dana' },
   { id: 'budgets', label: 'Anggaran' },
-  { id: 'goals', label: 'Tujuan' },
+  { id: 'categories', label: 'Pokok' },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']

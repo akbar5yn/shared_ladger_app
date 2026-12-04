@@ -1,6 +1,7 @@
 package com.example.app
 
 import android.content.*
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -65,6 +66,172 @@ class NotificationStoragePlugin : Plugin() {
     }
 }
 
+// 1b. PLUGIN DAFTAR APLIKASI BANK
+//
+// Mengembalikan aplikasi bank yang TERPASANG di perangkat, supaya user bisa
+// memilih aplikasi mana yang mengirim notifikasi untuk sebuah rekening.
+//
+// Kenapa perlu: satu bank bisa punya beberapa aplikasi (BCA mobile `com.bca`
+// dan Blu by BCA Digital `com.bcadigital.blu`). Kalau pemetaan hanya memakai
+// nama bank, kedua aplikasi itu bertabrakan dan user tidak bisa mengarahkan
+// masing-masing ke rekening yang berbeda.
+//
+// Kenapa memakai <queries>, bukan QUERY_ALL_PACKAGES: Android 11+ membatasi
+// daftar paket yang bisa dilihat. Mendeklarasikan package bank yang didukung
+// di <queries> (AndroidManifest) cukup untuk melihat aplikasi itu saja, dan
+// tidak meminta izin "lihat semua aplikasi" yang ditolak Play Store.
+@CapacitorPlugin(name = "InstalledApps")
+class InstalledAppsPlugin : Plugin() {
+
+    @PluginMethod
+    fun getInstalledApps(call: PluginCall) {
+        try {
+            // Package yang didukung dikirim dari JS, bukan ditulis ulang di
+            // sini: daftar bank hidup di satu tempat (banks.constant + klien),
+            // dan plugin ini hanya menjawab "mana yang terpasang".
+            val array = call.getArray("packages")
+            val candidates = ArrayList<String>()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    array.optString(i)?.takeIf { it.isNotEmpty() }?.let { candidates.add(it) }
+                }
+            }
+
+            val pm = context.packageManager
+            val result = JSArray()
+
+            for (pkg in candidates) {
+                try {
+                    val info = pm.getApplicationInfo(pkg, 0)
+                    val item = JSObject()
+                    item.put("packageName", pkg)
+                    item.put("label", pm.getApplicationLabel(info).toString())
+                    // Versi debug/release dianggap terpasang juga.
+                    item.put("enabled", info.enabled)
+                    result.put(item)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    // Tidak terpasang: lewati. Ini jalur normal, bukan error.
+                }
+            }
+
+            call.resolve(JSObject().apply { put("apps", result) })
+        } catch (e: Exception) {
+            call.reject("Gagal membaca daftar aplikasi: ${e.message}")
+        }
+    }
+
+    /**
+     * Cari aplikasi TERPASANG yang cocok dengan kata kunci.
+     *
+     * Berbeda dari `getInstalledApps`: method ini menanya SEMUA aplikasi di
+     * perangkat, bukan hanya daftar package yang kita tebak di kode. Karena
+     * itu ia bisa menemukan bank yang belum pernah masuk registry — persis
+     * kebutuhan "tambah aplikasi bank yang belum terdaftar".
+     *
+     * Pencocokan berdasar LABEL maupun package name, huruf kecil semua, jadi
+     * mengetik "aladin" menemukan "Bank Aladin" apa pun package aslinya.
+     *
+     * Mengandalkan izin QUERY_ALL_PACKAGES (lihat AndroidManifest). Tanpa izin
+     * itu, `getInstalledApplications` hanya mengembalikan aplikasi yang
+     * dideklarasikan di `<queries>` — dan kita sengaja tidak memakai itu lagi,
+     * karena menebak daftar package justru penyebab bug ini.
+     */
+    @PluginMethod
+    fun searchInstalledApps(call: PluginCall) {
+        try {
+            val query = (call.getString("query") ?: "").trim().lowercase()
+            val result = JSArray()
+
+            if (query.isNotEmpty()) {
+                val pm = context.packageManager
+                // Batas hasil: mengetik satu huruf bisa ratusan aplikasi, dan
+                // daftar sepanjang itu tidak terbaca di modal.
+                val limit = 30
+                var count = 0
+
+                for (info in pm.getInstalledApplications(PackageManager.GET_META_DATA)) {
+                    if (count >= limit) break
+
+                    val label = pm.getApplicationLabel(info).toString()
+                    val matches = label.lowercase().contains(query) ||
+                        info.packageName.lowercase().contains(query)
+
+                    if (matches) {
+                        val item = JSObject()
+                        item.put("packageName", info.packageName)
+                        item.put("label", label)
+                        item.put("enabled", info.enabled)
+                        result.put(item)
+                        count++
+                    }
+                }
+            }
+
+            call.resolve(JSObject().apply { put("apps", result) })
+        } catch (e: Exception) {
+            call.reject("Gagal mencari aplikasi: ${e.message}")
+        }
+    }
+
+    /**
+     * Simpan daftar package yang boleh ditangkap untuk user ini.
+     *
+     * Ini yang menggantikan hardcode di listener. Klien memanggilnya dengan
+     * hasil endpoint `allowed-packages` (yaitu package yang sudah ditautkan),
+     * sehingga listener menangkap aplikasi yang benar-benar dipilih user —
+     * bukan daftar yang ditulis mati di kode.
+     *
+     * Ditulis ke SharedPreferences yang sama dengan yang dibaca listener;
+     * keduanya memakai kunci dari `NotificationPrefs`.
+     */
+    @PluginMethod
+    fun saveAllowedPackages(call: PluginCall) {
+        try {
+            val array = call.getArray("packages")
+            val values = ArrayList<String>()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    array.optString(i)
+                        ?.trim()
+                        ?.lowercase()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { values.add(it) }
+                }
+            }
+
+            // Satu package per baris: mudah dibaca listener tanpa parser JSON,
+            // dan tidak ada escaping yang bisa salah.
+            NotificationPrefs.open(context)
+                .edit()
+                .putString(NotificationPrefs.KEY_ALLOWED_PACKAGES, values.joinToString("\n"))
+                .apply()
+
+            call.resolve(JSObject().apply { put("count", values.size) })
+        } catch (e: Exception) {
+            call.reject("Gagal menyimpan daftar izin: ${e.message}")
+        }
+    }
+
+    /** Baca kembali daftar izin, untuk verifikasi di UI. */
+    @PluginMethod
+    fun getAllowedPackages(call: PluginCall) {
+        try {
+            val raw = NotificationPrefs.open(context)
+                .getString(NotificationPrefs.KEY_ALLOWED_PACKAGES, "") ?: ""
+
+            val values = JSArray()
+            raw.split("\n")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .forEach { values.put(it) }
+
+            call.resolve(JSObject().apply { put("packages", values) })
+        } catch (e: Exception) {
+            call.reject("Gagal membaca daftar izin: ${e.message}")
+        }
+    }
+}
+
 // 2. MAIN ACTIVITY
 class MainActivity : BridgeActivity() {
 
@@ -96,6 +263,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(NotificationStoragePlugin::class.java)
+        registerPlugin(InstalledAppsPlugin::class.java)
         super.onCreate(savedInstanceState)
         // val serviceIntent = Intent(this, AppNotificationListener::class.java)
         // try {

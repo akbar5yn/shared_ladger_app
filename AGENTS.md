@@ -11,13 +11,28 @@ Commands: build `bun run build` · test `bun run test` (Vitest) · lint `bunx es
 - `skill-audit-report.md` — latest audit result; refresh with `/skill:project-skill-audit`.
 - The `project-gate` skill verifies this foundation at session start.
 
+## Read first
+
+Before changing any frontend code, read **`FRONTEND.md`** — it holds the folder
+structure, the test location rule, the design tokens, and the list of pitfalls
+that already caused real bugs. The `frontend-guide` skill wraps it.
+
+Before changing **behaviour**, read **`BUG-HISTORY.md`**. It records every bug
+that has already happened with the guard that prevents it. Any behaviour change
+must add a row there plus its guard (a test, or documented manual steps) in the
+same commit.
+
+Read the file you are about to edit in full, and the test that covers it, before
+proposing a change.
+
 ## Rules
 
 - Follow the stack's existing patterns; match file layout and naming of neighboring code.
 - Service-layer convention is mandatory — see `ai-rules/structure.md`: API calls live in `app/services/*.service.ts` via `apiFetch`, orchestration in `app/composables/useX.ts`, no store/router calls inside services.
-- `app/components/` is organized domain-first; see `app/components/README.md` for the layer mapping and where new components belong.
+- `app/components/` is organized domain-first, one folder per page or feature it serves (`accounts/`, `pending/`, `planning/`, `transactions/`, `drawer/`, `layout/`, `dashboard/`, `ui/`). A component used by another page does **not** belong in `dashboard/`. See `app/components/README.md`.
+- Tests live in `app/utils/tests/{components,lib}/`, never next to the component. Use `process.cwd()` for the project root and normalise CRLF when reading sources.
+- Page chrome is shared: titles use `PageHeader`, header actions use `PageAction`. Do not hand-roll header buttons.
 - Never add `yarn`/`npm`/`pnpm` lockfiles — Bun only.
-- Unit tests live next to the code as `*.test.ts` and run with Vitest (`bun run test`); pure logic in `app/utils` and `app/services` is the easiest place to add coverage.
 - `NUXT_PUBLIC_API_BASE` is baked at build time; it cannot be changed after build. Pick the env file with the build script (see Environments below).
 
 ## Environments

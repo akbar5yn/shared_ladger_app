@@ -16,6 +16,12 @@ export interface IFund {
   targetAmount?: number | null
   targetDate?: string | null
   isActive: boolean
+  /**
+   * True bila alokasi pada fund ini dihitung sebagai Protected Money:
+   * bagian dari total uang, tetapi tidak boleh dipakai untuk pengeluaran
+   * harian. Ditentukan user, bukan disimpulkan dari `fundType`.
+   */
+  isProtected: boolean
   allocatedBalance: number
 }
 
@@ -36,12 +42,22 @@ export interface INetWorthAccount {
   balance: number
 }
 
+export interface INetWorthFund {
+  id: string
+  name: string
+  fundType: TFundType
+  targetAmount?: number | null
+  targetDate?: string | null
+  isProtected: boolean
+  allocatedBalance: number
+}
+
 export interface INetWorthSummary {
   totalAccountBalance: number
   totalBusinessBalance: number
   accounts: INetWorthAccount[]
 
-  funds: IFund[]
+  funds: INetWorthFund[]
   totalAllocated: number
   unallocated: number
   emergencyFund: number
@@ -111,6 +127,7 @@ export const fundService = () => ({
       targetAmount: number
       targetDate: string
       isActive: boolean
+      isProtected: boolean
     }>,
   ): Promise<IFund> {
     return unwrap(apiFetch(`/funds/${id}`, { method: 'PATCH', body: payload }))

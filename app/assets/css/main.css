@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 @import "./_typography.css";
+@import "./_tokens.css";
 @import "./login_style.css";
 
 @font-face {
@@ -72,6 +73,11 @@ body {
     /* Drawer DI ATAS modal: selector kategori/akun/fund dibuka dari dalam
        form, sehingga harus terlihat menutupi modal, bukan sebaliknya. */
     --z-drawer: 420;
+    /* Popup milik kontrol DI DALAM modal (mis. daftar pilihan USelect).
+       Overlay modal 440 menutupi isi halaman, jadi popup harus berada di
+       atasnya. Tanpa nilai ini popup dirender tanpa z-index, tertutup
+       overlay, dan pilihannya tidak bisa diklik sama sekali. */
+    --z-popup: 460;
     /* dialog konfirmasi di atas segalanya kecuali toast */
     --z-confirm: 450;
     /* selalu paling atas */

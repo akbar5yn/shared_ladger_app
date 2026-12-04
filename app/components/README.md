@@ -1,37 +1,56 @@
-# Components — Atomic Design
+# Components — domain-first
 
-> **Adopted tree, not scaffolded.** This project already organizes `app/components/` **domain-first**
-> (`auth/`, `dashboard/`, `ui/`), so the gate documented that mapping instead of creating a parallel
-> `atoms/molecules/organisms/templates/` tree. New components go into the domain folder they serve.
+> **Adopted tree, not scaffolded.** `app/components/` is organized by the page
+> or feature a component serves, not by atomic size. A component lives with the
+> screen that owns it.
+>
+> Read `../../FRONTEND.md` before adding or moving a component.
 
-## Atomic layer mapping
+## The rule
 
-| Atomic layer | Where it lives here | Examples |
+A new component goes into the folder of the **page that renders it**. If two
+pages need it, it belongs either in its own domain folder or in `ui/` when it is
+a primitive.
+
+`dashboard/` means *Beranda only*. It is not a bucket for everything the
+dashboard imports — that is how planning, account and transaction modals once
+ended up there.
+
+## Current tree
+
+| Folder | Serves | Contents |
 | --- | --- | --- |
-| atoms | `app/components/ui/` (leaf, no composition) | buttons, icons, inputs as they are extracted |
-| molecules | `app/components/ui/modals/` + small `dashboard/` pieces | `BaseModal.vue`, `ToastModal.vue`, `DashboardNav.vue` |
-| organisms | domain folders that compose molecules | `BalanceCard.vue`, `DashboardHeader.vue`, `CreateAccountModal.vue`, `LoginForm.vue` |
-| templates | `app/layouts/` (framework-owned) | `default.vue`, `auth.vue`, `empty.vue` |
-| pages | `app/pages/` (framework-owned) | `index.vue`, `dashboard/`, `history/`, `auth/`, `debug-log/` |
-
-Dependency direction remains `atoms → molecules → organisms → templates → pages`: a component may
-only import from layers to its left.
+| `accounts/` | Akun page | `CreateAccountModal`, `EditAccountModal`, `SavingsAccountModal` |
+| `auth/` | Login / register | `LoginForm`, `RegisterForm` |
+| `dashboard/` | Beranda only | `BalanceCard`, `BufferCard`, `MonthlyFlow`, `PendingBanner`, `AdvisorInsight`, `DashboardSkeleton` |
+| `drawer/` | Drawer shell + panels | `Drawer`, `DrawerAccountPicker`, `DrawerQuickActions`, `DrawerHistory`, `DrawerNetWorth`, … |
+| `layout/` | App shell, every page | `DashboardHeader`, `BottomNav`, `PageHeader`, `PageAction` |
+| `pending/` | Notifikasi masuk | `NotificationRow` |
+| `planning/` | Dana page | `PlanningBudgets`, `PlanningFunds`, `PlanningGoals`, `PlanningCategories`, `PlanningCrudModal`, `AllocateModal` |
+| `transactions/` | Transaksi | `ManualTransactionModal`, `EditTransactionModal`, `TransferModal` |
+| `ui/` | Shared primitives | `modals/BaseModal`, `modals/ConfirmModal`, `modals/ToastModal` |
 
 ## Rules
 
-- Import only downward (a layer may only use layers to its left).
-- Promote a component to the right layer instead of importing across sibling domains.
-- One component per file; PascalCase filenames; keep styles scoped in the same `.vue` file.
-- Nuxt auto-imports components by path, so `<DashboardBalanceCard>` resolves from
-  `app/components/dashboard/BalanceCard.vue` — keep folder names meaningful, they are part of the API.
-- `app/layouts/` and `app/pages/` are framework-owned: do **not** create a `templates/` or `pages/`
-  directory inside `app/components/`.
-- Cross-cutting UI primitives (modal shell, toast, nav) belong in `app/components/ui/`.
+- One component per file; PascalCase filenames; scoped styles in the same file.
+- Import with the alias and extension: `~/components/layout/PageHeader.vue`.
+  Auto-import works too (folder names become prefixes), but an explicit import
+  survives a file move and tells the reader where the component lives.
+- Page chrome is not re-implemented per page. Titles use `PageHeader`, header
+  actions use `PageAction`.
+- Cross-page primitives belong in `ui/`.
+- `app/layouts/` and `app/pages/` are framework-owned; do not mirror them
+  inside `components/`.
+- Tests for components live in `app/utils/tests/components/`, never here.
 
-## Domains
+## Why this changed
 
-| Folder | Serves |
-| --- | --- |
-| `auth/` | Login and authentication UI |
-| `dashboard/` | Balance, overview, drawer, account creation, skeletons |
-| `ui/` | Shared primitives and modals reused across domains |
+Before the 2026-12 reorganisation, `dashboard/` held `planning/*`, the account
+modals, the transaction modals and the drawer panels — 27 files, only 6 of
+which Beranda actually used. The drawer shell also had its panels one level
+deep inside `dashboard/drawer/`, so the drawer domain was split across two
+places. Tests sat beside the components they tested, and one lived inside
+`app/pages/`.
+
+That is the slop this tree prevents: when a folder's meaning is "everything",
+nobody can tell where a new file belongs.

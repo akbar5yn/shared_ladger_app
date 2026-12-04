@@ -17,13 +17,25 @@ export const useUIStore = defineStore('ui', {
         }
     }),
     actions: {
+        /**
+         * Tokens (`--bg`, `--ink`, …) are declared under `.dark` in
+         * `_tokens.scss`, so the class has to sit on the root element. It
+         * cannot live on the layout wrapper: the drawer is teleported to
+         * `<body>` and would fall back to the light ramp there.
+         */
+        syncThemeClass() {
+            if (import.meta.server) return
+            document.documentElement.classList.toggle('dark', this.isDark)
+        },
         toggleTheme() {
             this.isDark = !this.isDark
             localStorage.setItem('theme', this.isDark ? 'dark' : 'light')
+            this.syncThemeClass()
         },
         initTheme() {
             const saved = localStorage.getItem('theme')
             this.isDark = saved === 'dark'
+            this.syncThemeClass()
         },
         openLogoutModal(isOpen: boolean) {
             this.isLogoutModalOpen = isOpen

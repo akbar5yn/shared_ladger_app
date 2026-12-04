@@ -1,44 +1,29 @@
 <template>
-  <!-- Banner ini HANYA muncul kalau ada notifikasi yang perlu ditinjau.
-       Kalau kosong, ruangnya hilang sama sekali — bukan kartu kosong yang
-       memakan layar untuk memberi tahu "tidak ada apa-apa". -->
+  <!-- Only renders when something is actually waiting. An empty card that says
+       "nothing here" would spend a third of the first screen to say nothing. -->
   <button
     v-if="pendingCount > 0"
     type="button"
-    class="card-wrapper text-left active:scale-[0.99] transition"
-    @click="openPendingSection">
-    <div
-      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl border"
-      :class="ui.isDark
-        ? 'bg-amber-500/10 border-amber-500/30'
-        : 'bg-amber-50 border-amber-200'">
-      <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-amber-500/20 text-amber-500">
-        <UIcon name="i-heroicons-bell-alert" class="text-base" />
-      </div>
+    class="pending press"
+    @click="openPending">
+    <span class="pending-icon">
+      <UIcon name="i-heroicons-inbox-arrow-down" class="text-[18px]" />
+    </span>
 
-      <div class="flex-1 min-w-0">
-        <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-          {{ pendingCount }} notifikasi menunggu ditinjau
-        </p>
-        <p class="text-[10px] truncate" :class="ui.isDark ? 'text-amber-300/80' : 'text-amber-700'">
-          Belum tercatat sebagai transaksi
-        </p>
-      </div>
+    <span class="pending-body">
+      <span class="pending-title">{{ pendingCount }} notifikasi menunggu ditinjau</span>
+      <span class="pending-meta">Belum tercatat sebagai transaksi</span>
+    </span>
 
-      <UIcon name="i-heroicons-chevron-right" class="text-amber-500 shrink-0" />
-    </div>
+    <UIcon name="i-heroicons-chevron-right" class="text-[16px] pending-chevron" />
   </button>
 </template>
 
 <script setup lang="ts">
-import { useUIStore } from '~/stores/ui'
 import { useNotifications } from '~/composables/useNotifications'
 
-const ui = useUIStore()
-
-// Sumber badge adalah antrean notifikasi server, sama seperti halaman
-// /pending dan badge bottom nav. Sebelumnya diambil dari store transaksi
-// pending yang sudah tidak dipakai alur notifikasi.
+// Same source as the /pending page and the nav badge, so the three can never
+// disagree about the count.
 const { items, refresh } = useNotifications()
 const pendingCount = computed(() => items.value.length)
 
@@ -46,13 +31,68 @@ onMounted(() => {
   if (!items.value.length) void refresh()
 })
 
-// Membuka halaman peninjauan notifikasi.
 const router = useRouter()
-const openPendingSection = () => {
+const openPending = () => {
   void router.push('/pending')
 }
 </script>
 
 <style scoped lang="scss">
-.card-wrapper { width: 100%; }
+.pending {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  text-align: start;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+
+  /* A hairline of accent, not a filled amber panel: the count is the only
+     thing that needs to pull the eye. */
+  border-inline-start: 2px solid var(--accent-fill);
+}
+
+.pending-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.pending-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pending-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pending-meta {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.pending-chevron {
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
 </style>

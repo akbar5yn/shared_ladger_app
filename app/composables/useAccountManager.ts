@@ -50,38 +50,62 @@ export const useAccountManager = () => {
     const isCreated = (name: string): boolean =>
         bankStore.accounts.some((a) => a.name.toLowerCase().includes(name.toLowerCase()))
 
+    /**
+     * Buat akun.
+     *
+     * Mengembalikan `true` bila akun benar-benar tersimpan. Kegagalan
+     * DILAPORKAN, bukan ditelan: sebelumnya semua error di-catch tanpa pesan
+     * sehingga form terlihat "bersih" padahal tidak ada apa pun yang terjadi,
+     * dan user mengira kolomnya belum diisi lengkap.
+     */
     const createOne = async (
         name: string,
         options: { openingBalance?: number; accountType?: TAccountType; ownerScope?: TOwnerScope } = {},
-    ) => {
+    ): Promise<boolean> => {
         // Jaga-jaga: di production nama sumber testing tidak boleh dibuat,
         // termasuk lewat input "Akun Lainnya".
         if (isProductionBuild && isTestBankName(name)) {
             notifyError('Sumber ini tidak tersedia di production', 'error')
-            return
+            return false
         }
 
+        // `isCreating` adalah satu-satunya sumber state loading untuk tombol
+        // "Buat akun". Tanpa ini tombolnya tidak pernah menampilkan spinner:
+        // permintaan berjalan tanpa ada tanda apa pun di layar.
+        isCreating.value = true
         try {
             await createAccount({
                 name,
                 ...options,
             })
-        } catch {
-            // abaikan kalau sudah ada / gagal, akan diverifikasi via refreshAccount
+            return true
+        } catch (e: unknown) {
+            const err = e as { data?: { message?: string }; message?: string }
+            console.error('Create account error', e)
+            notifyError(err?.data?.message ?? 'Gagal membuat akun', 'error')
+            return false
         } finally {
             await refreshAccount()
+            isCreating.value = false
         }
     }
 
-    // Rekonsiliasi saldo akun: server mencatat selisih sebagai adjustment.
+    /**
+     * Rekonsiliasi saldo akun: server mencatat selisih sebagai adjustment.
+     *
+     * Mengembalikan `delta` yang tercatat (0 bila saldo sudah cocok) atau
+     * `null` bila gagal, supaya UI bisa menyebut apa yang berubah.
+     */
     const reconcile = async (accountId: string, actualBalance: number, note?: string) => {
         isCreating.value = true
         try {
-            await transactionService().reconcileAccount(accountId, actualBalance, note)
+            const res = await transactionService().reconcileAccount(accountId, actualBalance, note)
             await refreshAccount()
+            return res?.delta ?? 0
         } catch (e) {
             console.error('Reconcile error', e)
             notifyError('Gagal menyesuaikan saldo', 'error')
+            return null
         } finally {
             isCreating.value = false
         }
@@ -107,5 +131,86 @@ export const useAccountManager = () => {
         }
     }
 
-    return { isOpen, isCreating, open, close, isCreated, createOne, createSelected, refreshAccount, reconcile, SUPPORTED_BANKS }
+    /**
+     * Ubah nama / institusi akun. Saldo tidak pernah dikirim dari sini:
+     * saldo dihitung server dari mutasi, jadi koreksi nominal harus lewat
+     * `reconcile` agar ada jejak transaksi adjustment.
+     */
+    const updateMeta = async (
+        accountId: string,
+        payload: { name?: string; institution?: string },
+    ) => {
+        isCreating.value = true
+        try {
+            await transactionService().updateAccount(accountId, payload)
+            await refreshAccount()
+            return true
+        } catch (e) {
+            console.error('Update account error', e)
+            notifyError('Gagal menyimpan perubahan akun', 'error')
+            return false
+        } finally {
+            isCreating.value = false
+        }
+    }
+
+    /**
+     * Nyalakan/matikan akun.
+     *
+     * Ini jalan keluar untuk akun yang sudah punya riwayat: akun nonaktif
+     * hilang dari daftar pilihan tanpa menghapus satu transaksi pun.
+     */
+    const setActive = async (accountId: string, isActive: boolean) => {
+        isCreating.value = true
+        try {
+            await transactionService().updateAccount(accountId, { isActive })
+            await refreshAccount()
+            return true
+        } catch (e) {
+            console.error('Toggle account error', e)
+            notifyError('Gagal mengubah status akun', 'error')
+            return false
+        } finally {
+            isCreating.value = false
+        }
+    }
+
+    /**
+     * Hapus akun BESERTA riwayatnya.
+     *
+     * Server ikut menghapus transaksi akun ini. Karena itu pemanggil wajib
+     * menampilkan dialog konfirmasi yang menyebut JUMLAH transaksinya dulu —
+     * angka itu diambil dari `transactionCount` akun.
+     */
+    const removeAccount = async (accountId: string) => {
+        isCreating.value = true
+        try {
+            await transactionService().deleteAccount(accountId)
+            await refreshAccount()
+            return true
+        } catch (e: unknown) {
+            const err = e as { data?: { message?: string }; message?: string }
+            console.error('Delete account error', e)
+            notifyError(err?.data?.message ?? 'Gagal menghapus akun', 'error')
+            return false
+        } finally {
+            isCreating.value = false
+        }
+    }
+
+    return {
+        isOpen,
+        isCreating,
+        open,
+        close,
+        isCreated,
+        createOne,
+        createSelected,
+        refreshAccount,
+        reconcile,
+        updateMeta,
+        setActive,
+        removeAccount,
+        SUPPORTED_BANKS,
+    }
 }

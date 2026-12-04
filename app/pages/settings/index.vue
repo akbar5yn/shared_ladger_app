@@ -1,9 +1,8 @@
 <template>
   <div class="settings-page flex flex-col gap-4">
     <PageHeader
-      eyebrow="Konfigurasi"
       title="Pengaturan"
-      subtitle="Izin notifikasi, sumber data, dan privasi." />
+      subtitle="Izin notifikasi, sumber data, dan privasi" />
 
     <main class="flex-1 min-h-0 overflow-y-auto px-4 pb-32 flex flex-col gap-5">
 
@@ -11,7 +10,7 @@
            Status harus akurat (dokumen §3 Settings). -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Akses Notifikasi
         </p>
@@ -44,97 +43,76 @@ class="text-sm uppercase tracking-widest font-bold"
         </div>
       </section>
 
-      <!-- ============ 2. Sumber yang didukung ============ -->
+      <!-- ============ 2. Sumber notifikasi ============
+           SATU bagian untuk semua aplikasi yang didukung, dengan status
+           sambungan di kanan.
+
+           Bagian "Pemetaan ke Akun" dan "Kelola tautan" dihapus: menyambungkan
+           dan melepaskan dilakukan langsung di baris ini, jadi hanya ada satu
+           tempat yang bisa berbeda. -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Sumber Notifikasi
+          Sumber notifikasi
         </p>
 
-        <ul class="flex flex-col gap-1.5">
+        <p v-if="!bankStore.accounts.length" class="text-[11px]" :class="ui.isDark ? 'text-amber-300/70' : 'text-amber-700'">
+          Belum ada akun. Buat akun dulu agar notifikasi bisa diteruskan.
+        </p>
+
+        <ul v-else class="flex flex-col gap-1.5">
           <li
-            v-for="src in sources" :key="src.pkg"
-            class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
-            :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-            <div class="min-w-0">
-              <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ src.label }}
-              </p>
-              <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ src.pkg }}
-              </p>
-            </div>
-            <span
-              class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
-              :class="src.enabled
-                ? 'bg-emerald-500/15 text-emerald-500'
-                : 'bg-slate-500/15 text-slate-400'">
-              {{ src.enabled ? 'Aktif' : 'Tidak aktif' }}
-            </span>
-          </li>
-        </ul>
-      </section>
-
-      <!-- ============ 3. Pemetaan sumber → akun ============
-           Pemetaan eksplisit (dokumen §6). Satu paket bank bisa mewakili
-           beberapa rekening, jadi user menetapkannya di sini — bukan ditebak
-           dari nama akun. -->
-      <section class="flex flex-col gap-2">
-        <p
-class="text-sm uppercase tracking-widest font-bold"
-          :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
-          Pemetaan ke Akun
-        </p>
-
-        <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          Tentukan akun Ledger untuk tiap sumber notifikasi. Tanpa pemetaan,
-          notifikasi hanya otomatis masuk bila kamu punya tepat satu akun.
-        </p>
-
-        <ul class="flex flex-col gap-1.5">
-          <li
-            v-for="src in sources" :key="src.pkg"
+            v-for="app in sources" :key="app.packageName"
             class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
             :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
             <div class="min-w-0">
               <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ src.label }}
+                {{ app.label }}
               </p>
               <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ accountFor(src.pkg)?.name ?? 'Belum dipetakan' }}
+                {{ app.connectedTo ? `Tersambung ke ${app.connectedTo}` : 'Belum tersambung' }}
               </p>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0">
+            <!--
+              Status di kanan, satu sumbu: tersambung atau belum. Tersambung =
+              ceklis + Lepaskan. Belum = tombol Sambungkan yang membuka picker
+              akun.
+            -->
+            <div class="flex items-center gap-2 shrink-0">
+              <span
+                v-if="app.connectedTo"
+                class="flex items-center gap-1 text-[11px] font-medium text-emerald-500">
+                <UIcon name="i-heroicons-check-circle" class="text-sm" />
+                Tersambung
+              </span>
+
               <button
+                v-if="app.connectedTo"
+                type="button"
+                class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
+                @click="askDisconnect(app)">
+                Lepaskan
+              </button>
+              <button
+                v-else
                 type="button"
                 class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
                 :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
-                @click="chooseAccount(src.pkg)">
-                {{ accountFor(src.pkg) ? 'Ubah' : 'Pilih akun' }}
-              </button>
-              <button
-                v-if="accountFor(src.pkg)"
-                type="button"
-                class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
-                @click="clearMapping(src.pkg)">
-                Hapus
+                @click="askConnect(app)">
+                Sambungkan
               </button>
             </div>
           </li>
         </ul>
-
-        <p v-if="!bankStore.accounts.length" class="text-[11px]" :class="ui.isDark ? 'text-amber-300/70' : 'text-amber-700'">
-          Belum ada akun. Tambahkan akun terlebih dahulu.
-        </p>
       </section>
 
       <!-- ============ 4. Privasi ============
            Jelaskan apa yang ditangkap dan apa yang tidak (dokumen §3, §10). -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Privasi
         </p>
@@ -159,7 +137,7 @@ class="text-sm uppercase tracking-widest font-bold"
       <!-- ============ 5. Preferensi ============ -->
       <section class="flex flex-col gap-2">
         <p
-class="text-sm uppercase tracking-widest font-bold"
+class="text-sm font-medium"
           :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
           Preferensi
         </p>
@@ -195,16 +173,15 @@ class="text-sm uppercase tracking-widest font-bold"
 </template>
 
 <script setup lang="ts">
-import PageHeader from '~/components/ui/PageHeader.vue'
+import PageHeader from '~/components/layout/PageHeader.vue'
 import { useUIStore } from '~/stores/ui'
 import { useBankStore } from '~/stores/banks'
 import { useDrawerActions } from '~/composables/drawer/useDrawerActions'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
-import { useNotificationMappings } from '~/composables/useNotificationMappings'
+import { useNotificationSources } from '~/composables/useNotificationSources'
 import { useNotifier } from '~/composables/useNotifier'
 import { isNotificationStorageAvailable } from '~/services/notificationStorage'
 import { transactionService } from '~/services/transaction.service'
-import { ALLOWED_PACKAGES, sourceLabel } from '../../../constant/package.helper'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
 
@@ -213,7 +190,7 @@ const bankStore = useBankStore()
 const { handleLogout } = useDrawerActions()
 const { openContext } = useDrawerContext()
 const { notifySuccess, notifyError } = useNotifier()
-const { accountFor, refresh, setMapping, removeMapping } = useNotificationMappings()
+const { refresh, link, unlink, catalogApps } = useNotificationSources()
 
 onMounted(async () => {
   if (!bankStore.accounts.length) {
@@ -227,58 +204,69 @@ onMounted(async () => {
   await refresh()
 })
 
-// Pilih akun lewat drawer (bukan dropdown), lalu simpan pemetaannya.
-// Tanpa returnTo: pemanggilnya halaman, bukan drawer — drawer cukup tertutup
-// setelah memilih.
-const chooseAccount = (sourcePkg: string) => {
+/**
+ * Sambungkan satu aplikasi ke sebuah akun.
+ *
+ * Membuka picker akun di drawer, lalu menyimpan pemetaannya. Ini SATU-SATUNYA
+ * tempat menyambungkan — modal Tambah Akun tidak lagi menulis pemetaan, supaya
+ * melepaskan sambungan di sini tidak mengubah daftar di modal.
+ */
+const askConnect = (app: { packageName: string; label: string }) => {
   openContext('account-picker', {
     full: true,
     payload: { pickerFor: 'settings-mapping' },
     onPick: async (accountId) => {
       try {
-        await setMapping(sourcePkg, accountId)
-        notifySuccess('Pemetaan akun disimpan', 'success')
+        await link(app.packageName, accountId)
+        notifySuccess(`Notifikasi ${app.label} tersambung`, 'success')
       } catch {
-        notifyError('Gagal menyimpan pemetaan', 'error')
+        notifyError('Gagal menyambungkan notifikasi', 'error')
       }
     },
   })
 }
 
-const clearMapping = (sourcePkg: string) => {
+/**
+ * Lepaskan sambungan.
+ *
+ * Hanya menghapus PEMETAAN notifikasi. Akun Ledger tidak disentuh, dan daftar
+ * di modal Tambah Akun tidak berubah — akunnya tetap ada di sana.
+ */
+const askDisconnect = (app: { packageName: string; label: string }) => {
   ui.openConfirmModal({
-    title: 'Hapus pemetaan?',
-    description:
-      'Notifikasi dari sumber ini tidak lagi otomatis diarahkan ke akun tersebut.',
-    confirmText: 'Hapus',
+    title: 'Lepaskan sambungan?',
+    description: `Notifikasi dari ${app.label} berhenti diteruskan ke akunnya. Akun dan riwayatnya tidak terhapus.`,
+    confirmText: 'Lepaskan',
     cancelText: 'Batal',
     variant: 'danger',
-    icon: 'i-heroicons-exclamation-triangle',
+    icon: 'i-heroicons-link-slash',
     onConfirm: async () => {
       try {
-        await removeMapping(sourcePkg)
-        notifySuccess('Pemetaan dihapus', 'success')
+        await unlink(app.packageName)
+        notifySuccess('Sambungan dilepas', 'success')
       } catch {
-        notifyError('Gagal menghapus pemetaan', 'error')
+        notifyError('Gagal melepas sambungan', 'error')
       }
     },
   })
 }
 
 // Plugin native hanya ada di build Android. Di web penangkapan memang tidak
-// mungkin, jadi statusnya harus jujur — bukan "aktif".
+// mungkin.
 const captureAvailable = computed(() => {
   if (!import.meta.client) return false
   return isNotificationStorageAvailable()
 })
 
-const sources = computed(() =>
-  ALLOWED_PACKAGES.map((pkg) => ({
-    pkg,
-    label: sourceLabel(pkg),
-    enabled: captureAvailable.value,
-  })),
-)
+/**
+ * Baris sumber notifikasi: SEMUA aplikasi yang didukung, masing-masing dengan
+ * status sambungannya.
+ *
+ * Memakai katalog, bukan daftar aplikasi terpasang: notifikasi bisa datang dari
+ * perangkat lain, jadi yang relevan di sini adalah "apakah sumber ini
+ * tersambung", bukan "apakah aplikasinya ada di HP ini".
+ */
+const sources = computed(() => catalogApps())
 </script>
 
 <style scoped>

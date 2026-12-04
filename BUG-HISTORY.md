@@ -1,0 +1,384 @@
+# Bug history — read this before changing behaviour
+
+Setiap bug yang pernah terjadi dicatat di sini beserta **penjaganya** (test atau
+pemeriksaan). Tujuannya cuma satu: bug yang sama tidak boleh terjadi dua kali.
+
+Aturan pakai:
+
+1. Sebelum mengubah perilaku, cari di sini apakah perilaku itu pernah menjadi bug.
+2. Setiap baris **wajib** punya penjaga. Kalau belum ada, buat test-nya di commit
+   yang sama — bukan sesudahnya.
+3. Kalau kamu memperbaiki bug baru, tambahkan barisnya di sini **dan** penjaganya.
+4. Kalau penjaga dilepas karena perilakunya berubah, jelaskan di kolom Catatan
+   kenapa, jangan hapus diam-diam.
+
+Legenda status penjaga:
+
+- **test** — dikunci unit test, akan gagal di CI kalau rusak
+- **manual** — hanya bisa diverifikasi di perangkat/browser, langkahnya ditulis
+- **—** — belum ada penjaga (utang, sebutkan alasannya)
+
+---
+
+## Riwayat bug
+
+| # | Tanggal | Gejala | Akar masalah | Perbaikan | Penjaga |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11 | Teks angka tampil hitam di dark mode, nyaris tak terbaca | `.text-base { color: black }` global menimpa Tailwind | Utility global dihapus, diganti `.figure` | **test** `lib/amount` + manual kontras |
+| 2 | 2026-11 | Notifikasi BCA lolos di native, hilang tanpa jejak | Klien hanya mengenal `aladin`, `telegram` | Daftar klien disamakan dengan backend | **test** `lib/notification-sources` |
+| 3 | 2026-11 | Pemetaan sumber→akun tidak pernah dipakai | Klien menyimpan `bca`, perangkat mengirim `com.bca` | `canonicalSource` menyamakan bentuk | **test** `lib/notification-sources` |
+| 4 | 2026-12-02 | Notifikasi 18.29 tercatat 20.19 | Android menulis kunci `time`, klien membaca `timestamp` | `notificationTime()` membaca tiga kunci | **test** `lib/transaction-time` |
+| 5 | 2026-12-02 | Transaksi manual selalu tercatat 12.00 | `<input type="date">` tanpa jam, ditempeli `T12:00:00` | `manualTransactionDate()`: hari ini = sekarang | **test** `lib/transaction-time` |
+| 6 | 2026-12-02 | "Efisiensi Saldo" 100% padahal pengeluaran 65% | Dibagi SALDO (sisa), bukan pemasukan; lalu di-clamp | `spendRatio()` membagi dengan pemasukan | **test** `lib/spend-ratio` |
+| 7 | 2026-12-02 | Header Beranda tidak berubah saat scroll | `.dashboard-page` kehilangan `display:flex` | Flex column dipulihkan + deteksi scroller | **test** `components/DashboardHeader` |
+| 8 | 2026-12-02 | Pilihan akun di "Pindah Dana" tidak bisa diklik | Popup `USelect` tanpa `z-index`, tertutup overlay modal | `content: 'z-[460]'` | **test** `components/TransferModal` |
+| 9 | 2026-12-02 | BCA mobile dan Blu bertabrakan, satu pemetaan membajak lainnya | Kunci pemetaan = NAMA BANK, bukan package | Kunci = package asli | **test** backend `canonical-source.spec` |
+| 10 | 2026-12-02 | Hapus akun meninggalkan riwayat yatim | `Transaction.accountId` tanpa onDelete | Hapus ditolak bila ada transaksi, tawarkan nonaktifkan | **test** backend `account.service.spec` |
+| 11 | 2026-12-02 | Modal Tambah Akun tidak bisa discroll | Konten tanpa batas tinggi | `max-h-[85dvh]` + body `overflow-y-auto` | **manual** 412×915 / 360×640 / 412×500 |
+| 12 | 2026-12-02 | Build gagal walau test hijau | Typecheck root tidak menyertakan file test | Pakai `.nuxt/tsconfig.json` + `bun run build` | **test** dijalankan lewat build |
+| 13 | 2026-12-02 | Modal Tambah Akun menampilkan tiga label bercampur (Terpasang/Sudah ada/Buat); BNI "Aktif" di Pengaturan tapi "Buat" di modal | Status ditebak dari KEMIRIPAN NAMA akun, bukan dari pemetaan; badge "Aktif" hanya berarti "perangkat bisa menangkap" | Status satu sumbu (tertaut/belum) dari pemetaan; badge menyesatkan dihapus | **test** `lib/notification-allowlist` + `components/…` |
+| 14 | 2026-12-02 | "Tautkan aplikasi apa pun" tidak mungkin berfungsi | Daftar izin hardcode di TIGA tempat, dua di antaranya membuang notifikasi sebelum server | Daftar izin per user di server, ditulis ke storage perangkat | **test** `lib/notification-allowlist` (14 test) |
+| 15 | 2026-12-02 | Modal Tambah Akun menampilkan aplikasi yang sudah dihapus dari HP; melepas sambungan di Pengaturan mengubah isi modal | Modal dan Pengaturan membaca SATU sumber (pemetaan), sehingga dua urusan berbeda saling mengubah | Modal = `mapInstalledApps()` (cermin perangkat, `hasAccount` dari akun); Pengaturan = `catalogApps()` (status sambungan); pembuatan akun tidak lagi menulis pemetaan | **test** `lib/bankAppOptions` + `lib/notification-separation` |
+| 16 | 2026-12-02 | Akun yang sudah punya riwayat mustahil dihapus (server 400, tombol disabled) | Takut meninggalkan riwayat yatim, jadi akunnya diblokir total | `remove()` ikut menghapus transaksi dalam satu `$transaction`; tombol selalu aktif, konfirmasi menyebut jumlahnya | **test** backend `account.service.spec` (remove) + `components/EditAccountModal` |
+| 17 | 2026-12-02 | Saldo bank salah catat dan tidak bisa diperbaiki dari aplikasi | Endpoint `POST /accounts/:id/reconcile` sudah ada, tapi frontend tidak punya jalur memakainya | Input "Saldo seharusnya" + `Terapkan` di modal Kelola akun; selisih jadi transaksi `adjustment` | **test** `components/EditAccountModal` (perbarui saldo) |
+| 18 | 2026-12-02 | Header Beranda transparan saat kembali dari halaman lain, walau halaman sudah di-scroll | Header ada di LAYOUT (tak pernah remount), scroller `#main-slot` milik HALAMAN (node baru tiap route); listener menempel pada elemen yang sudah dilepas | `watch(route.fullPath)` → `nextTick` → `attach()` ulang | **test** `components/DashboardHeader` (setelah pindah halaman) |
+| 19 | 2026-12-02 | Tidak bisa set saldo akun ke 0, padahal akun memang bisa kosong | `canReconcile` memakai `value > 0`; `parseAmount('')` juga 0 jadi kolom "0" tidak bisa dibedakan dari kolom kosong | Cek ke kosongannya pada string aslinya, bukan hasilnya | **test** `components/EditAccountModal` (mengizinkan tujuan saldo0) |
+| 20 | 2026-12-02 | Aplikasi terpasang (Aladin) tidak muncul; harus uninstall–install ulang baru terdeteksi | `installed` diambil SETELAH pemetaan dalam `try` yang sama — permintaan pemetaan gagal = daftar tidak pernah disegarkan | `Promise.allSettled` untuk kedua sumber + pencarian langsung ke perangkat | **test** `lib/notification-sources` (deteksi aplikasi terpasang) |
+| 21 | 2026-12-02 | Kartu rekening di Beranda berbeda antara 1 bank dan 2 bank | `<dl v-if="accountCount > 1">` — dengan satu akun runtuh jadi satu kalimat, kehilangan angka "Bisa dipakai" | Kedua baris selalu tampil; hanya peringatan saldo minus yang bersyarat | **test** `components/BalanceCard` |
+| 22 | 2026-12-02 | "Buat akun lain" tidak bisa walau nama sudah diisi; UI membingungkan karena ada dua form | `createOne` menelan SEMUA error tanpa pesan lalu mengosongkan kolom nama; dua form sejajar dengan field identik | Satu form dua jalur + galat ditampilkan + `createOne` mengembalikan hasilnya | **test** `components/CreateAccountModal` |
+| 23 | 2026-12-02 | Ikon loading tombol tidak berputar | DUA `@keyframes spin`: milik `login_style.css` (hanya mengubah `--angle`) menang karena urutnya lebih akhir; ditambah `createOne` tidak pernah menyetel `isCreating` | Keyframes proyek diganti `angleSpin`; `createOne` kini menyetel `isCreating` | **test** `lib/styles` + `components/CreateAccountModal` |
+| 24 | 2026-12-02 | Bank Aladin terpasang tapi mustahil terdeteksi, dan pencarian tidak menemukannya | Package ditebak di kode: `com.aladin`, sedangkan package asli dari Google Play adalah `id.aladinbank.mobile`. Plugin hanya pernah menanyakan package yang ditebak, jadi tak peduli visibilitasnya, jawabannya selalu "tidak terpasang" | `QUERY_ALL_PACKAGES` + `searchInstalledApps` yang mengenumerasi SEMUA aplikasi dan mencocokkan LABEL; package resmi diperbaiki | **test** `lib/notification-sources` (3 baru) |
+
+---
+
+## Selesai: satu daftar, bukan tiga (2026-12-02)
+
+**Gejala yang dilaporkan:** di Pengaturan, "BNI (Wondr)" berstatus Aktif dan
+sudah punya pemetaan; di modal Tambah Akun baris yang sama berstatus "Buat".
+Ditambah label "Terpasang / Sudah ada / Buat" yang mencampur tiga fakta berbeda
+sehingga developer sendiri bingung.
+
+**Yang dikerjakan:**
+
+| Lapis | Sebelum | Sesudah |
+| --- | --- | --- |
+| Native | `listOf("bca","aladin","telegram")` | dibaca dari SharedPreferences (`NotificationPrefs`) |
+| Klien | `isAllowedPackage()` membuang package | tidak memfilter lagi; server yang menentukan |
+| Server | `BANKS_PKG` sebagai gerbang | `allowedPackages(userId)` dari pemetaan |
+| Modal | 3 label bercampur, 2 daftar | satu daftar aplikasi, satu aksi `Tautkan` → ceklis |
+| Pengaturan | semua bank + badge "Aktif" menyesatkan | hanya yang tertaut + aksi `Lepas` |
+
+**Bukti:** 85 test frontend lulus (14 khusus daftar izin), `gradlew
+assembleStagingDebug` sukses, `bun run build` sukses. Test regresi dibuktikan
+dengan menyuntikkan kembali hardcode → test gagal, lalu dipulihkan → lulus.
+
+**Penjaga:**
+
+- [x] test: listener tidak memakai `listOf("bca")` dan membaca dari storage
+- [x] test: pencocokan package PERSIS, bukan `contains`
+- [x] test: klien tidak lagi memakai daftar bank hardcode
+- [x] test: tautan disinkronkan ke perangkat (`saveAllowedPackages`)
+- [x] manual: modal menampilkan satu aksi per baris (diverifikasi di browser)
+- [x] manual: Pengaturan hanya menampilkan yang tertaut
+- [ ] manual di perangkat: tautkan aplikasi → notifikasi masuk ke akun yang benar
+
+---
+
+## Selesai: dua urusan, dua sumber data (2026-12-02)
+
+**Gejala yang dilaporkan:** modal Tambah Akun tetap menampilkan aplikasi yang
+sudah dihapus dari HP ("gua baru hapus BCA, harusnya di listing modal nggak
+ada"). Terpisah lagi: melepas sambungan notifikasi di Pengaturan membuat daftar
+di modal ikut berubah, padahal akunnya masih ada ("nggak bakal nyentuh state
+yang ada di modal").
+
+**Akar masalah:** modal dan Pengaturan sama-sama membaca PEMETAAN. Padahal itu
+dua hal berbeda — modal menjawab *"apakah akunnya sudah dibuat?"*, Pengaturan
+menjawab *"apakah notifikasinya tersambung?"* — dan keduanya ternyata
+bergantung pada data yang sama.
+
+**Yang dikerjakan:**
+
+| Tempat | Sumber data | Menjawab |
+| --- | --- | --- |
+| Modal Tambah Akun | `mapInstalledApps()` — daftar dari perangkat | Apakah akun sudah dibuat? |
+| Pengaturan | `catalogApps()` — katalog yang didukung | Apakah notifikasi tersambung? |
+
+Dua perubahan pendukung yang membuat pemisahan ini benar-benar berlaku:
+
+- `confirmCreate()` **tidak lagi memanggil `setMapping()`**. Kalau pembuatan akun
+  ikut menulis pemetaan, melepas sambungan akan mengubah daftar modal.
+- `askConnect()` di Pengaturan membuka drawer pemilih akun (`account-picker`,
+  `pickerFor: 'settings-mapping'`), dan `askDisconnect()` hanya memanggil
+  `unlink()` — tidak pernah menyentuh akun.
+
+**Bukti:** 107 test frontend lulus, `vue-tsc -p .nuxt/tsconfig.json` bersih, lint
+bersih, `bun run build` sukses. Di browser (staging + endpoint pemetaan dimock):
+
+- Sebelum: `Blu by BCA Digital | Belum tersambung | Sambungkan`
+- Klik Sambungkan → drawer **"Pilih Akun"** terbuka, 3 akun tampil
+- Pilih akun → PUT `{sourcePkg:'com.bcadigital.blu', accountId:'cmx47emyg000801mruveox2dh'}`
+- Sesudah: `Blu by BCA Digital | Tersambung ke akun | Tersambung | Lepaskan`
+- Klik Lepaskan → `Blu by BCA Digital | Belum tersambung | Sambungkan`
+- Sepanjang itu, baris **Bank Aladin tidak berubah sama sekali**
+
+**Penjaga:**
+
+- [x] test: `mapInstalledApps()` hanya memakai apa yang dilaporkan perangkat
+- [x] test: `mapInstalledApps()` mengosongkan daftar bila perangkat kosong
+- [x] test: melepas sambungan tidak mengubah `hasAccount` / `accountName`
+- [x] test: modal tidak memanggil `setMapping()`/`link()`
+- [x] test: modal tidak memakai `catalogApps()`/`ALLOWED_PACKAGES`
+- [x] test: Pengaturan punya `askConnect` + `askDisconnect`, dan `unlink()` saja
+- [x] test: bagian "Pemetaan ke Akun" / "Kelola tautan" tidak ada lagi
+- [x] manual: alur Sambungkan → pilih akun → status berubah (diverifikasi)
+- [x] manual: alur Lepaskan → status kembali, akun lain tidak tersentuh
+- [ ] manual di perangkat: daftar modal hanya aplikasi terpasang (butuh APK)
+
+---
+
+## Selesai: akun bisa dihapus berriwayat, dan saldo bisa diperbaiki (2026-12-02)
+
+**Dua laporan:** "tolong bisa tetep di hapus bank yang udah ke daftar dan punya
+riwayat" dan "tolong bisa dong bikinin update saldo banknya karena kalo saldonya
+jadi gk sesuai dan salah catat gk bisa di update".
+
+**1. Hapus akun beserta riwayatnya**
+
+Sebelumnya diblokir di dua lapis: server melempar `400`, dan tombolnya disabled
+dengan teks "Hapus tidak tersedia (punya riwayat)". Alasan aslinya benar —
+`Transaction.accountId` opsional tanpa `onDelete`, jadi menghapus akun saja
+meninggalkan riwayat yatim.
+
+Keputusan: **transaksinya ikut dihapus.** Implementasinya:
+
+| Lapis | Sebelum | Sesudah |
+| --- | --- | --- |
+| Server | `400` bila `transactionCount > 0` | `$transaction`: `deleteMany` transaksi (asal + tujuan transfer) lalu hapus akun |
+| `findAll` | `_count.transactions` saja | `_count.transactions + _count.incomingTransfers` |
+| Tombol | disabled bila berriwayat | selalu aktif |
+| Konfirmasi | "belum punya transaksi" | "beserta **27** transaksi" |
+
+Angka di dialog konfirmasi wajib akurat, karena itu satu-satunya peringatan sebelum
+data hilang permanen. `_count.transactions` hanya menghitung relasi `transactions`
+(akun sebagai asal), sehingga transfer masuk tidak terhitung — karena itu
+`incomingTransfers` ikut dipakai.
+
+**2. Perbarui saldo**
+
+Endpoint `POST /accounts/:id/reconcile` **sudah ada** sejak awal dan sudah benar:
+selisih dicatat sebagai transaksi `adjustment`, bukan income/expense (requirement
+§03). Yang belum ada hanya jalur di UI, jadi `reconcile()` di composable tidak
+pernah dipanggil siapa pun.
+
+Ditambahkan di modal Kelola akun: input "Saldo seharusnya" + tombol `Terapkan`.
+Saldo tetap tidak ditulis langsung — server yang menghitung — supaya angkanya
+tidak mungkin menyimpang dari ledger.
+
+**Penjaga yang berubah (bukan dihapus):** `EditAccountModal.test.ts` sebelumnya
+mengunci aturan LAMA (`isDeletable`, `:disabled="!isDeletable"`). Test-nya
+ditulis ulang untuk mengunci aturan BARU, termasuk asersi negatif
+`not.toMatch(/isDeletable/)` supaya gerbang itu tidak kembali diam-diam.
+
+**Bukti:** 404 test backend (6 baru), 113 test frontend, `vue-tsc` + lint bersih,
+`bun run build` dan `yarn build` sukses. Di browser (endpoint hapus & rekonsiliasi
+dimock agar data staging tidak rusak):
+
+- Baris peringatan: `Menghapus akun ini ikut menghapus 27 transaksi beserta riwayatnya.`
+- Tombol `Hapus akun ini` → `disabled: false`
+- Dialog: `Akun "Aladin" beserta 27 transaksi akan dihapus permanen. Tidak bisa dibatalkan.`
+- DELETE terpanggil: `DELETE /accounts/cmx47aufl000101mrt53mkwum`
+- Isi `9999999` → `Terapkan` aktif → `POST {actualBalance: 9999999}` →
+  `Selisih Rp 91.765 dicatat sebagai penyesuaian saldo.`
+
+**Penjaga:**
+
+- [x] test: `remove()` memanggil `deleteMany` dengan filter asal + tujuan transfer
+- [x] test: transaksi dan akun dihapus dalam SATU `$transaction`
+- [x] test: `transactionCount` menjumlahkan transfer masuk
+- [x] test: tombol hapus tidak lagi punya gerbang `isDeletable`
+- [x] test: konfirmasi menyebut jumlah transaksi
+- [x] test: modal memakai `reconcile`, bukan menulis `openingBalance`
+- [x] test: `reconcileAccount` membuka envelope (`unwrap<{ delta }`)
+- [x] manual: alur hapus penuh sampai DELETE terpanggil (diverifikasi)
+- [x] manual: alur saldo → catatan penyesuaian muncul (diverifikasi)
+- [ ] di perangkat setelah deploy: hapus akun bertransaksi benar-benar ikut
+      menghapus riwayatnya (butuh backend `7d4af36`+ ter-deploy)
+
+---
+
+## Selesai: enam bug (2026-12-02)
+
+Enam laporan masuk sekaligus. Semuanya sudah diverifikasi di browser, kecuali
+deteksi aplikasi yang butuh perangkat.
+
+**1. Header transparan saat kembali ke Beranda**
+
+Header dipasang di LAYOUT, jadi tidak pernah remount sepanjang hidup aplikasi.
+Pane yang ia dengarkan (`<main id="main-slot">`) dimiliki HALAMAN dan menjadi
+node baru setiap ganti route. Listener tetap menempel pada elemen yang sudah
+dilepas dari DOM, jadi scroll halaman baru tidak mengubah apa pun.
+
+Diukur di browser (360×640): `#main-slot` `scrollHeight 1307 > clientHeight 512`
+— memang scroller-nya. Sesudah diperbaiki:
+
+| | sebelum | sesudah |
+| --- | --- | --- |
+| istirahat | transparan | transparan |
+| scroll | transparan (bug) | `rgb(247,244,238)` |
+| kembali + scroll | transparan (bug) | `rgb(247,244,238)` |
+
+**2. Saldo 0 tidak bisa diset**
+
+`canReconcile` memakai `value > 0`. Karena `parseAmount('')` juga menghasilkan
+0, kolom kosong dan kolom berisi "0" tidak bisa dibedakan lewat hasilnya.
+Diverifikasi pada akun bersaldo Rp 750.000: Terapkan aktif, dan hasilnya
+`Rp 0` + `Selisih Rp 750.000 dicatat sebagai penyesuaian saldo`.
+
+**3. Aplikasi terpasang tidak terdeteksi**
+
+`installed` diambil **setelah** pemetaan, di dalam blok `try` yang sama. Kalau
+permintaan pemetaan gagal, barisnya tidak pernah tercapai dan daftar tidak
+pernah disegarkan. Yang tampak "basi" adalah state tersimpan, bukan perangkatnya.
+
+Diperbaiki dua lapis: `Promise.allSettled` supaya kedua sumber independen, dan
+kolom **Cari aplikasi** yang menanya perangkat saat itu juga (debounce 250 ms),
+lalu menampilkan hasil yang belum ada di daftar utama.
+
+**4. Kartu rekening berbeda antara 1 dan 2 bank**
+
+`<dl v-if="accountCount > 1">` membuat kartu satu akun runtuh jadi satu kalimat
+dan kehilangan angka "Bisa dipakai". Kedua baris kini selalu tampil; satu-satunya
+cabang yang tersisa adalah peringatan saldo minus.
+
+**5. Dua form membingungkan + kegagalan ditelan**
+
+Tombolnya sebenarnya aktif walau saldo kosong — yang membuatnya "tidak bisa"
+adalah `createOne` yang menelan SEMUA error tanpa pesan lalu mengosongkan kolom
+nama: form tampak terbersihkan sehingga terlihat berhasil, dan karena satu-satunya
+kolom yang diisi user adalah nama, ia menyimpulkan kolom saldo itulah yang kurang.
+
+Sekarang satu form untuk dua jalur ("Akun lain" hanya membuka form yang sama
+tanpa nama terisi), dan kegagalan tampil sebagai galat di dalam form.
+
+**6. Ikon loading tidak berputar**
+
+Dua `@keyframes spin` di bundel yang sama:
+
+- Tailwind: `@keyframes spin { to { transform: rotate(1turn) } }`
+- `login_style.css`: `@keyframes spin` yang hanya mengubah variabel `--angle`
+
+Definisi kedua datang lebih akhir sehingga menang, dan `.animate-spin` lalu
+menjalankan animasi pada variabel yang tidak dipakai ikon. Diverifikasi di
+build production: sebelumnya 2 definisi, sesudahnya **tepat 1** (milik
+Tailwind), dan `.animate-spin{animation:var(--animate-spin)}` aktif.
+
+Ditemukan sekalian: `createOne` tidak pernah menyetel `isCreating`, sehingga
+tombol "Buat akun" tidak pernah masuk state loading sama sekali.
+
+**Bukti:** 142 test frontend (29 baru), `vue-tsc` + lint bersih, `bun run build`
+sukses. Di browser: spinner `i-lucide:loader-circle` dengan `animation: spin 1s`
+dan transform `matrix(0.9945, 0.1046, …)` — bukan identitas, jadi benar berputar.
+
+**Penjaga:**
+
+- [x] test: header memasang ulang listener saat route berubah
+- [x] test: `canReconcile` mengizinkan 0 tapi menolak kolom kosong
+- [x] test: `installed` tidak menunggu pemetaan; sinkron hanya saat sukses
+- [x] test: kartu selalu menampilkan Dilindungi + Bisa dipakai
+- [x] test: satu form, galat ditampilkan, `createOne` mengembalikan hasil
+- [x] test: tidak ada `@keyframes` proyek yang memakai nama milik Tailwind
+- [x] manual: keenam perilaku diverifikasi di browser
+- [ ] di perangkat: pencarian menemukan aplikasi yang deteksinya terlewat
+
+---
+
+## Selesai: berhenti menebak package name (2026-12-02)
+
+**Laporan:** "kok gk muncul Aladin, padahal di HP saya banknya ke install —
+mending pakai QUERY_ALL_PACKAGES aja dari Android."
+
+**Akar masalah sebenarnya bukan izin, tapi data.** Kode menanyakan
+`com.aladin` ke `PackageManager`, sedangkan package resmi Bank Aladin di Google
+Play adalah `id.aladinbank.mobile` (diverifikasi langsung dari halaman Play
+Store). Karena plugin hanya pernah menanyakan package yang kita tebak,
+jawabannya selalu "tidak terpasang" — berapa pun izin yang dimiliki.
+
+Menariknya backend sudah memperingatkan ini di komentarnya:
+
+> *"Sengaja hanya berisi yang benar-benar diketahui. Menebak package
+> (`com.aladin`, `com.bni.btpn`) berbahaya"*
+
+`com.aladin` memang tebakan, dan tebakannya salah.
+
+**Apa yang berubah:**
+
+| Lapis | Sebelum | Sesudah |
+| --- | --- | --- |
+| Manifest | `<queries>` berisi 5 package tebakan | `QUERY_ALL_PACKAGES` |
+| Plugin | `for (pkg in candidates)` — hanya yang kita ketahui | `getInstalledApplications()` + cocokkan **label** |
+| Pencarian | memfilter `ALLOWED_PACKAGES` (buta) | `searchInstalledApps(query)` ke semua aplikasi |
+| Package Aladin | `com.aladin` (salah) | `id.aladinbank.mobile` (resmi) |
+
+**Kenapa ini cukup — server sudah siap.** Jalur live memakai
+`POST /notifications/ingest`, dan `NotificationService.ingest` **tidak punya**
+gerbang `detectBank` / "Bank not supported":
+
+```ts
+const sourcePkg = canonicalSource(dto.sourcePkg)
+const accountId = await this.matchAccount(userId, sourcePkg)  // pemetaan eksplisit → fallback 1 akun
+```
+
+Jadi begitu package-nya benar dan pemetaannya dibuat, bank baru langsung jalan
+tanpa mengubah server. (Gerbang `detectBank` hanya ada di `/transactions/ingest`
+yang sudah tidak dipakai aplikasi.)
+
+**Kenapa tidak memakai dua package untuk Aladin.** Varian
+`com.postrapps.aladin` (toko APK pihak ketiga) sempat ditambahkan, tapi test
+backend menangkap akibatnya: dua package membuat bank dianggap **ambigu** dan
+auto-map dimatikan — padahal keduanya aplikasi yang sama dari saluran berbeda.
+Dipakai satu (yang resmi); varian lain tetap bisa ditautkan lewat pencarian
+berbasis label.
+
+**Bukti:** 144 test frontend (3 baru), 404 test backend, `vue-tsc` + lint bersih,
+`gradlew assembleStagingDebug` sukses, `bun run build` + `yarn build` sukses.
+Manifest hasil merge stagingDebug berisi `QUERY_ALL_PACKAGES` dan **tidak** punya
+elemen `<queries>` (kemunculan `<queries>` di file itu hanya di teks komentar).
+
+**Penjaga:**
+
+- [x] test: pencarian memakai `searchInstalledApps`, bukan `ALLOWED_PACKAGES`
+- [x] test: manifest punya `QUERY_ALL_PACKAGES` dan tanpa elemen `<queries>`
+- [x] test: plugin native punya `searchInstalledApps` + `getInstalledApplications`
+- [x] test: package klien dan backend tetap sinkron
+- [x] build: APK terkompilasi dan izin masuk ke manifest hasil merge
+- [ ] di perangkat: ketik "aladin" → Bank Aladin muncul dengan package asli
+
+---
+
+## Catatan untuk penulis berikutnya
+
+- Angka uang selalu integer rupiah, dan **saldo berasal dari server**.
+- Waktu yang dikirim adalah **waktu kejadian**, bukan waktu kirim.
+- Satu bank bisa punya beberapa aplikasi. Jangan pernah menyatukan atas nama bank.
+- Kalau sebuah perilaku hanya dijaga "manual", perlakukan sebagai risiko: bug #11
+  lolos justru karena tidak ada test yang memeriksa scroll.
+- `ConfirmModal` hanya dipasang di dalam `Drawer.vue`, dan `BaseModal`-nya
+  teleport ke `<body>` sebagai `<div>` biasa — **bukan** `role="dialog"`. Mengujinya
+  dengan `getByRole('dialog')` akan bilang tidak ada, padahal dialognya tampil.
+  Cari lewat teksnya, atau lewat `div` ber-zona `z-[480]`.
+- Kalau perilaku berubah, tulis ulang test-nya dan tambahkan asersi NEGATIF
+  (`not.toMatch(...)`) untuk aturan lama. Bug #16 lolos karena test-nya justru
+  mengunci aturan yang salah.
+- Jangan pernah memberi `@keyframes` di CSS proyek nama yang dipakai Tailwind
+  (`spin`, `pulse`, `bounce`, `ping`). Keyframes terakhir menang, dan bug #23
+  lolos tepat karena itu — ikon loading tampak ada tapi diam.
+- Sebelum menyimpulkan "deteksinya basi", ukur dulu: `scrollHeight` vs
+  `clientHeight` elemen yang dicurigai. Bug #1 terlihat mustahil hanya karena
+  pengukuran saya memakai `querySelector('main-slot')` (selector TAG) padahal
+  yang dimaksud `#main-slot` (selector ID).
+- **Jangan pernah menebak package name aplikasi pihak ketiga.** Bug #24 lahir
+  dari `com.aladin` yang ternyata `id.aladinbank.mobile`. Kalau butuh daftar
+  aplikasi, baca dari `PackageManager` dan cocokkan LABEL-nya; daftar package di
+  kode hanya boleh dipakai untuk hal yang memang tidak bisa dibaca dari
+  perangkat.

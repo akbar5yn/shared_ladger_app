@@ -10,6 +10,30 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!--
+        Visibilitas semua aplikasi terpasang.
+
+        Dibutuhkan supaya daftar bank di modal Tambah Akun bisa dibaca
+        langsung dari perangkat, tanpa menebak package name.
+
+        Kenapa ini penting: sebelumnya daftar package ditebak di kode
+        (`com.aladin`), dan tebakannya salah — package asli Bank Aladin adalah
+        `id.aladinbank.mobile`. Akibatnya aplikasi itu mustahil terdeteksi
+        dan pencariannya tidak menemukan apa pun, karena plugin hanya pernah
+        menanyakan package yang kita tebak.
+
+        Dengan izin ini plugin memakai `PackageManager.getInstalledApplications()`
+        dan mencari berdasar LABEL, jadi nama package tidak perlu diketahui
+        lebih dulu. Bank baru langsung bisa ditemukan tanpa mengubah kode.
+
+        Catatan kebijakan: QUERY_ALL_PACKAGES adalah izin terbatas di Play
+        Store dan perlu justifikasi. Aplikasi ini belum dipublikasikan ke Play
+        Store, dan izinnya mudah dihapus kembali bila diperlukan. Mengandalkan
+        `<queries>` berarti kembali menebak daftar package — persis yang
+        menyebabkan bug ini.
+    -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

@@ -33,6 +33,15 @@ export const useAdvisor = () => {
    */
   const lastResult = useState<string | null>('advisor_lastResult', () => null)
 
+  /**
+   * Tampilkan juga rekomendasi yang sudah diabaikan / diselesaikan.
+   *
+   * Tanpa ini, menekan "Abaikan" atau "Tandai selesai" menghapus barisnya dari
+   * daftar selamanya — padahal datanya masih tersimpan dan user mungkin ingin
+   * membacanya lagi. Statusnya tidak diubah; hanya filternya yang dilebarkan.
+   */
+  const showAll = useState<boolean>('advisor_showAll', () => false)
+
   const refresh = async () => {
     isLoading.value = true
     try {
@@ -41,7 +50,11 @@ export const useAdvisor = () => {
 
       const [m, r, b, g, h] = await Promise.all([
         advisorService().overview(),
-        advisorService().recommendations('ACTIVE'),
+        // Tanpa filter, server mengembalikan semua status; aktif tetap
+        // dipisahkan oleh urutannya, dan yang non-aktif diberi label di UI.
+        advisorService().recommendations(
+          showAll.value ? undefined : 'ACTIVE',
+        ),
         budgetService().usage(),
         goalService().list(),
         advisorService().history(),
@@ -58,6 +71,11 @@ export const useAdvisor = () => {
     } finally {
       isLoading.value = false
     }
+  }
+
+  const toggleShowAll = async () => {
+    showAll.value = !showAll.value
+    await refresh()
   }
 
   // Evaluasi manual dibatasi server (10 per 5 menit). Pesan 429 diteruskan
@@ -143,11 +161,13 @@ export const useAdvisor = () => {
     isEvaluating,
     error,
     lastResult,
+    showAll,
     dataCompleteness,
     hasSufficientData,
     missingData,
     refresh,
     evaluate,
+    toggleShowAll,
     dismiss,
     complete,
   }

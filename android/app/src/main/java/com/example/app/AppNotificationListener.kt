@@ -25,7 +25,7 @@ class AppNotificationListener : NotificationListenerService() {
     private var lastPostTime: Long = 0
 
     // Helper biar SharedPreferences gak ngetik panjang terus
-    private val prefs by lazy { getSharedPreferences("BankNotifications", Context.MODE_PRIVATE) }
+    private val prefs by lazy { NotificationPrefs.open(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -143,12 +143,17 @@ class AppNotificationListener : NotificationListenerService() {
         val cleanTitle = title.replace("\"", "\\\"")
         val cleanText = text.replace("\"", "\\\"")
         val notifId = "$pkg-$postTime"
+        // Kunci HARUS sama dengan yang dibaca klien (BANK_NOTIFICATION_KEYS di
+        // useBankObserver: timestamp/time/postTime). Sebelumnya di sini ditulis
+        // "time" sementara klien hanya membaca "timestamp", sehingga jam
+        // kejadian hilang dan transaksi tercatat pada jam notifikasi diunggah.
         val newData = """
             {
                 "id":"$notifId",
                 "title":"$cleanTitle",
                 "text":"$cleanText",
                 "pkg":"$pkg",
+                "timestamp":$postTime,
                 "time":$postTime
             }
         """.trimIndent()
@@ -157,14 +162,45 @@ class AppNotificationListener : NotificationListenerService() {
         prefs.edit().putString("pending_list", updatedList).apply()
     }
 
-    // Satu-satunya daftar sumber notifikasi yang diproses. Dipakai baik oleh
-    // onNotificationPosted maupun scan saat listener (re)connect, supaya kedua
-    // jalur tidak bisa berbeda (sebelumnya scan hanya bca+aladin, Telegram
-    // terlewat sampai ada notifikasi baru).
-    private val allowedAppKeywords = listOf("bca", "aladin", "telegram")
+    /**
+     * Daftar package yang boleh ditangkap, DIBACA DARI STORAGE.
+     *
+     * Sebelumnya daftar ini hardcode: `listOf("bca", "aladin", "telegram")`.
+     * Akibatnya aplikasi bank lain tidak akan pernah tertangkap, sekalipun
+     * user menautkannya di aplikasi — dan itu sumber kebingungan "sudah
+     * ditautkan tapi notifikasi tidak masuk".
+     *
+     * Sekarang daftarnya ditulis klien (lihat InstalledAppsPlugin.saveAllowedPackages)
+     * dari data server, jadi satu sumber kebenaran: pemetaan per user.
+     *
+     * Kalau belum ada tautan sama sekali, TIDAK ADA yang ditangkap. Itu
+     * disengaja: menangkap semua notifikasi HP tanpa izin user adalah perilaku
+     * yang tidak boleh terjadi.
+     */
+    private fun allowedPackages(): Set<String> {
+        val raw = prefs.getString(NotificationPrefs.KEY_ALLOWED_PACKAGES, "") ?: ""
+        if (raw.isBlank()) return emptySet()
 
-    private fun isAllowedPackage(pkg: String): Boolean =
-        allowedAppKeywords.any { pkg.contains(it, ignoreCase = true) }
+        return raw
+            .split("\n")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    /**
+     * Cocokkan package notifikasi dengan daftar tautan.
+     *
+     * Dicocokkan PERSIS (atau varian flavor dengan akhiran titik), bukan
+     * `contains`: dulu `contains("bca")` membuat `com.bcadigital.blu` dan
+     * `com.bca` dianggap sama, padahal keduanya rekening berbeda.
+     */
+    private fun isAllowedPackage(pkg: String): Boolean {
+        val value = pkg.lowercase()
+        return allowedPackages().any { allowed ->
+            value == allowed || value.startsWith("$allowed.")
+        }
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return

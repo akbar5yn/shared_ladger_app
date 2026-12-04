@@ -1,5 +1,6 @@
 import type { TBankNotificationPayload } from '~/types/INotification';
-import { apiFetch } from './http'
+import { apiFetch, unwrap } from './http'
+import type { TAccountRole } from '~/services/fund.service'
 import type { IConfirmTransaction, IConfirmTransactionResponse, ICreateAccountPayload, IDataAccountResponse, IDataTransactionResponse, IDeletePendingResponse, IHistoryResponse, IIngestTransactionResponse, IManualTransactionPayload, IMonthlyAdvisorResponse, IMonthlySummaryResponse, ITransferPayload } from '~/types/ITransaction'
 export function transactionService() {
   return {
@@ -25,11 +26,38 @@ export function transactionService() {
     },
 
     // Rekonsiliasi: samakan saldo dengan kenyataan; server mencatat selisih
-    // sebagai transaksi adjustment.
+    // sebagai transaksi adjustment. `delta` dikembalikan supaya UI bisa
+    // menyebut apa yang berubah, bukan hanya "berhasil".
     reconcileAccount(accountId: string, actualBalance: number, note?: string) {
-      return apiFetch(`/accounts/${accountId}/reconcile`, {
-        method: 'POST',
-        body: { actualBalance, note },
+      return unwrap<{ delta: number }>(
+        apiFetch(`/accounts/${accountId}/reconcile`, {
+          method: 'POST',
+          body: { actualBalance, note },
+        }),
+      )
+    },
+
+    /**
+     * Ubah metadata akun (nama, role, scope, status).
+     *
+     * Dipakai mode rekening penyimpanan: role `safety` menandai akun, dan
+     * nominalnya tetap disimpan sebagai alokasi dana — bukan angka terpisah.
+     * Saldo tidak pernah disentuh dari sini.
+     */
+    updateAccount(
+      accountId: string,
+      payload: {
+        name?: string
+        institution?: string
+        accountType?: string
+        role?: TAccountRole
+        ownerScope?: string
+        isActive?: boolean
+      },
+    ) {
+      return apiFetch(`/accounts/${accountId}`, {
+        method: 'PATCH',
+        body: payload,
       })
     },
 
@@ -38,6 +66,19 @@ export function transactionService() {
       return apiFetch('/transactions/transfer', {
         method: 'POST',
         body: payload,
+      })
+    },
+
+    /**
+     * Hapus akun BESERTA riwayatnya.
+     *
+     * Server ikut menghapus transaksi akun ini (termasuk transfer yang
+     * menunjuknya sebagai tujuan) supaya tidak meninggalkan riwayat yatim.
+     * Angkanya sudah dikonfirmasi user lewat dialog sebelum dipanggil.
+     */
+    deleteAccount(accountId: string) {
+      return apiFetch(`/accounts/${accountId}`, {
+        method: 'DELETE',
       })
     },
 
