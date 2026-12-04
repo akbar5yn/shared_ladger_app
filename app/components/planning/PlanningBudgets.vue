@@ -100,7 +100,7 @@ import type { IBudgetUsage } from '~/services/fund.service'
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-const { budgets, metrics, isLoading, refresh } = useAdvisor()
+const { budgets, budgetPeriod, isLoading, refresh } = useAdvisor()
 
 const refreshTick = useState<number>('planning_refresh_tick', () => 0)
 watch(refreshTick, () => void refresh())
@@ -126,8 +126,16 @@ const openCrud = (budget?: IBudgetUsage) => {
   )
 }
 
+/**
+ * Label periode diambil dari `budgets/usage`, BUKAN dari `metrics`.
+ *
+ * `metrics.period` memakai siklus gajian (28 Nov – 28 Des), jadi memakainya
+ * membuat layar Anggaran menulis "November 2026" padahal menampilkan anggaran
+ * Desember. Anggaran selalu kalender, jadi labelnya harus dari sumber yang sama
+ * dengan daftar anggarannya — supaya label dan isi tidak pernah berbeda bulan.
+ */
 const periodLabel = computed(() => {
-  const p = metrics.value?.period
+  const p = budgetPeriod.value
   if (!p) return '—'
   return new Date(p.start).toLocaleDateString('id-ID', {
     month: 'long',

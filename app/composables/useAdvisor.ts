@@ -19,6 +19,18 @@ export const useAdvisor = () => {
     () => [],
   )
   const budgets = useState<IBudgetUsage[]>('advisor_budgets', () => [])
+  /**
+   * Periode anggaran menurut KALENDER, bukan siklus gajian.
+   *
+   * `metrics.period` (hasil overview) memakai siklus gajian — periode 28 Nov
+   * sampai 28 Des. Memakainya sebagai label layar Anggaran membuat layar itu
+   * menulis "November 2026" padahal menampilkan anggaran Desember. Anggaran
+   * selalu kalender, jadi labelnya harus datang dari `budgets/usage`.
+   */
+  const budgetPeriod = useState<IAdvisorMetrics['period'] | null>(
+    'advisor_budgetPeriod',
+    () => null,
+  )
   const goals = useState<IFinancialGoal[]>('advisor_goals', () => [])
   const history = useState<IAdvisorEvaluation[]>('advisor_history', () => [])
   const isLoading = useState<boolean>('advisor_loading', () => false)
@@ -63,6 +75,7 @@ export const useAdvisor = () => {
       metrics.value = m
       recommendations.value = r ?? []
       budgets.value = b?.budgets ?? []
+      budgetPeriod.value = b?.period ?? null
       goals.value = g ?? []
       history.value = h ?? []
     } catch (e) {
@@ -155,6 +168,7 @@ export const useAdvisor = () => {
     metrics,
     recommendations,
     budgets,
+    budgetPeriod,
     goals,
     history,
     isLoading,
