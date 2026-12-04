@@ -50,6 +50,7 @@ Legenda status penjaga:
 | 24 | 2026-12-02 | Bank Aladin terpasang tapi mustahil terdeteksi, dan pencarian tidak menemukannya | Package ditebak di kode: `com.aladin`, sedangkan package asli dari Google Play adalah `id.aladinbank.mobile`. Plugin hanya pernah menanyakan package yang ditebak, jadi tak peduli visibilitasnya, jawabannya selalu "tidak terpasang" | `QUERY_ALL_PACKAGES` + `searchInstalledApps` yang mengenumerasi SEMUA aplikasi dan mencocokkan LABEL; package resmi diperbaiki | **test** `lib/notification-sources` (3 baru) |
 | 25 | 2026-12-04 | Anggaran yang dibuat 1 Desember dini hari tersimpan sebagai November | `PlanningCrudModal` memakai `now.getUTCMonth()`; WIB = UTC+7, jadi 00.00–06.59 WIB tanggal 1 masih terbaca sebagai akhir bulan sebelumnya | `currentMonthBounds()` di `utils/period.ts`, diparalelkan dengan `startOfMonthJakarta`/`endOfMonthJakarta` backend | **test** `lib/period` (12) + `components/PlanningCrudModal` (3) |
 | 26 | 2026-12-04 | Layar Anggaran menulis "November 2026" padahal menampilkan anggaran Desember | Dua sumber periode di satu komponen: label dari `metrics.period` (siklus gajian, mulai 28 Nov), isi dari `budgets/usage` (kalender, 1 Des) | `useAdvisor` menyimpan `budgetPeriod` dari `budgets/usage`; label membaca dari situ | **test** `components/PlanningBudgets` (3) |
+| 27 | 2026-12-04 | Ikon jajan tidak muncul di beberapa tempat; label kategori berbeda antar layar | Metadata kategori tersebar di 6 file dan saling bertentangan: `cafe` = "Jajan"/"Kafe", `snack` = "Camilan"/"Jajan", `food`+`cafe`+`snack` semuanya ikon `cake`, dan `cup-soda` tidak ada di set heroicons | Satu sumber `constants/categories.ts`; `useIconMapper` (berisi `getSmartVisuals` mati) dihapus; label/ikon di semua layar dibaca dari sana | **test** `lib/categories` (12) + pengaman tipe `MissingCategory` |
 
 ---
 
@@ -355,6 +356,56 @@ elemen `<queries>` (kemunculan `<queries>` di file itu hanya di teks komentar).
 - [x] test: package klien dan backend tetap sinkron
 - [x] build: APK terkompilasi dan izin masuk ke manifest hasil merge
 - [ ] di perangkat: ketik "aladin" → Bank Aladin muncul dengan package asli
+
+---
+
+## Selesai: satu sumber metadata kategori (2026-12-04)
+
+**Laporan:** "icon jajan gk ada di beberapa tempat".
+
+Akar masalahnya bukan satu ikon yang hilang, tapi metadata kategori tersebar di
+enam berkas dengan isi yang saling bertentangan:
+
+| | `useIconMapper` | `useManualTransaction` | `PlanningCategories` | `DrawerRecent` | `PlanningBudgets` |
+| --- | --- | --- | --- | --- | --- |
+| `cafe` | "Jajan" `cake` | "Jajan" `cup-soda` | "Jajan" `cake` | **"Kafe"** | "Jajan" |
+| `snack` | **tidak ada** | **tidak ada** | "Camilan" `cake` | "Jajan" | "Jajan" |
+| `food` | "Makan/Minum" | "Makan" | "Makan/Minum" | "Makan" | "Makan" |
+
+Tiga temuan yang menjelaskan laporannya:
+
+1. **`i-heroicons-cup-soda` tidak ada di set heroicons.** Diverifikasi lewat
+   API Iconify (`api.iconify.design/heroicons.json`). Ikon itu dipakai
+   `useManualTransaction` untuk `cafe`, jadi tidak pernah tergambar — bukan
+   "belum ditambahkan", tapi memang tidak ada.
+2. **`food`, `cafe`, `snack` semuanya memakai `cake`** — tiga kategori tampak
+   identik, sehingga ikon jajan tidak bisa dibedakan dari ikon makan.
+3. **`snack` dan `shopping` tidak punya entri di `ICON_LIBRARY`**, dan
+   `DrawerHistory` menjatuhkannya ke ikon gaji (`banknotes`) — kategori
+   pengeluaran tampil dengan ikon pemasukan.
+
+**Yang berubah:** semua label dan ikon kini dibaca dari
+`constants/categories.ts`. `useIconMapper.ts` dihapus — `getSmartVisuals` di
+dalamnya memang tidak pernah dipakai siapa pun.
+
+**Pengaman tambahan:** `MissingCategory` di tingkat tipe. Bila ada nilai di
+`TransactionCategory` tanpa entri, typecheck gagal. Awalnya pengaman ini tidak
+berfungsi karena anotasi `: ICategoryMeta[]` melebarkan `key` menjadi
+`TCategory`; diganti `satisfies ICategoryMeta[]` supaya literal terjaga.
+Dibuktikan dengan menambah nilai enum sementara → typecheck gagal → dikembalikan.
+
+**Bukti:** 180 test frontend (12 baru), `vue-tsc` + lint bersih, `bun run build`
+sukses.
+
+**Penjaga:**
+
+- [x] test: dua kategori tidak boleh punya label sama
+- [x] test: dua kategori tidak boleh punya ikon sama
+- [x] test: tidak ada ikon yang tidak ada di set heroicons
+- [x] test: hanya `constants/categories.ts` yang menulis peta label per kategori
+- [x] test: tidak ada yang mengimpor `useIconMapper` lagi
+- [x] tipe: kategori enum tanpa entri gagal typecheck (dibuktikan)
+- [ ] verifikasi visual: ikon tampil benar di form transaksi & riwayat
 
 ---
 

@@ -73,6 +73,7 @@ import {
   categoryConfigService,
   type ICategoryConfig,
 } from '~/services/category-config.service'
+import { categoryIcon, categoryLabel, expenseCategories } from '~/constants/categories'
 import type { TCategory } from '~/types/ITransaction'
 
 const ui = useUIStore()
@@ -82,19 +83,12 @@ const { load: loadBuffer } = useBuffer()
  * Hanya kategori PENGELUARAN.
  *
  * "Kebutuhan pokok" hanya bermakna untuk uang keluar. Menawarkan Gaji/Income
- * atau Transfer sebagai "pokok" tidak punya arti dan hanya membingungkan —
- * sebelumnya daftar ini menampilkan semua kategori dari server.
+ * atau Transfer sebagai "pokok" tidak punya arti dan hanya membingungkan.
+ *
+ * Diambil dari `constants/categories.ts` supaya daftar ini otomatis ikut
+ * bertambah saat kategori baru ditambahkan — dulu ditulis tangan di sini.
  */
-const EXPENSE_CATEGORIES: TCategory[] = [
-  'food',
-  'grocery',
-  'transport',
-  'bill',
-  'cafe',
-  'shopping',
-  'snack',
-  'other',
-]
+const EXPENSE_CATEGORIES: TCategory[] = expenseCategories().map((c) => c.key)
 
 const rows = ref<ICategoryConfig[]>([])
 const isLoading = ref(true)
@@ -110,38 +104,12 @@ const visibleRows = computed(() =>
 
 const muted = computed(() => (ui.isDark ? 'text-slate-400' : 'text-slate-500'))
 
-// Label & ikon mengikuti daftar yang sudah dipakai aplikasi, supaya kategori
-// yang sama tidak punya dua nama di layar berbeda.
-const LABELS: Record<string, string> = {
-  food: 'Makan/Minum',
-  grocery: 'Belanja Harian',
-  transport: 'Transportasi',
-  bill: 'Cicilan/Tagihan',
-  cafe: 'Jajan',
-  snack: 'Camilan',
-  shopping: 'Belanja',
-  investment: 'Investasi',
-  transfer: 'Transfer',
-  salary: 'Gaji/Income',
-  other: 'Lainnya',
-}
-
-const ICONS: Record<string, string> = {
-  food: 'i-heroicons-cake',
-  grocery: 'i-heroicons-shopping-bag',
-  transport: 'i-heroicons-truck',
-  bill: 'i-heroicons-credit-card',
-  cafe: 'i-heroicons-cake',
-  snack: 'i-heroicons-cake',
-  shopping: 'i-heroicons-shopping-bag',
-  investment: 'i-heroicons-chart-bar-square',
-  transfer: 'i-heroicons-paper-airplane',
-  salary: 'i-heroicons-banknotes',
-  other: 'i-heroicons-ellipsis-horizontal-circle',
-}
-
-const label = (c: string) => LABELS[c] ?? c
-const icon = (c: string) => ICONS[c] ?? 'i-heroicons-tag'
+// Label & ikon dari satu sumber (constants/categories). Dulu ada dua peta
+// lokal di sini yang bertabrakan dengan layar lain: `snack` dilabeli
+// "Camilan" di sini tapi "Jajan" di dua layar lain, dan `food`/`cafe`/`snack`
+// semuanya memakai ikon `cake`.
+const label = (c: string) => categoryLabel(c) || c
+const icon = (c: string) => categoryIcon(c)
 
 const hasCustom = computed(() =>
   visibleRows.value.some((r) => r.isConfigured),

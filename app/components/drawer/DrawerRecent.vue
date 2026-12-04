@@ -38,6 +38,7 @@
 
 <script setup lang="ts">
 import { useTransactionStore } from '~/stores/useTransactionStore'
+import { categoryLabel } from '~/constants/categories'
 import type { IDataTransaction } from '~/types/ITransaction'
 
 const transactionStore = useTransactionStore()
@@ -84,26 +85,13 @@ const iconFor = (item: IDataTransaction) => {
 }
 
 // The raw enum used to leak here ("grocery", "cafe"). Categories get a
-// readable label; anything unknown falls back to the transaction type.
-const CATEGORY_LABEL: Record<string, string> = {
-  food: 'Makan',
-  grocery: 'Belanja harian',
-  snack: 'Jajan',
-  bill: 'Tagihan',
-  transport: 'Transport',
-  cafe: 'Kafe',
-  shopping: 'Belanja',
-  investment: 'Investasi',
-  salary: 'Gaji',
-  transfer: 'Pindah dana',
-  other: 'Lainnya',
-}
-
+// readable label from ONE source (constants/categories) — dulu peta ini
+// menulis "Kafe" untuk `cafe` sementara tiga layar lain menulis "Jajan".
 const labelFor = (item: IDataTransaction) => {
   if (isTransfer(item)) return 'Pindah dana'
   if (isIncoming(item)) return 'Pemasukan'
   const key = item.category ? String(item.category) : ''
-  return CATEGORY_LABEL[key] ?? 'Pengeluaran'
+  return categoryLabel(key) || 'Pengeluaran'
 }
 
 const when = (item: IDataTransaction) => {

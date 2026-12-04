@@ -94,6 +94,7 @@ class="w-full h-1.5 rounded-full overflow-hidden"
 import { useUIStore } from '~/stores/ui'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAdvisor } from '~/composables/useAdvisor'
+import { categoryLabel as categoryName } from '~/constants/categories'
 import PlanningCrudModal from '~/components/planning/PlanningCrudModal.vue'
 import type { IBudgetUsage } from '~/services/fund.service'
 
@@ -144,20 +145,8 @@ const periodLabel = computed(() => {
   })
 })
 
-const categoryLabel = (category: string) => {
-  const map: Record<string, string> = {
-    food: 'Makan',
-    grocery: 'Belanja',
-    transport: 'Transport',
-    bill: 'Tagihan',
-    cafe: 'Jajan',
-    shopping: 'Belanja',
-    snack: 'Jajan',
-    investment: 'Investasi',
-    salary: 'Gaji',
-    transfer: 'Transfer',
-    other: 'Lainnya',
-  }
-  return map[category] ?? category
-}
+// Label dari satu sumber (constants/categories). Dulu peta lokal ini punya
+// `snack: 'Jajan'` yang bertabrakan dengan `cafe: 'Jajan'` — dua kategori
+// berbeda tampil dengan nama yang sama.
+const categoryLabel = (category: string) => categoryName(category) || category
 </script>

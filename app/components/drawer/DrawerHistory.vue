@@ -125,7 +125,7 @@ import { useBankStore } from '~/stores/banks'
 import { useTransactionStore } from '~/stores/useTransactionStore'
 import { formatTime } from '~/utils/format-helper'
 import { spendRatio } from '~/utils/spend-ratio'
-import { ICON_LIBRARY } from '~/utils/useIconMapper'
+import { categoryIcon } from '~/constants/categories'
 import { useEditTransaction } from '~/composables/useEditTransaction'
 import { useHistoryLoader } from '~/composables/drawer/useHistoryLoader'
 import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
@@ -201,8 +201,7 @@ const grouped = computed(() => {
   return [...map.entries()].map(([date, items]) => ({ date, items }))
 })
 
-const categoryIcon = (category: IDataTransaction['category']) => {
-  if (!category) return 'i-heroicons-banknotes'
-  return ICON_LIBRARY[String(category).toLowerCase()]?.icon ?? 'i-heroicons-banknotes'
-}
+// Ikon kategori dari satu sumber (constants/categories). Dulu memakai
+// ICON_LIBRARY yang tidak punya `snack`/`shopping`/`other`, jadi kategori itu
+// jatuh ke ikon gaji — padahal isinya pengeluaran.
 </script>

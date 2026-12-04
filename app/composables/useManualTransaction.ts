@@ -1,27 +1,23 @@
 import type { IManualTransactionPayload, TCategory } from '~/types/ITransaction'
+import { expenseCategories, incomeCategories, toCategoryOptions } from '~/constants/categories'
 import { transactionService } from '~/services/transaction.service'
 import { useBankStore } from '~/stores/banks'
 import { useBankObserver } from '~/composables/useBankObserver'
 import { useSummary } from '~/composables/useSummary'
 import { useUIStore } from '~/stores/ui'
 
-// Kategori awal per tipe. Dipakai modal tambah transaksi sebagai pilihan cepat;
-// nilai harus cocok dengan enum TransactionCategory di backend.
-export const EXPENSE_CATEGORIES: { value: TCategory; label: string; icon: string }[] = [
-  { value: 'food', label: 'Makan', icon: 'i-heroicons-cake' },
-  { value: 'cafe', label: 'Jajan', icon: 'i-heroicons-cup-soda' },
-  { value: 'grocery', label: 'Belanja', icon: 'i-heroicons-shopping-bag' },
-  { value: 'transport', label: 'Transport', icon: 'i-heroicons-truck' },
-  { value: 'bill', label: 'Tagihan', icon: 'i-heroicons-credit-card' },
-  { value: 'other', label: 'Lainnya', icon: 'i-heroicons-ellipsis-horizontal-circle' },
-]
+// Pilihan kategori transaksi, diturunkan dari `constants/categories.ts`.
+//
+// Dulu daftar ini ditulis tangan di sini, sehingga label dan ikonnya bisa
+// berbeda dari layar lain — dan ikon `cafe` memakai `i-heroicons-cup-soda`
+// yang tidak ada di set heroicons, sehingga tidak pernah tergambar.
+//
+// Dipakai enam komponen, jadi bentuk `{ value, label, icon }` dipertahankan.
+export const EXPENSE_CATEGORIES: { value: TCategory; label: string; icon: string }[] =
+  toCategoryOptions(expenseCategories())
 
-export const INCOME_CATEGORIES: { value: TCategory; label: string; icon: string }[] = [
-  { value: 'salary', label: 'Gaji', icon: 'i-heroicons-banknotes' },
-  { value: 'transfer', label: 'Transfer Masuk', icon: 'i-heroicons-paper-airplane' },
-  { value: 'investment', label: 'Investasi', icon: 'i-heroicons-chart-bar-square' },
-  { value: 'other', label: 'Lainnya', icon: 'i-heroicons-ellipsis-horizontal-circle' },
-]
+export const INCOME_CATEGORIES: { value: TCategory; label: string; icon: string }[] =
+  toCategoryOptions(incomeCategories())
 
 export const useManualTransaction = () => {
   const isOpen = useState<boolean>('manualTransaction_isOpen', () => false)
