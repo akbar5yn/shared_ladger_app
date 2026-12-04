@@ -100,3 +100,58 @@ describe('Saran anggaran dari riwayat', () => {
     expect(block).toMatch(/amountInput: String\(s\.average\)/)
   })
 })
+
+describe('Navigasi bulan & perbandingan', () => {
+  it('punya tombol bulan sebelumnya dan berikutnya', () => {
+    expect(budgetsCode).toMatch(/aria-label="Bulan sebelumnya"/)
+    expect(budgetsCode).toMatch(/aria-label="Bulan berikutnya"/)
+    expect(budgetsCode).toMatch(/@click="goPrevious"/)
+    expect(budgetsCode).toMatch(/@click="goNext"/)
+  })
+
+  it('tombol bulan berikutnya tidak melewati bulan berjalan', () => {
+    // Tanpa ini, menekan › terus akan menampilkan bulan yang belum terjadi.
+    const block = budgetsCode.match(/const goNext[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    expect(block).toMatch(/canGoNext\.value/)
+  })
+
+  it('perbandingan mengembalikan null bila bulan lalu tidak punya anggaran', () => {
+    // Membandingkan dengan nol menghasilkan "lebih banyak Rp X" yang seolah
+    // nyata, padahal hanya berarti bulan lalu tidak mencatatnya.
+    const block = budgetsCode.match(/const spentDelta[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    expect(block).toMatch(/if \(!now \|\| !before\) return null/)
+  })
+
+  it('perbandingan memakai terpakai, bukan anggaran', () => {
+    const block = budgetsCode.match(/const spentDelta[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block).toMatch(/now\.spent - before\.spent/)
+  })
+
+  it('menyembunyikan saran saat melihat bulan lampau', () => {
+    expect(budgetsCode).toMatch(/budgetMonth\.value \? \[\] : budgetSuggestions\.value/)
+  })
+})
+
+describe('Perpindahan bulan tidak menggeser angka lain', () => {
+  it('setBudgetMonth hanya memengaruhi budgets/usage', () => {
+    // `overview()` dipakai AdvisorInsight dan DrawerAdvisor. Menggeser bulan
+    // untuk mereka akan membuat Beranda ikut berpindah bulan.
+    expect(advisor).toMatch(/budgetService\(\)\.usage\(bm\?\.month, bm\?\.year\)/)
+    expect(advisor).toMatch(/advisorService\(\)\.overview\(\)/)
+    expect(advisor).toMatch(/const setBudgetMonth = async/)
+  })
+
+  it('bulan sebelumnya dihitung menurut kalender Jakarta', () => {
+    // Kalau memakai UTC, tepat tanggal 1 dini hari WIB bulannya melompat.
+    expect(advisor).toMatch(/previousMonthOf = \(current: TMonth \| null\)/)
+    expect(advisor).toMatch(/jakartaParts\(new Date\(\)\)/)
+  })
+
+  it('menyimpan anggaran bulan sebelumnya untuk perbandingan', () => {
+    expect(advisor).toMatch(/budgetService\(\)\.usage\(prev\?\.month, prev\?\.year\)/)
+    expect(advisor).toMatch(/previousBudgets\.value = pb\?\.budgets \?\? \[\]/)
+    expect(advisor).toMatch(/previousBudgets,/)
+  })
+})

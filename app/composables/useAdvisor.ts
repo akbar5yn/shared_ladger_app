@@ -13,6 +13,24 @@ import {
 // Data Advisor + Budget + Goal untuk section drawer.
 // Tidak menyimpan angka sendiri: semua berasal dari Financial Calculator di
 // server (requirement/03), sehingga dashboard dan advisor tidak bisa berbeda.
+
+import { jakartaParts } from '~/utils/period'
+
+type TMonth = { month: number; year: number }
+
+/**
+ * Bulan sebelum bulan yang sedang dilihat.
+ *
+ * `null` berarti bulan berjalan, jadi yang jadi acuan adalah bulan kalender
+ * sekarang — menurut JAKARTA, bukan UTC, supaya tepat pada tanggal 1 jam
+ * 00.00–06.59 WIB tidak melompat ke bulan yang salah.
+ */
+const previousMonthOf = (current: TMonth | null): TMonth => {
+  const base = current ?? jakartaParts(new Date())
+  return base.month === 1
+    ? { month: 12, year: base.year - 1 }
+    : { month: base.month - 1, year: base.year }
+}
 export const useAdvisor = () => {
   const metrics = useState<IAdvisorMetrics | null>('advisor_metrics', () => null)
   const recommendations = useState<IAdvisorRecommendation[]>(
@@ -41,6 +59,27 @@ export const useAdvisor = () => {
    */
   const budgetSuggestions = useState<IBudgetSuggestion[]>(
     'advisor_budgetSuggestions',
+    () => [],
+  )
+  /**
+   * Bulan yang sedang dilihat di layar Anggaran. `null` = bulan berjalan.
+   *
+   * HANYA memengaruhi `budgets/usage`. `overview()` sengaja tidak ikut:
+   * angka arus kas dipakai komponen lain (AdvisorInsight, DrawerAdvisor), dan
+   * menggeser bulan untuk mereka akan membuat Beranda ikut berpindah bulan.
+   */
+  const budgetMonth = useState<{ month: number; year: number } | null>(
+    'advisor_budgetMonth',
+    () => null,
+  )
+  /**
+   * Anggaran bulan SEBELUM yang sedang dilihat, untuk perbandingan.
+   *
+   * Diambil terpisah karena `usage()` hanya mengembalikan satu periode; tanpa
+   * ini layar tidak bisa menyatakan "bulan lalu berapa".
+   */
+  const previousBudgets = useState<IBudgetUsage[]>(
+    'advisor_previousBudgets',
     () => [],
   )
   const goals = useState<IFinancialGoal[]>('advisor_goals', () => [])
@@ -72,14 +111,18 @@ export const useAdvisor = () => {
       // Goal default dibuat sekali bila belum ada.
       await goalService().ensureDefault()
 
-      const [m, r, b, s, g, h] = await Promise.all([
+      const bm = budgetMonth.value
+      const prev = previousMonthOf(bm)
+
+      const [m, r, b, pb, s, g, h] = await Promise.all([
         advisorService().overview(),
         // Tanpa filter, server mengembalikan semua status; aktif tetap
         // dipisahkan oleh urutannya, dan yang non-aktif diberi label di UI.
         advisorService().recommendations(
           showAll.value ? undefined : 'ACTIVE',
         ),
-        budgetService().usage(),
+        budgetService().usage(bm?.month, bm?.year),
+        budgetService().usage(prev?.month, prev?.year),
         budgetService().suggestions(),
         goalService().list(),
         advisorService().history(),
@@ -89,6 +132,7 @@ export const useAdvisor = () => {
       recommendations.value = r ?? []
       budgets.value = b?.budgets ?? []
       budgetPeriod.value = b?.period ?? null
+      previousBudgets.value = pb?.budgets ?? []
       budgetSuggestions.value = s?.suggestions ?? []
       goals.value = g ?? []
       history.value = h ?? []
@@ -178,12 +222,26 @@ export const useAdvisor = () => {
     return out
   })
 
+  /**
+   * Pindah bulan pada layar Anggaran.
+   *
+   * `null` kembali ke bulan berjalan. Hanya anggaran yang berpindah; angka
+   * arus kas di komponen lain tetap di bulannya sendiri.
+   */
+  const setBudgetMonth = async (next: TMonth | null) => {
+    budgetMonth.value = next
+    await refresh()
+  }
+
   return {
     metrics,
     recommendations,
     budgets,
     budgetPeriod,
     budgetSuggestions,
+    budgetMonth,
+    previousBudgets,
+    setBudgetMonth,
     goals,
     history,
     isLoading,
