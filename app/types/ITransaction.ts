@@ -16,6 +16,16 @@ export type TCategory =
   | 'grocery'
   | 'transport'
   | 'cafe'
+  // Ditambah 2026-12-04, mengikuti enum di backend. Nilai baru WAJIB punya
+  // entri di `constants/categories.ts` — `MissingCategory` di sana membuat
+  // typecheck gagal kalau tidak.
+  | 'health'
+  | 'housing'
+  | 'education'
+  | 'entertainment'
+  | 'social'
+  | 'personal'
+  | 'travel'
   | 'other'
 
 //SECTION - interface untuk transaksi
