@@ -184,6 +184,7 @@ import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotifier } from '~/composables/useNotifier'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { applyAmountFormat, formatThousands } from '~/utils/amount'
+import { currentMonthBounds } from '~/utils/period'
 import {
   budgetService,
   fundService,
@@ -381,12 +382,14 @@ const save = async () => {
       if (editId.value) await fundService().update(editId.value, payload)
       else await fundService().create(payload)
     } else if (config.value.kind === 'budget') {
-      // Anggaran selalu untuk bulan berjalan (periode kalender).
-      const now = new Date()
-      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-      const end = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999),
-      )
+      // Anggaran selalu untuk bulan berjalan menurut kalender JAKARTA, bukan
+      // UTC. Memakai getUTCMonth() membuat pembuatan pada 00.00–06.59 WIB
+      // tanggal 1 terbaca sebagai bulan sebelumnya: anggaran Desember yang
+      // dibuat 1 Desember dini hari tersimpan sebagai November.
+      //
+      // start/end juga harus sejajar dengan resolvePeriod di backend, jadi
+      // ujungnya 00.00 dan 23.59.59.999 WIB — bukan tengah malam UTC.
+      const { start, end } = currentMonthBounds()
       if (editId.value) {
         await budgetService().update(editId.value, { amount: amount.value })
       } else {
