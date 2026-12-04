@@ -5,6 +5,7 @@ import {
   type IAdvisorEvaluation,
   type IAdvisorMetrics,
   type IAdvisorRecommendation,
+  type IBudgetSuggestion,
   type IBudgetUsage,
   type IFinancialGoal,
 } from '~/services/fund.service'
@@ -30,6 +31,17 @@ export const useAdvisor = () => {
   const budgetPeriod = useState<IAdvisorMetrics['period'] | null>(
     'advisor_budgetPeriod',
     () => null,
+  )
+  /**
+   * Saran anggaran dari riwayat, untuk kategori yang belum punya anggaran.
+   *
+   * Diambil terpisah dari `budgets` karena beda sumber: `budgets` adalah yang
+   * SUDAH diisi, `suggestions` adalah yang BELUM — keduanya tidak boleh saling
+   * menimpa.
+   */
+  const budgetSuggestions = useState<IBudgetSuggestion[]>(
+    'advisor_budgetSuggestions',
+    () => [],
   )
   const goals = useState<IFinancialGoal[]>('advisor_goals', () => [])
   const history = useState<IAdvisorEvaluation[]>('advisor_history', () => [])
@@ -60,7 +72,7 @@ export const useAdvisor = () => {
       // Goal default dibuat sekali bila belum ada.
       await goalService().ensureDefault()
 
-      const [m, r, b, g, h] = await Promise.all([
+      const [m, r, b, s, g, h] = await Promise.all([
         advisorService().overview(),
         // Tanpa filter, server mengembalikan semua status; aktif tetap
         // dipisahkan oleh urutannya, dan yang non-aktif diberi label di UI.
@@ -68,6 +80,7 @@ export const useAdvisor = () => {
           showAll.value ? undefined : 'ACTIVE',
         ),
         budgetService().usage(),
+        budgetService().suggestions(),
         goalService().list(),
         advisorService().history(),
       ])
@@ -76,6 +89,7 @@ export const useAdvisor = () => {
       recommendations.value = r ?? []
       budgets.value = b?.budgets ?? []
       budgetPeriod.value = b?.period ?? null
+      budgetSuggestions.value = s?.suggestions ?? []
       goals.value = g ?? []
       history.value = h ?? []
     } catch (e) {
@@ -169,6 +183,7 @@ export const useAdvisor = () => {
     recommendations,
     budgets,
     budgetPeriod,
+    budgetSuggestions,
     goals,
     history,
     isLoading,

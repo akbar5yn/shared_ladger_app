@@ -233,6 +233,26 @@ export interface IBudgetUsageResponse {
   budgets: IBudgetUsage[]
 }
 
+/**
+ * Saran anggaran dari riwayat, untuk kategori yang belum punya anggaran.
+ *
+ * `average` adalah rata-rata per bulan LENGKAP terakhir (bulan berjalan tidak
+ * ikut, karena masih setengah jalan dan akan menarik angkanya ke bawah).
+ * `monthsWithData` menyatakan dasarnya: saran dari 1 bulan jauh lebih lemah
+ * daripada dari 3.
+ */
+export interface IBudgetSuggestion {
+  category: string
+  average: number
+  monthsWithData: number
+  lastMonth: number
+}
+
+export interface IBudgetSuggestionsResponse {
+  months: number
+  suggestions: IBudgetSuggestion[]
+}
+
 export const budgetService = () => ({
   list(month?: number, year?: number): Promise<IBudget[]> {
     return unwrap(
@@ -244,6 +264,11 @@ export const budgetService = () => ({
     return unwrap(
       apiFetch(`/budgets/usage${periodQuery(month, year)}`, { method: 'GET' }),
     )
+  },
+
+  suggestions(months?: number): Promise<IBudgetSuggestionsResponse> {
+    const qs = months ? `?months=${months}` : ''
+    return unwrap(apiFetch(`/budgets/suggestions${qs}`, { method: 'GET' }))
   },
 
   create(payload: {

@@ -63,3 +63,40 @@ describe('useAdvisor — menyimpan periode anggaran', () => {
     expect(advisor).toMatch(/useState<IAdvisorMetrics\['period'\] \| null>/)
   })
 })
+
+describe('Saran anggaran dari riwayat', () => {
+  const service = read('app/services/fund.service.ts')
+
+  it('useAdvisor mengambil saran bersamaan dengan anggaran', () => {
+    expect(advisor).toMatch(/budgetService\(\)\.suggestions\(\)/)
+    expect(advisor).toMatch(/budgetSuggestions\.value = s\?\.suggestions \?\? \[\]/)
+    expect(advisor).toMatch(/budgetSuggestions,/)
+  })
+
+  it('service punya jalur suggestions', () => {
+    expect(service).toMatch(/suggestions\(months\?: number\)/)
+    expect(service).toMatch(/\/budgets\/suggestions/)
+  })
+
+  it('menyimpan dasar hitungan (berapa bulan data)', () => {
+    // Tanpa `monthsWithData`, UI tidak bisa menyatakan seberapa lemah saran
+    // itu — saran dari 1 bulan beda jauh dengan dari 3.
+    expect(service).toMatch(/monthsWithData: number/)
+  })
+
+  it('layar menampilkan saran dengan tombol Pakai', () => {
+    expect(budgetsCode).toMatch(/v-for="s in suggestions"/)
+    expect(budgetsCode).toMatch(/@click="applySuggestion\(s\)"/)
+    expect(budgetsCode).toMatch(/\{\{ s\.monthsWithData \}\} bulan data/)
+  })
+
+  it('Pakai membuka mode BUAT, bukan ubah', () => {
+    // Memberi `id` akan berubah jadi mengubah anggaran yang sudah ada — padahal
+    // server hanya menyarankan kategori yang BELUM punya anggaran.
+    const block =
+      budgetsCode.match(/const applySuggestion[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block, 'blok applySuggestion tidak ditemukan').toBeTruthy()
+    expect(block).not.toMatch(/id:/)
+    expect(block).toMatch(/amountInput: String\(s\.average\)/)
+  })
+})

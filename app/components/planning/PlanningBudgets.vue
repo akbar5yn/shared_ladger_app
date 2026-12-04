@@ -81,6 +81,45 @@ class="w-full h-1.5 rounded-full overflow-hidden"
       </li>
     </ul>
 
+    <!--
+      Saran dari riwayat untuk kategori yang BELUM punya anggaran.
+
+      Server sudah memfilter kategori yang sudah diisi, jadi daftar ini tidak
+      pernah menimpa pilihan user — ia hanya mengisi kekosongan. Angkanya
+      rata-rata bulan lengkap terakhir, bukan bulan berjalan yang masih setengah
+      jalan.
+    -->
+    <div v-if="suggestions.length" class="flex flex-col gap-2">
+      <p class="text-sm font-medium" :class="ui.isDark ? 'text-slate-400' : 'text-gray-400'">
+        Belum ada anggaran
+      </p>
+
+      <ul class="flex flex-col gap-1.5">
+        <li
+          v-for="s in suggestions"
+          :key="s.category"
+          class="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border"
+          :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-gray-200'">
+          <div class="min-w-0">
+            <p class="text-sm" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
+              {{ categoryLabel(s.category) }}
+            </p>
+            <p class="text-[11px] figure" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+              {{ transactionStore.formatIDR(s.average) }}
+              · {{ s.monthsWithData }} bulan data
+            </p>
+          </div>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition shrink-0"
+            :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
+            @click="applySuggestion(s)">
+            Pakai
+          </button>
+        </li>
+      </ul>
+    </div>
+
     <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
       Angka "terpakai" hanya dihitung dari transaksi yang sudah terkonfirmasi.
       Notifikasi yang menunggu peninjauan tidak ikut mengurangi anggaran.
@@ -96,12 +135,15 @@ import { useTransactionStore } from '~/stores/useTransactionStore'
 import { useAdvisor } from '~/composables/useAdvisor'
 import { categoryLabel as categoryName } from '~/constants/categories'
 import PlanningCrudModal from '~/components/planning/PlanningCrudModal.vue'
-import type { IBudgetUsage } from '~/services/fund.service'
+import type { IBudgetSuggestion, IBudgetUsage } from '~/services/fund.service'
 
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-const { budgets, budgetPeriod, isLoading, refresh } = useAdvisor()
+const { budgets, budgetPeriod, budgetSuggestions, isLoading, refresh } = useAdvisor()
+
+/** Kategori yang belum punya anggaran, sudah diurutkan dari saran terbesar. */
+const suggestions = computed(() => budgetSuggestions.value)
 
 const refreshTick = useState<number>('planning_refresh_tick', () => 0)
 watch(refreshTick, () => void refresh())
@@ -125,6 +167,22 @@ const openCrud = (budget?: IBudgetUsage) => {
         }
       : {},
   )
+}
+
+/**
+ * Pakai saran: membuka form yang sama dengan kategori dan nominal sudah terisi.
+ *
+ * Sengaja TANPA `id`, supaya modusnya tetap BUAT anggaran baru — memberi `id`
+ * akan berubah jadi mengubah anggaran yang sudah ada, padahal saran hanya
+ * berlaku untuk kategori yang belum punya anggaran.
+ */
+const applySuggestion = (s: IBudgetSuggestion) => {
+  crudModal.value?.open('budget', {
+    initial: {
+      category: s.category,
+      amountInput: String(s.average),
+    },
+  })
 }
 
 /**
