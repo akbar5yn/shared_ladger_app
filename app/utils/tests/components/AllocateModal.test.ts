@@ -191,19 +191,22 @@ describe('Alokasi bisa dilepas, tetapi tidak karena kolom kosong', () => {
     expect(save).not.toMatch(/isReleasing/)
   })
 
-  it('pelepasan lewat fungsi tersendiri dengan konfirmasi dua langkah', () => {
-    const block = modal.match(/const release = async \(\) => \{[\s\S]*?\n\}/)?.[0] ?? ''
+  it('pelepasan lewat dialog konfirmasi, bukan klik kedua di tempat', () => {
+    // Klik-kedua-di-tempat duduk tepat di bawah pemilih akun; alokasi 650.000
+    // pernah hilang karena klik tak sengaja di sana.
+    const block = modal.match(/const release = \(\) => \{[\s\S]*?\n\}/)?.[0] ?? ''
     expect(block, 'fungsi release tidak ditemukan').toBeTruthy()
-    expect(block).toMatch(/if \(!isConfirmingRelease\.value\) \{/)
-    expect(block).toMatch(/isConfirmingRelease\.value = true/)
+    expect(block).toMatch(/ui\.openConfirmModal\(/)
+    expect(block).toMatch(/variant: 'danger'/)
     expect(block).toMatch(/allocate\(fundId\.value!, accountId\.value!, 0\)/)
+    expect(block).not.toMatch(/isConfirmingRelease/)
   })
 
   it('tombol lepas hanya muncul bila ada alokasi untuk dilepas', () => {
     expect(modal).toMatch(/const canRelease = computed/)
     expect(modal).toMatch(/!!existingAllocation\.value && !isSaving\.value/)
     expect(modal).toMatch(/v-if="canRelease"/)
-    expect(modal).toMatch(/Yakin lepas/)
+    expect(modal).toMatch(/Lepas alokasi dari akun ini/)
   })
 
   it('nominal ikut akun saat akun diganti', () => {

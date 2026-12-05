@@ -147,18 +147,17 @@ class="block text-sm font-bold truncate"
           </div>
 
           <!--
-            Lepas alokasi punya aksi sendiri. Dulu kolom kosong + Simpan juga
-            melepas, dan itu menghapus alokasi besar tanpa niat.
+            Lepas alokasi punya aksi sendiri, dijauhkan dari kontrol yang sering
+            tersentuh. Dulu kolom kosong + Simpan juga melepas, dan alokasi
+            650.000 hilang karena itu.
           -->
           <button
             v-if="canRelease"
-            class="mt-2 text-[11px] font-bold underline underline-offset-2"
-            :class="isConfirmingRelease ? 'text-rose-500' : 'text-amber-500'"
+            class="mt-2 text-[11px] font-medium underline underline-offset-2"
+            :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'"
             :disabled="isSaving"
             @click="release">
-            {{ isConfirmingRelease
-              ? `Yakin lepas ${transactionStore.formatIDR(existingAllocation?.amount ?? 0)} dari ${selectedAccount?.name}?`
-              : 'Lepas alokasi dari akun ini' }}
+            Lepas alokasi dari akun ini
           </button>
         </div>
 
@@ -296,14 +295,12 @@ const overCapacity = computed(
 )
 
 /**
- * Melepas alokasi hanya lewat aksi tersendiri, TIDAK lewat kolom kosong.
+ * Melepas alokasi TIDAK lewat kolom kosong.
  *
  * Mengosongkan kolom lalu menyimpan pernah dianggap "lepas", dan itu berbahaya:
- * satu klik menghapus alokasi 650.000 tanpa niat. Aksi lepas sekarang eksplisit
- * dan bertanya dulu.
+ * satu klik menghapus alokasi 650.000 tanpa niat. Pelepasan punya tombolnya
+ * sendiri dan berdialog.
  */
-const isConfirmingRelease = ref(false)
-
 const canSave = computed(
   () =>
     !!fundId.value &&
@@ -463,37 +460,46 @@ const save = async () => {
 /**
  * Lepas alokasi dana ini dari akun terpilih.
  *
- * Dua langkah: klik pertama meminta konfirmasi, klik kedua menjalankan. Nominal
- * besar tidak boleh hilang karena salah klik.
+ * Konfirmasi lewat dialog, bukan klik kedua di tempat yang sama. Tombol ini
+ * duduk persis di bawah pemilih akun, dan di sana klik kedua mudah terjadi
+ * tanpa niat — alokasi 650.000 pernah hilang seperti itu. Dialog memindahkan
+ * keputusan ke tempat yang tidak bisa tersentuh tanpa sadar.
  */
-const release = async () => {
+const release = () => {
   if (!canRelease.value) return
-  if (!isConfirmingRelease.value) {
-    isConfirmingRelease.value = true
-    return
-  }
 
-  isSaving.value = true
-  error.value = ''
-  try {
-    await allocate(fundId.value!, accountId.value!, 0)
-    await refresh()
-    notifySuccess('Alokasi dilepas', 'success')
-    close()
-  } catch (e: unknown) {
-    const err = e as { data?: { message?: string }; message?: string }
-    error.value = err?.data?.message ?? 'Gagal melepas alokasi.'
-  } finally {
-    isSaving.value = false
-    isConfirmingRelease.value = false
-  }
+  const amount = existingAllocation.value?.amount ?? 0
+  const accountName = selectedAccount.value?.name ?? 'akun ini'
+
+  ui.openConfirmModal({
+    title: 'Lepas alokasi?',
+    description: `${transactionStore.formatIDR(amount)} akan berhenti dilindungi oleh dana ini di ${accountName}. Saldo rekening tidak berubah.`,
+    confirmText: 'Lepas',
+    cancelText: 'Batal',
+    variant: 'danger',
+    icon: 'i-heroicons-exclamation-triangle',
+    onConfirm: async () => {
+      isSaving.value = true
+      error.value = ''
+      try {
+        await allocate(fundId.value!, accountId.value!, 0)
+        await refresh()
+        notifySuccess('Alokasi dilepas', 'success')
+        close()
+      } catch (e: unknown) {
+        const err = e as { data?: { message?: string }; message?: string }
+        error.value = err?.data?.message ?? 'Gagal melepas alokasi.'
+      } finally {
+        isSaving.value = false
+      }
+    },
+  })
 }
 
-// Konfirmasi lepas tidak boleh terbawa saat akun berganti, dan nominal harus
-// ikut akun — bukan nominal akun sebelumnya. Tanpa ini, berpindah dari Blu
-// (650.000) ke akun lain membawa 650.000 sebagai isian yang siap tersimpan.
+// Nominal harus ikut akun, bukan nominal akun sebelumnya. Tanpa ini, berpindah
+// dari Blu (650.000) ke akun lain membawa 650.000 sebagai isian yang siap
+// tersimpan.
 watch(accountId, () => {
-  isConfirmingRelease.value = false
   const own = selectedFund.value?.allocations?.find(
     (a) => a.accountId === accountId.value,
   )
