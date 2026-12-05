@@ -1,80 +1,84 @@
 # Skill Audit Report
 
-Last audited: 2026-11-27 · by: project-gate / project-skill-audit
+Last audited: 2026-12-05 · by: project-gate / project-skill-audit
 
 ## Summary
 
-- Installed: 49 (project: 1 · global: 41 · bundled: 7)
-- Allowed: 34 (2 always-on + 32 allowed) · Excluded: 15 (all enforced in `disabledSkills`) · Unknown (not in policy): 0
-- Load failures: 0
-- Verdict: clean — every installed skill is classified, and every exclusion is enforced
+- Installed: 51 (project: 2 · global: 42 · bundled: 7)
+- Allowed: 36 (3 always-on + 33) · Excluded/disabled: 15 (all enforced in `.commandcode/settings.json`) · Unknown (not in policy): 0
+- Load failures: 0 (both prior global issues fixed 2026-12-05: `agent-architect` frontmatter repaired; duplicate `unslop` junction replaced with a real install)
+- Verdict: clean — enforcement strengthened this run (deny rules added), policy corrected (`unslop` now classified Allowed, stale `tdd`/`migrate-to-shoehorn` notes fixed), and the deploy pipeline now has a quality gate.
 
 ## Findings
 
 | Skill | Scope | Status | Note |
 | --- | --- | --- | --- |
 | project-gate | user | allowed | Always on — foundation gate |
-| project-skill-audit | project | allowed | Always on — created by this gate run |
+| project-skill-audit | project | allowed | Always on — refreshes this report |
+| frontend-guide | project | allowed | Always on — read-first gate |
 | code-review | user | allowed | Pre-merge review |
-| codebase-design | user | allowed | Module design for services/composables |
+| codebase-design | user | allowed | Deep modules for services/composables |
 | diagnosing-bugs | user | allowed | Hard-bug diagnosis loop |
-| domain-modeling | user | allowed | Ledger glossary / ADR |
-| improve-codebase-architecture | user | allowed | Layering improvements |
-| modern-web-guidance | user | allowed | Mandatory for HTML/CSS/client JS |
-| find-skills | user | allowed | Skill discovery |
-| grilling | user | allowed | Stress-test plans (canonical interview form) |
+| domain-modeling | user | allowed | Glossary / ADR |
+| improve-codebase-architecture | user | allowed | Layer deepening |
+| modern-web-guidance | user | allowed | HTML/CSS/client-JS first step (Vue+Tailwind) |
+| design | bundled | allowed | Visual/a11y SPA work |
+| agent-browser | bundled | allowed | Browser verification of SPA flows |
+| unslop | user | allowed | Visual polish — mandated by frontend-guide |
+| prototype | user | allowed | Throwaway prototype |
+| tdd | user | allowed | Test-first (Vitest configured — `bun run test`) |
 | pr | user | allowed | PR bodies |
-| prototype | user | allowed | Throwaway prototypes |
 | research | user | allowed | Primary-source research |
-| tdd | user | allowed | Test-first; Vitest configured (`bun run test`) |
+| grilling | user | allowed | Stress-test plans |
 | writing-for-agents | user | allowed | Maintain AGENTS.md / skills |
-| to-spec | user | allowed | Conversation → written spec |
-| to-tickets | user | allowed | Plan → sequential tickets |
+| skill-builder | bundled | allowed | Author project skills |
+| command-code-knowledge | bundled | allowed | Product/CLI knowledge |
+| config | bundled | allowed | Validated settings changes |
+| find-skills | user | allowed | Skill discovery |
+| to-spec | user | allowed | Conversation → spec |
+| to-tickets | user | allowed | Spec → sequential tickets |
 | implement | user | allowed | Implement from spec/tickets |
-| implement-spec | user | allowed | Implement output of /to-spec + /to-tickets |
+| implement-spec | user | allowed | Implement /to-spec output |
 | wayfinder | user | allowed | Multi-session planning |
-| chief-of-staff | user | allowed | Long-running goal in one session |
-| handoff | user | allowed | Conversation handoff document |
+| chief-of-staff | user | allowed | Long-running goal |
+| handoff | user | allowed | Handoff document |
 | retro | user | allowed | Session retrospective |
 | triage | user | allowed | Issue/PR state machine |
 | to-questionnaire | user | allowed | Decision → questionnaire |
-| wizard | user | allowed | Interactive bash setup wizard |
-| teach | user | allowed | In-workspace concept teaching |
+| wizard | user | allowed | Interactive bash wizard |
+| teach | user | allowed | Teach in-workspace |
 | wait-what | user | allowed | Re-pitch last message |
-| agent-browser | bundled | allowed | Browser verification of SPA flows |
-| command-code-knowledge | bundled | allowed | Product/CLI knowledge |
-| config | bundled | allowed | Validated settings changes |
-| design | bundled | allowed | Visual/UX/a11y work |
-| skill-builder | bundled | allowed | Author project skills |
 | loop | bundled | allowed | Interval task re-run |
-| scaffold-exercises | user | excluded | Exercise trees — no such content |
-| migrate-to-shoehorn | user | excluded | Test assertions — no test suite |
-| setup-ts-deep-modules | user | excluded | dependency-cruiser — not used |
-| setup-matt-pocock-skills | user | excluded | Conflicts with this governance |
-| git-guardrails-claude-code | user | excluded | Claude Code hooks, not Command Code |
-| writing-fragments | user | excluded | Prose work, not code |
-| writing-shape | user | excluded | Prose work, not code |
-| writing-beats | user | excluded | Prose work, not code |
-| ask-matt | user | excluded | Skill router — redundant with policy + find-skills |
-| claude-handoff | user | excluded | Claude-specific; `handoff` covers this |
-| grill-me | user | excluded | Interview variant; `grilling` is canonical |
-| grill-with-docs | user | excluded | Interview variant; `grilling` is canonical |
-| loop-me | user | excluded | Spec-grilling variant; covered by grilling + to-spec |
-| setup-pre-commit | user | excluded | Redundant — Husky + lint-staged already set up |
-| mod-builder | bundled | excluded | Builds Command Code mods — none here |
+| scaffold-exercises | user | excluded | Exercise trees — enforced |
+| migrate-to-shoehorn | user | excluded | Shoehorn not adopted; Vitest exists — enforced |
+| setup-ts-deep-modules | user | excluded | dependency-cruiser unused — enforced |
+| setup-matt-pocock-skills | user | excluded | Conflicts with governance — enforced |
+| git-guardrails-claude-code | user | excluded | Claude hooks, not Command Code — enforced |
+| writing-fragments | user | excluded | Prose, not code — enforced |
+| writing-shape | user | excluded | Prose, not code — enforced |
+| writing-beats | user | excluded | Prose, not code — enforced |
+| ask-matt | user | excluded | Router redundant — enforced |
+| claude-handoff | user | excluded | `handoff` covers it — enforced |
+| grill-me | user | excluded | `grilling` is canonical — enforced |
+| grill-with-docs | user | excluded | `grilling` is canonical — enforced |
+| loop-me | user | excluded | `grilling` + `to-spec` cover it — enforced |
+| setup-pre-commit | user | excluded | Husky + lint-staged already configured — enforced |
+| mod-builder | bundled | excluded | No mods here — enforced |
+| agent-architect | user | allowed | Fixed 2026-12-05 — frontmatter repaired, loads cleanly |
+| unslop | user | allowed | Fixed 2026-12-05 — duplicate junction replaced with real install |
 
 ## Actions taken / recommended
 
-**Applied this session (user approved):**
+**Applied this run (approved plan, Phases 2–3 + 5):**
 
-- Added `disabledSkills` (15 skills) to `.commandcode/settings.json` so exclusions are enforced, not just documented.
-- Classified all 21 previously-unknown skills in `skill-policy.md`: 14 → Allowed, 7 → Excluded.
-- Caught and fixed two consistency errors before finalizing: `implement` was both allowed and disabled (removed from `disabledSkills` — it is core dev workflow), and `loop-me` was excluded in policy but not enforced (added).
+- `.commandcode/settings.json`: added 4 `permissions.deny` rules (`git push --force`, `git reset --hard`, `git clean -*`, `Edit(.git/**)`); existing 15 `disabledSkills` unchanged and still synced with the Excluded table.
+- `.github/workflows/frontend_deploy.yml`: new `quality` job (bun install --frozen-lockfile → `bun run test` → `vue-tsc --noEmit` → `eslint app`, all green on baseline verified 2026-12-05); `deploy_frontend` now declares `needs: quality`, so a red test/typecheck/lint blocks the production deploy; `appleboy/ssh-action` pinned `@master` → `@v1.2.5` (supply-chain fix).
+- `skill-policy.md` corrections: `unslop` → Allowed (frontend-guide mandates it); `tdd` note fixed (Vitest **is** configured); `migrate-to-shoehorn` note fixed (test suite exists); added "Catalog note" (`disable-model-invocation` — workflow-suite skills are installed but hidden from the model catalog, not unknown) and "Resolved load issues" (global fixes applied).
+- `project-skill-audit/SKILL.md` updated with step 7 (byte-identical cross-copy check); hash verified `12dcf225…` matching root and API copies.
 
-**Recommended next:**
+**Applied 2026-12-05 (global fixes, approved):** `agent-architect` frontmatter repaired (`name` + quoted `description`); duplicate `unslop` junction replaced with a real 17-file install from the official repo (github.com/heydamir/unslop) — `cmdc skills list --debug` now reports 0 skipped.
 
-- `tdd` is now backed by a real runner: Vitest is configured (`vitest.config.ts`, `bun run test`). Add tests alongside new pure logic in `app/utils` and `app/services`.
-- Re-check after `cap sync` / dependency changes; unrelated to skills but part of the same health pass.
+**Operational note (M5, documented not changed):** `ai-reviewer.ts` stays fail-open (Ollama down → silent pass) — acceptable only because the CI quality job now gates deploys independently.
 
 ## Next audit
 

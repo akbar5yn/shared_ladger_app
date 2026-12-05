@@ -22,8 +22,9 @@ Source of truth for which skills may be used in this project. Maintained manuall
 | modern-web-guidance | user | Mandatory first step for HTML/CSS/client-side JS work (Vue + Tailwind) |
 | design | bundled | Visual, interaction, and accessibility work on the SPA |
 | agent-browser | bundled | Drive a real browser to verify SPA flows |
+| unslop | user | Visual polish audits — mandated by `frontend-guide` for full visual review |
 | prototype | user | Throwaway prototype to answer a UI or state-model question |
-| tdd | user | Test-first changes (no test runner configured yet) |
+| tdd | user | Test-first changes (Vitest configured — `bun run test`) |
 | pr | user | Writing PR bodies |
 | research | user | Primary-source research captured as a repo Markdown file |
 | grilling | user | Stress-test a plan or design decision |
@@ -52,7 +53,7 @@ Source of truth for which skills may be used in this project. Maintained manuall
 | Skill | Reason |
 | --- | --- |
 | scaffold-exercises | Builds exercise/problem directory trees — no such content here. |
-| migrate-to-shoehorn | Migrates test-file type assertions — this repo has no test suite. |
+| migrate-to-shoehorn | Migrates test-file type assertions — shoehorn not adopted; Vitest suite exists (`bun run test`). |
 | setup-ts-deep-modules | Wires dependency-cruiser package boundaries — not used. |
 | setup-matt-pocock-skills | Bootstraps a separate skill set — conflicts with this governance. |
 | git-guardrails-claude-code | Claude Code hooks — this project runs Command Code. |
@@ -66,6 +67,15 @@ Source of truth for which skills may be used in this project. Maintained manuall
 | loop-me | Spec-grilling variant — covered by `grilling` + `to-spec`. |
 | setup-pre-commit | Redundant — Husky + lint-staged already configured. |
 | mod-builder | Builds Command Code mods — this project ships no mods. |
+
+## Catalog note (not policy drift)
+
+`cmd skills list` is authoritative for installation status. Many installed skills carry `disable-model-invocation: true` (the workflow/writing suites: `to-spec`, `to-tickets`, `wayfinder`, `chief-of-staff`, `ask-matt`, `improve-codebase-architecture`, …) and therefore do **not** appear in the model-facing skill catalog. They are installed, not unknown, and remain user-invocable via `/skill:<name>`.
+
+## Resolved load issues (fixed 2026-12-05)
+
+- `agent-architect` frontmatter repaired (`name` + quoted `description` added) — loads cleanly and is invocable via `/skill:agent-architect`.
+- Duplicate `unslop` eliminated: the `~/.commandcode` entry was a junction into `~/.agents`; the broken link was replaced with a real directory installed from the official repo (github.com/heydamir/unslop).
 
 ## How to update
 

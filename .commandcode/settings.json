@@ -4,7 +4,12 @@
       "Shell(dir:*)",
       "powershell"
     ],
-    "deny": [],
+    "deny": [
+      "Shell(git push --force*)",
+      "Shell(git reset --hard*)",
+      "Shell(git clean -*)",
+      "Edit(.git/**)"
+    ],
     "defaultMode": "default"
   },
   "disabledSkills": [
