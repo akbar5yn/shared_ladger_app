@@ -71,6 +71,22 @@
                 {{ transactionStore.formatIDR(protectedFor(acc.id)) }} dilindungi
                 · {{ transactionStore.formatIDR(spendableFor(acc)) }} bisa dipakai
               </p>
+
+              <!--
+                Dana mana yang menempel di akun ini.
+
+                Sebelumnya hanya ada satu bar "dilindungi" tanpa menyebut dana
+                apa pun, sehingga user tidak bisa tahu uangnya dipakai dana mana
+                — pertanyaan yang muncul sebagai "kok nyangkut ke rekening ini".
+              -->
+              <ul v-if="fundsHere(acc.id).length" class="account-funds">
+                <li v-for="f in fundsHere(acc.id)" :key="f.id" class="account-fund">
+                  <span class="account-fund-name">{{ f.name }}</span>
+                  <span class="account-fund-amount figure">
+                    {{ transactionStore.formatIDR(f.amount) }}
+                  </span>
+                </li>
+              </ul>
             </div>
 
             <div class="account-actions">
@@ -105,6 +121,7 @@ import CreateAccountModal from '~/components/accounts/CreateAccountModal.vue'
 import SavingsAccountModal from '~/components/accounts/SavingsAccountModal.vue'
 import EditAccountModal from '~/components/accounts/EditAccountModal.vue'
 import { useAccountSavings } from '~/composables/useAccountSavings'
+import { useNetWorth } from '~/composables/useNetWorth'
 import type { IDataAccount, TAccountType } from '~/types/ITransaction'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
@@ -113,8 +130,9 @@ const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
 const accountManager = useAccountManager()
 const { openContext } = useDrawerContext()
-const { allocations, savingId, isSavingsAccount, load: loadAllocations } =
+const { savingId, isSavingsAccount, load: loadAllocations } =
   useAccountSavings()
+const { funds, refresh: refreshNetWorth } = useNetWorth()
 
 const accounts = computed(() => bankStore.accounts ?? [])
 
@@ -140,11 +158,34 @@ const statusFor = (acc: IDataAccount) => {
   return isActiveAccount(acc.id) ? 'Dipakai' : 'Aktif'
 }
 
+/**
+ * Dana yang menempel di akun ini.
+ *
+ * Sumbernya `/net-worth`, yang SUDAH berisi atribusi per rekening hasil
+ * hitungan server. Sebelumnya halaman ini memakai `/funds/allocations`, yang
+ * bentuknya masih per-rekening dan tidak lagi bisa dipercaya setelah dana
+ * melayang (DANA-MELAYANG.md). Satu sumber: apa yang tampil di sini sama
+ * dengan yang tampil di halaman Dana.
+ */
+const fundsHere = (accountId: string) =>
+  funds.value
+    .flatMap((fund) =>
+      fund.allocations
+        .filter((a) => a.accountId === accountId)
+        .map((a) => ({ id: fund.id, name: fund.name, amount: a.amount })),
+    )
+    // Dana terlindungi lebih dulu: itu yang menjelaskan "dilindungi" di atas.
+    .sort(
+      (a, b) =>
+        Number(
+          funds.value.find((f) => f.id === b.id)?.isProtected ?? false,
+        ) -
+        Number(funds.value.find((f) => f.id === a.id)?.isProtected ?? false),
+    )
+
 // Nominal yang sudah dialokasikan dari satu akun, lintas dana.
 const protectedFor = (accountId: string) =>
-  allocations.value
-    .filter((a) => a.accountId === accountId)
-    .reduce((sum, a) => sum + a.amount, 0)
+  fundsHere(accountId).reduce((sum, f) => sum + f.amount, 0)
 
 const spendableFor = (acc: IDataAccount) =>
   Math.max(0, (acc.balance ?? 0) - protectedFor(acc.id))
@@ -155,7 +196,9 @@ const totalFor = (acc: IDataAccount) =>
 const protectedRatio = (acc: IDataAccount) => protectedFor(acc.id) / totalFor(acc)
 const spendableRatio = (acc: IDataAccount) => spendableFor(acc) / totalFor(acc)
 
-onMounted(loadAllocations)
+onMounted(async () => {
+  await Promise.all([loadAllocations(), refreshNetWorth()])
+})
 
 const openAccountPicker = () => {
   openContext('account-picker', {
@@ -403,6 +446,35 @@ const metaFor = (acc: IDataAccount) => {
   line-height: 16px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+/* --- Dana yang menempel di akun ---------------------------- */
+.account-funds {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.account-fund {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.account-fund-name {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-fund-amount {
+  color: var(--ink);
+  flex-shrink: 0;
 }
 
 /* --- Actions ----------------------------------------------- */

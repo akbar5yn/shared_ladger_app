@@ -121,7 +121,7 @@
           Emergency, Sinking dan Wealth tetap punya target: ketiganya memang
           "menabung menuju sesuatu", sehingga bar-nya jujur.
         -->
-        <div v-if="!(config.kind === 'fund' && form.fundType === 'living')">
+        <div v-if="!(config.kind === 'fund' && isLivingFund)">
           <p class="text-xs font-bold mb-1.5" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
             {{ config.amountLabel }}
           </p>
@@ -138,8 +138,9 @@
           </p>
         </div>
 
-        <!-- Tanggal target -->
-        <div v-if="config.kind !== 'budget'">
+        <!-- Tanggal target — tidak untuk Living: ia diukur oleh waktu (sisa
+             hari sampai gajian), bukan oleh tenggat yang ditentukan user. -->
+        <div v-if="config.kind !== 'budget' && !isLivingFund">
           <p class="text-xs font-bold mb-1.5" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
             {{ config.dateLabel }}
           </p>
@@ -299,6 +300,17 @@ const amount = computed(() => {
   const digits = form.amountInput.replace(/\D/g, '')
   return digits ? Number(digits) : 0
 })
+
+/**
+ * Living tidak punya target nominal maupun tenggat.
+ *
+ * Ia diukur oleh WAKTU (sisa hari sampai gajian) dan nilainya turunan, jadi
+ * kedua isian itu hanya akan menghasilkan angka yang tidak dibandingkan dengan
+ * apa pun.
+ */
+const isLivingFund = computed(
+  () => config.value.kind === 'fund' && form.fundType === 'living',
+)
 
 const categoryLabel = (value: string) =>
   EXPENSE_CATEGORIES.find((c) => c.value === value)?.label ?? value

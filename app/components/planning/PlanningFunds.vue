@@ -107,10 +107,13 @@
 
         <!--
           Protected Money. Ini kontrol yang menentukan apakah uang pada dana
-          ini boleh dipakai untuk pengeluaran harian. Tanpa tombol ini, angka
-          "Dilindungi" di Beranda hanya bisa berubah dari sisi server.
+          ini boleh dipakai untuk pengeluaran harian.
+
+          Living tidak punya toggle: ia SELALU uang yang bisa dipakai, jadi
+          menawarkan tombolnya berarti menawarkan keadaan yang mustahil.
         -->
         <button
+          v-if="!isLiving(fund)"
           type="button"
           class="mt-0.5 flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg text-[11px] font-bold active:scale-[0.98] transition"
           :class="fund.isProtected
@@ -131,6 +134,12 @@
             <span class="w-3 h-3 rounded-full bg-white block" />
           </span>
         </button>
+        <p
+          v-else
+          class="flex items-center gap-1.5 text-[11px] font-bold text-amber-500">
+          <UIcon name="i-heroicons-shopping-bag" class="text-sm" />
+          Bisa dipakai harian
+        </p>
 
         <!--
           Living berbeda sifat dari tiga dana lain: ia SISA, bukan pos yang
@@ -185,7 +194,20 @@ import type { INetWorthFund, TFundType } from '~/services/fund.service'
 const ui = useUIStore()
 const transactionStore = useTransactionStore()
 
-const { funds, unallocated, isLoading, refresh } = useNetWorth()
+const { funds: rawFunds, unallocated, isLoading, refresh } = useNetWorth()
+
+/**
+ * Living di paling atas.
+ *
+ * Urutannya karena membaca: Living adalah angka yang paling sering dilihat
+ * ("berapa yang boleh kupakai"), sedangkan dana lain menjawab "berapa yang
+ * sudah kusisihkan". Urutan dari server (createdAt) menaruhnya paling bawah.
+ */
+const funds = computed(() =>
+  [...rawFunds.value].sort(
+    (a, b) => Number(b.fundType === 'living') - Number(a.fundType === 'living'),
+  ),
+)
 
 // Modal CRUD meminta muat ulang lewat tick bersama, supaya tab lain
 // (anggaran/tujuan) juga ikut menyegarkan diri.

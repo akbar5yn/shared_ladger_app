@@ -63,7 +63,26 @@ describe('Living tidak punya target', () => {
   })
 
   it('modal Tambah/Ubah Dana menyembunyikan kolom Nominal untuk Living', () => {
-    expect(crud).toMatch(/v-if="!\(config\.kind === 'fund' && form\.fundType === 'living'\)"/)
+    expect(crud).toMatch(/config\.kind === 'fund' && isLivingFund/)
+    expect(crud).toMatch(/const isLivingFund = computed\([\s\S]{0,120}fundType === 'living'/)
+  })
+
+  it('modal Dana menyembunyikan tanggal target untuk Living', () => {
+    // Tenggat hanya bermakna untuk dana yang menabung menuju angka. Living
+    // diukur oleh waktu, dan tenggatnya sudah dihitung dari siklus gajian.
+    expect(crud).toMatch(/v-if="config\.kind !== 'budget' && !isLivingFund"/)
+  })
+
+  it('Living tampil paling atas di halaman Dana', () => {
+    // Angka yang paling sering dibaca: berapa yang boleh dipakai.
+    expect(fundsCode).toMatch(/sort\([\s\S]{0,140}fundType === 'living'/)
+  })
+
+  it('Living tidak menawarkan toggle kunci', () => {
+    // Living SELALU uang yang bisa dipakai, jadi toggle-nya menawarkan
+    // keadaan yang mustahil.
+    expect(fundsTemplate).toMatch(/v-if="!isLiving\(fund\)"[\s\S]{0,700}toggleProtected/)
+    expect(fundsTemplate).toMatch(/v-else[\s\S]{0,200}Bisa dipakai harian/)
   })
 
   it('Emergency/Sinking/Wealth tetap boleh punya target', () => {
