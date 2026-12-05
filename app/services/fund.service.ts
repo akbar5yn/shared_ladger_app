@@ -166,10 +166,11 @@ export const fundService = () => ({
   },
 
   // Dana bukan pengeluaran dan bukan rekening: hanya label pada uang yang
-  // sudah ada. `accountId` tidak lagi dikirim (DANA-MELAYANG.md).
+  // sudah ada. `accountId` adalah PREFERENSI rekening, bukan ikatan — server
+  // meneruskan sisanya ke rekening lain bila saldonya kurang.
   setAllocation(
     fundId: string,
-    payload: { amount: number; note?: string },
+    payload: { amount: number; accountId?: string; note?: string },
   ): Promise<IFundAllocation> {
     return unwrap(
       apiFetch(`/funds/${fundId}/allocations`, {

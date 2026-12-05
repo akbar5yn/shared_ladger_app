@@ -44,24 +44,28 @@ describe('Dana tidak lagi memilih rekening', () => {
     expect(modal).not.toMatch(/Dari akun/)
   })
 
-  it('modal tidak mengirim accountId saat menyimpan', () => {
-    expect(modal).toMatch(/allocate\(fundId\.value, amount\.value\)/)
-    expect(modal).not.toMatch(/allocate\([^)]*accountId/)
+  it('rekening adalah PREFERENSI, bukan ikatan', () => {
+    // Sebelumnya `accountId` wajib dan server menolak bila saldonya kurang —
+    // itu yang membuat "pindah dana" mustahil. Sekarang opsional: server
+    // memakainya lebih dulu, lalu meneruskan sisanya ke rekening lain.
+    expect(netWorth).toMatch(/preferredAccountId\?: string \| null/)
+    expect(netWorth).toMatch(/preferredAccountId \? \{ accountId: preferredAccountId \} : \{\}/)
   })
 
-  it('composable allocate hanya menerima dana dan nominal', () => {
-    expect(netWorth).toMatch(/const allocate = async \(fundId: string, amount: number\)/)
-    expect(netWorth).toMatch(/setAllocation\(fundId, \{ amount \}\)/)
+  it('pilihan rekening dikirim bersama nominal', () => {
+    const save = modal.match(/const save = async \(\) => \{[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(save).toMatch(/allocate\(fundId\.value, amount\.value, preferredAccountId\.value\)/)
   })
 
-  it('service klien tidak lagi mengirim accountId', () => {
+  it('service klien menerima accountId sebagai opsional', () => {
     const block = service.match(/setAllocation\([\s\S]*?\)\s*:\s*Promise/)?.[0] ?? ''
     expect(block, 'signature setAllocation tidak ditemukan').toBeTruthy()
-    expect(block).not.toMatch(/accountId/)
+    expect(block).toMatch(/accountId\?: string/)
   })
 
   it('mode rekening simpanan memakai role, bukan alokasi per akun', () => {
-    // Menandai akun `safety` sudah membuat atribusi mendahulukannya.
+    // Menandai akun `safety` membuat atribusi mendahulukannya saat tidak ada
+    // pilihan eksplisit.
     expect(savings).toMatch(/role: 'safety'/)
     expect(savings).toMatch(/setAllocation\(input\.fundId, \{\s*amount: input\.amount,?\s*\}\)/)
   })

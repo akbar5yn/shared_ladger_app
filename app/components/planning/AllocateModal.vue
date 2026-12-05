@@ -94,11 +94,39 @@
           </div>
 
           <!--
-            Di mana uang dana ini berada. Diturunkan dari saldo oleh server,
-            bukan dipilih user — jadi ini keterangan, bukan isian.
+            Rekening pilihan.
+            
+            Ini PREFERENSI, bukan ikatan: server memakainya lebih dulu saat
+            membagi, tapi tidak menolak bila saldonya kurang — sisanya jatuh ke
+            rekening lain. Tanpa pilihan ini, dua rekening ber-role `safety`
+            dipecah oleh saldo terbesar dan pilihan user tidak terbaca sama
+            sekali ("yang gua atur Blu malah Aladin yang kena").
+          -->
+          <div v-if="!isDerivedFund" class="mt-3">
+            <p class="text-[11px] mb-1.5" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+              Disimpan di rekening
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="acc in netWorthAccounts"
+                :key="acc.id"
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition"
+                :class="preferredAccountId === acc.id
+                  ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
+                  : (ui.isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-white border-gray-200 text-slate-600')"
+                @click="pickPreferred(acc.id)">
+                {{ acc.name }}
+              </button>
+            </div>
+          </div>
+
+          <!--
+            Di mana uang dana ini berada menurut server. Kalau user memilih
+            rekening, itu yang muncul lebih dulu.
           -->
           <div
-            v-else-if="selectedFund?.allocations?.length"
+            v-if="selectedFund?.allocations?.length"
             class="mt-2 flex flex-col gap-1">
             <p class="text-[11px]" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
               Tersimpan di
@@ -116,7 +144,7 @@
             </p>
           </div>
           <p
-            v-else-if="selectedFund"
+            v-else-if="selectedFund && !isDerivedFund"
             class="mt-2 text-[11px]"
             :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
             Belum ada uang yang dialokasikan ke dana ini
@@ -245,6 +273,21 @@ const isDerivedFund = computed(
     selectedFund.value?.fundType === 'living',
 )
 
+/**
+ * Rekening pilihan untuk dana ini.
+ *
+ * Disimpan sebagai `accountId` pada alokasi, tetapi server memperlakukannya
+ * sebagai preferensi: kalau saldonya kurang, sisanya dibagikan ke rekening
+ * lain. Jadi memilih rekening tidak pernah membuat penyimpanan gagal.
+ */
+const preferredAccountId = ref<string | null>(null)
+
+const pickPreferred = (accountId: string) => {
+  preferredAccountId.value =
+    preferredAccountId.value === accountId ? null : accountId
+  isDirty.value = true
+}
+
 const amount = computed(() => {
   const digits = amountInput.value.replace(/\D/g, '')
   return digits ? Number(digits) : 0
@@ -316,6 +359,8 @@ const open = (preselectFundId?: string) => {
   amountInput.value = fund?.allocatedBalance
     ? formatThousands(String(fund.allocatedBalance))
     : ''
+  // Preferensi yang tersimpan: rekening tempat dana ini paling banyak berada.
+  preferredAccountId.value = fund?.allocations?.[0]?.accountId ?? null
 
   isOpen.value = true
 }
@@ -391,7 +436,7 @@ const save = async () => {
   isSaving.value = true
   error.value = ''
   try {
-    await allocate(fundId.value, amount.value)
+    await allocate(fundId.value, amount.value, preferredAccountId.value)
     await refresh()
     notifySuccess('Dana disimpan', 'success')
     close()

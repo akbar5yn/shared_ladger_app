@@ -53,11 +53,19 @@ export const useNetWorth = () => {
   /**
    * Menetapkan nominal sebuah dana.
    *
-   * Tidak ada `accountId`: dana adalah label pada uang yang sudah ada, bukan
-   * sub-rekening (DANA-MELAYANG.md). Alokasi per rekening diturunkan server.
+   * `preferredAccountId` adalah PREFERENSI rekening, bukan ikatan: server
+   * memakainya lebih dulu saat membagi, tetapi meneruskan sisanya ke rekening
+   * lain bila saldonya kurang. Tidak ada alokasi per rekening.
    */
-  const allocate = async (fundId: string, amount: number) => {
-    await fundService().setAllocation(fundId, { amount })
+  const allocate = async (
+    fundId: string,
+    amount: number,
+    preferredAccountId?: string | null,
+  ) => {
+    await fundService().setAllocation(fundId, {
+      amount,
+      ...(preferredAccountId ? { accountId: preferredAccountId } : {}),
+    })
     await refresh()
   }
 
