@@ -220,12 +220,21 @@ export interface IBudget {
 }
 
 export interface IBudgetUsage {
-  budgetId: string
+  /** null bila kategori ini belum punya anggaran — hanya punya riwayat. */
+  budgetId: string | null
   category: string
   amount: number
   spent: number
   usagePercent: number | null
   isOverBudget: boolean
+  /**
+   * false = kategori tampil karena RIWAYAT-nya, bukan karena anggarannya.
+   *
+   * Layar ini dulu hanya mengembalikan kategori beranggaran, sehingga membuka
+   * bulan tanpa anggaran menghasilkan daftar kosong padahal pengeluarannya
+   * tercatat ("kenapa data November tidak ada").
+   */
+  hasBudget: boolean
 }
 
 export interface IBudgetUsageResponse {

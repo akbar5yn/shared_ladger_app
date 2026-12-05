@@ -35,16 +35,6 @@
         </button>
 
         <button
-          v-if="budgetMonth"
-          type="button"
-          class="px-2 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
-          :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
-          @click="goCurrent">
-          Sekarang
-        </button>
-
-        <button
-          v-else
           type="button"
           class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
           :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
@@ -66,28 +56,44 @@
     <div
 v-else-if="!budgets.length" class="py-8 text-center text-sm"
       :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-      Belum ada anggaran untuk periode ini.
+      Belum ada pengeluaran tercatat untuk periode ini
     </div>
 
-    <!-- Rincian per kategori: hanya pengeluaran TERVERIFIKASI yang dihitung,
-         tidak pernah termasuk notifikasi yang masih menunggu (dokumen §3). -->
+    <!--
+      Rincian per kategori: hanya pengeluaran TERVERIFIKASI yang dihitung,
+      tidak pernah termasuk notifikasi yang masih menunggu (dokumen §3).
+
+      Baris tanpa anggaran TETAP tampil selama punya riwayat pada periode ini.
+      Tanpa itu, membuka bulan yang belum pernah dibuatkan anggarannya
+      menghasilkan daftar kosong padahal pengeluarannya tercatat.
+    -->
     <ul v-else class="flex flex-col gap-3">
-      <li v-for="b in budgets" :key="b.budgetId" class="flex flex-col gap-1">
+      <li v-for="b in budgets" :key="b.budgetId ?? b.category" class="flex flex-col gap-1">
         <div class="flex justify-between text-sm">
           <span :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
             {{ categoryLabel(b.category) }}
           </span>
           <span class="flex items-center gap-2">
-            <span :class="b.isOverBudget ? 'text-rose-500' : 'text-slate-400'">
+            <span
+              v-if="b.hasBudget"
+              :class="b.isOverBudget ? 'text-rose-500' : 'text-slate-400'">
               {{ b.usagePercent === null ? '—' : `${Math.round(b.usagePercent)}%` }}
+            </span>
+            <span
+              v-else
+              class="text-[11px]"
+              :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
+              belum ada anggaran
             </span>
             <button
               type="button"
               class="w-6 h-6 rounded-md flex items-center justify-center active:scale-90 transition"
-              :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'"
-              aria-label="Ubah anggaran"
+              :class="ui.isDark ? 'bg-slate-800 text-slate-300' : 'bg-gray-100 text-slate-600'"
+              :aria-label="b.hasBudget ? 'Ubah anggaran' : 'Buat anggaran'"
               @click="openCrud(b)">
-              <UIcon name="i-heroicons-pencil" class="text-[10px]" />
+              <UIcon
+                :name="b.hasBudget ? 'i-heroicons-pencil' : 'i-heroicons-plus'"
+                class="text-[10px]" />
             </button>
           </span>
         </div>
@@ -95,12 +101,24 @@ v-else-if="!budgets.length" class="py-8 text-center text-sm"
         <div
 class="flex justify-between text-sm"
           :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-          <span>
+          <span v-if="b.hasBudget">
             {{ transactionStore.formatIDR(b.spent) }} / {{ transactionStore.formatIDR(b.amount) }}
           </span>
-          <span v-if="b.usagePercent !== null">
+          <span v-else>
+            {{ transactionStore.formatIDR(b.spent) }} terpakai
+            <template v-if="suggestedFor(b.category)">
+              · saran {{ transactionStore.formatIDR(suggestedFor(b.category)!.average) }}
+            </template>
+          </span>
+
+          <span v-if="b.hasBudget && b.usagePercent !== null">
             {{ b.isOverBudget ? 'melebihi' : 'sisa' }}
             {{ transactionStore.formatIDR(Math.abs(b.amount - b.spent)) }}
+          </span>
+          <span
+            v-else-if="!b.hasBudget && suggestedFor(b.category)"
+            class="text-[11px]">
+            {{ suggestedFor(b.category)!.monthsWithData }} bulan data
           </span>
         </div>
 
@@ -121,6 +139,7 @@ class="flex justify-between text-sm"
         </p>
 
         <div
+          v-if="b.hasBudget"
 class="w-full h-1.5 rounded-full overflow-hidden"
           :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
           <div
@@ -130,6 +149,7 @@ class="w-full h-1.5 rounded-full overflow-hidden"
         </div>
       </li>
     </ul>
+
 
     <!--
       Saran dari riwayat untuk kategori yang BELUM punya anggaran.
@@ -197,12 +217,19 @@ const { budgets, budgetPeriod, budgetSuggestions, budgetMonth, previousBudgets, 
 /**
  * Kategori yang belum punya anggaran, diurutkan dari saran terbesar.
  *
+ * Difilter terhadap yang SUDAH tampil di daftar utama: server mengembalikan
+ * saran untuk kategori tanpa anggaran, sedangkan daftar utama kini juga
+ * menampilkan kategori ber-riwayat tanpa anggaran — tanpa saringan ini satu
+ * kategori akan muncul dua kali.
+ *
  * Disembunyikan saat melihat bulan lampau: saran menjawab "bulan ini harusnya
- * berapa", dan bulan lampau sudah lewat — menawarkannya hanya membingungkan.
+ * berapa", dan bulan lampau sudah lewat.
  */
-const suggestions = computed(() =>
-  budgetMonth.value ? [] : budgetSuggestions.value,
-)
+const suggestions = computed(() => {
+  if (budgetMonth.value) return []
+  const listed = new Set(budgets.value.map((b) => b.category))
+  return budgetSuggestions.value.filter((s) => !listed.has(s.category))
+})
 
 const currentMonth = computed(() => jakartaParts(new Date()))
 
@@ -235,7 +262,6 @@ const goPrevious = () => shiftMonth(-1)
 const goNext = () => {
   if (canGoNext.value) shiftMonth(1)
 }
-const goCurrent = () => void setBudgetMonth(null)
 
 /**
  * Selisih terpakai terhadap bulan sebelumnya.
@@ -261,19 +287,29 @@ const crudModal = ref<{
 } | null>(null)
 
 const openCrud = (budget?: IBudgetUsage) => {
+  // `budgetId` null berarti baris ini tampil karena riwayatnya, bukan karena
+  // anggarannya. Mengirim `id: null` akan berubah jadi mode ubah dengan id
+  // kosong, jadi id-nya hanya disertakan bila benar-benar ada.
+  const suggested = budget ? suggestedFor(budget.category) : null
+  const amount = budget?.amount || suggested?.average || 0
+
   crudModal.value?.open(
     'budget',
     budget
       ? {
-          id: budget.budgetId,
+          ...(budget.budgetId ? { id: budget.budgetId } : {}),
           initial: {
             category: budget.category,
-            amountInput: String(budget.amount),
+            amountInput: amount > 0 ? String(amount) : '',
           },
         }
       : {},
   )
 }
+
+/** Saran rata-rata untuk satu kategori, bila ada. */
+const suggestedFor = (category: string): IBudgetSuggestion | null =>
+  budgetSuggestions.value.find((s) => s.category === category) ?? null
 
 /**
  * Pakai saran: membuka form yang sama dengan kategori dan nominal sudah terisi.

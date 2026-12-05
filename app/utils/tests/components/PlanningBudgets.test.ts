@@ -130,7 +130,22 @@ describe('Navigasi bulan & perbandingan', () => {
   })
 
   it('menyembunyikan saran saat melihat bulan lampau', () => {
-    expect(budgetsCode).toMatch(/budgetMonth\.value \? \[\] : budgetSuggestions\.value/)
+    expect(budgetsCode).toMatch(/if \(budgetMonth\.value\) return \[\]/)
+  })
+
+  it('saring saran yang sudah tampil di daftar utama', () => {
+    // Daftar utama kini menampilkan kategori ber-riwayat tanpa anggaran, dan
+    // saran juga menargetkan kategori tanpa anggaran — tanpa saringan ini satu
+    // kategori muncul dua kali.
+    expect(budgetsCode).toMatch(/budgetSuggestions\.value\.filter\(\(s\) => !listed\.has\(s\.category\)\)/)
+  })
+
+  it('baris tanpa anggaran tetap bisa membuka form dengan saran terisi', () => {
+    const block = budgetsCode.match(/const openCrud[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    // budgetId null = baris tampil karena riwayat; id tidak boleh dikirim.
+    expect(block).toMatch(/\.\.\.\(budget\.budgetId \? \{ id: budget\.budgetId \} : \{\}\)/)
+    expect(block).toMatch(/suggested\?\.average/)
   })
 })
 
