@@ -50,9 +50,14 @@ export const useNetWorth = () => {
   const netWorth = computed(() => summary.value?.financialNetWorth ?? 0)
   const goal = computed(() => summary.value?.goal ?? null)
 
-  // Alokasi: memberi label tujuan pada uang yang sudah ada (bukan pengeluaran).
-  const allocate = async (fundId: string, accountId: string, amount: number) => {
-    await fundService().setAllocation(fundId, { accountId, amount })
+  /**
+   * Menetapkan nominal sebuah dana.
+   *
+   * Tidak ada `accountId`: dana adalah label pada uang yang sudah ada, bukan
+   * sub-rekening (DANA-MELAYANG.md). Alokasi per rekening diturunkan server.
+   */
+  const allocate = async (fundId: string, amount: number) => {
+    await fundService().setAllocation(fundId, { amount })
     await refresh()
   }
 

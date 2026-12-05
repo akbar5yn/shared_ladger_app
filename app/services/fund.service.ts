@@ -158,10 +158,11 @@ export const fundService = () => ({
     return unwrap(apiFetch(`/funds/${id}`, { method: 'DELETE' }))
   },
 
-  // Alokasi bukan pengeluaran: hanya memberi label tujuan pada uang di akun.
+  // Dana bukan pengeluaran dan bukan rekening: hanya label pada uang yang
+  // sudah ada. `accountId` tidak lagi dikirim (DANA-MELAYANG.md).
   setAllocation(
     fundId: string,
-    payload: { accountId: string; amount: number; note?: string },
+    payload: { amount: number; note?: string },
   ): Promise<IFundAllocation> {
     return unwrap(
       apiFetch(`/funds/${fundId}/allocations`, {
