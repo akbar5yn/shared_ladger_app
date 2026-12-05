@@ -48,8 +48,12 @@
           </div>
         </template>
 
-        <!-- Nama -->
-        <div>
+        <!--
+          Nama. TIDAK untuk Anggaran: anggaran diidentifikasi oleh kategorinya,
+          dan `save()` tidak pernah mengirim `form.name` untuk anggaran — jadi
+          kolom ini dulu muncul, user mengisinya, lalu hilang tanpa bekas.
+        -->
+        <div v-if="config.kind !== 'budget'">
           <p class="text-xs font-bold mb-1.5" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
             Nama
           </p>
@@ -138,21 +142,27 @@
           </p>
         </div>
 
-        <!-- Catatan: anggaran selalu per bulan berjalan -->
+        <!-- Catatan: anggaran berlaku untuk bulan yang sedang dilihat -->
         <p
           v-if="config.kind === 'budget'"
           class="rounded-xl p-3 text-[11px] leading-relaxed"
           :class="ui.isDark ? 'bg-amber-500/10 text-amber-200' : 'bg-amber-50 text-amber-800'">
-          Anggaran berlaku untuk bulan berjalan. Satu kategori hanya punya satu
-          anggaran per periode.
+          Anggaran berlaku untuk {{ budgetMonthLabel }}. Satu kategori hanya
+          punya satu anggaran per periode.
         </p>
 
         <p v-if="error" class="text-xs text-rose-500 font-bold">{{ error }}</p>
 
         <template #footer>
           <div class="flex items-center gap-3">
+            <!--
+              Hapus untuk ketiga jenis. Anggaran dulu dikecualikan dari kondisi ini,
+              padahal `requestDelete` sudah menanganinya dan backend punya
+              `DELETE /budgets/:id` — akibatnya anggaran tidak bisa dihapus sama
+              sekali dari aplikasi.
+            -->
             <UButton
-              v-if="isEditing && config.kind !== 'budget'"
+              v-if="isEditing"
               color="error"
               variant="soft"
               label="Hapus"
@@ -184,7 +194,12 @@ import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import { useNotifier } from '~/composables/useNotifier'
 import { useManualTransaction } from '~/composables/useManualTransaction'
 import { applyAmountFormat, formatThousands } from '~/utils/amount'
-import { currentMonthBounds } from '~/utils/period'
+import {
+  currentMonthBounds,
+  endOfMonthJakarta,
+  startOfMonthJakarta,
+  type IMonthBounds,
+} from '~/utils/period'
 import {
   budgetService,
   fundService,
@@ -240,6 +255,27 @@ const fundTypes: { value: TFundType; label: string }[] = [
 ]
 
 const isEditing = computed(() => !!editId.value)
+
+/**
+ * Periode anggaran yang sedang dibuat/diubah.
+ *
+ * Diisi oleh `open()` dari bulan yang sedang dilihat; `null` = bulan berjalan
+ * (mis. modal dibuka dari tempat lain).
+ */
+const budgetBounds = ref<IMonthBounds | null>(null)
+
+/** Label periode untuk catatan di bawah form anggaran. */
+const budgetMonthLabel = computed(() => {
+  const b = budgetBounds.value
+  if (!b) return ''
+  // `start` dinyatakan sebagai UTC yang mewakili tengah malam WIB, jadi
+  // membacanya dengan zona Asia/Jakarta menghasilkan tanggal 1 yang benar.
+  return b.start.toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  })
+})
 
 const inputClass = computed(() =>
   ui.isDark
@@ -298,11 +334,31 @@ const pickCategory = () => {
 
 const open = (
   kind: TKind,
-  options: { id?: string; initial?: Partial<typeof form> } = {},
+  options: {
+    id?: string
+    initial?: Partial<typeof form>
+    /** Bulan/tahun yang sedang dilihat di layar Anggaran (untuk anggaran). */
+    month?: number
+    year?: number
+  } = {},
 ) => {
   editId.value = options.id ?? null
   error.value = ''
   isDirty.value = false
+
+  // Periode anggaran mengikuti bulan yang SEDANG DILIHAT, bukan bulan
+  // berjalan. Tanpa ini, menekan "Tambah" saat membuka November membuat
+  // anggaran untuk Desember — bulan yang sedang tampil di layar tidak
+  // pernah tersentuh.
+  budgetBounds.value =
+    options.month && options.year
+      ? {
+          year: options.year,
+          month: options.month,
+          start: startOfMonthJakarta(options.year, options.month),
+          end: endOfMonthJakarta(options.year, options.month),
+        }
+      : currentMonthBounds()
 
   config.value =
     kind === 'fund'
@@ -382,14 +438,13 @@ const save = async () => {
       if (editId.value) await fundService().update(editId.value, payload)
       else await fundService().create(payload)
     } else if (config.value.kind === 'budget') {
-      // Anggaran selalu untuk bulan berjalan menurut kalender JAKARTA, bukan
-      // UTC. Memakai getUTCMonth() membuat pembuatan pada 00.00–06.59 WIB
-      // tanggal 1 terbaca sebagai bulan sebelumnya: anggaran Desember yang
-      // dibuat 1 Desember dini hari tersimpan sebagai November.
+      // Periode mengikuti bulan yang sedang dilihat (diisi `open()`), bukan
+      // selalu bulan berjalan. Membuka November lalu menekan "Tambah" harusnya
+      // menghasilkan anggaran November — bukan melompat ke Desember.
       //
-      // start/end juga harus sejajar dengan resolvePeriod di backend, jadi
-      // ujungnya 00.00 dan 23.59.59.999 WIB — bukan tengah malam UTC.
-      const { start, end } = currentMonthBounds()
+      // Batasnya menurut kalender JAKARTA: `getUTCMonth()` membuat pembuatan
+      // pada 00.00–06.59 WIB tanggal 1 terbaca sebagai bulan sebelumnya.
+      const { start, end } = budgetBounds.value ?? currentMonthBounds()
       if (editId.value) {
         await budgetService().update(editId.value, { amount: amount.value })
       } else {

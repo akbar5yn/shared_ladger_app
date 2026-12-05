@@ -36,7 +36,8 @@ const code = stripComments(modal)
 describe('PlanningCrudModal — periode anggaran', () => {
   it('memakai currentMonthBounds, bukan komponen UTC', () => {
     expect(code).toMatch(/currentMonthBounds\(\)/)
-    expect(code).toMatch(/import \{ currentMonthBounds \} from '~\/utils\/period'/)
+    // Impornya bisa multi-baris; yang penting modulnya benar.
+    expect(code).toMatch(/from '~\/utils\/period'/)
     expect(code).not.toMatch(/getUTCMonth/)
     expect(code).not.toMatch(/getUTCFullYear/)
   })
@@ -50,6 +51,34 @@ describe('PlanningCrudModal — periode anggaran', () => {
   it('mengirim periodStart dan periodEnd hasil hitungan itu', () => {
     expect(code).toMatch(/periodStart:\s*start\.toISOString\(\)/)
     expect(code).toMatch(/periodEnd:\s*end\.toISOString\(\)/)
+  })
+
+  it('periode anggaran mengikuti bulan yang sedang dilihat', () => {
+    // Regresi: menekan "Tambah" saat membuka November membuat anggaran
+    // Desember, karena save() selalu memakai currentMonthBounds().
+    const block = code.match(/const open = \([\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block, 'blok open tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/options\.month && options\.year/)
+    expect(block).toMatch(/startOfMonthJakarta\(options\.year, options\.month\)/)
+    expect(block).toMatch(/endOfMonthJakarta\(options\.year, options\.month\)/)
+
+    // save() memakai yang tersimpan, dan hanya jatuh ke bulan berjalan bila
+    // tidak ada periode yang diteruskan.
+    expect(code).toMatch(/budgetBounds\.value \?\? currentMonthBounds\(\)/)
+  })
+
+  it('menyembunyikan kolom Nama untuk anggaran', () => {
+    // save() tidak pernah mengirim form.name untuk anggaran, jadi kolom itu
+    // murni menyesatkan: diisi user lalu hilang tanpa bekas.
+    expect(code).toMatch(/v-if="config\.kind !== 'budget'"/)
+  })
+
+  it('mengizinkan hapus anggaran', () => {
+    // Dulu `v-if="isEditing && config.kind !== 'budget'"` — anggaran tidak
+    // bisa dihapus sama sekali dari aplikasi, padahal requestDelete dan
+    // DELETE /budgets/:id sudah ada.
+    expect(code).not.toMatch(/config\.kind !== 'budget'"\s*\n\s*color="error"/)
+    expect(code).toMatch(/<UButton\s+v-if="isEditing"\s+color="error"/)
   })
 })
 

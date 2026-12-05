@@ -144,8 +144,17 @@ describe('Navigasi bulan & perbandingan', () => {
     const block = budgetsCode.match(/const openCrud[\s\S]*?\n\}/)?.[0] ?? ''
     expect(block).toBeTruthy()
     // budgetId null = baris tampil karena riwayat; id tidak boleh dikirim.
-    expect(block).toMatch(/\.\.\.\(budget\.budgetId \? \{ id: budget\.budgetId \} : \{\}\)/)
+    expect(block).toMatch(/\.\.\.\(budget\?\.budgetId \? \{ id: budget\.budgetId \} : \{\}\)/)
     expect(block).toMatch(/suggested\?\.average/)
+  })
+
+  it('meneruskan bulan yang sedang dilihat ke modal', () => {
+    // Tanpa ini modal membuat anggaran untuk bulan BERJALAN, sehingga menekan
+    // "Tambah" di November menghasilkan anggaran Desember.
+    const block = budgetsCode.match(/const openCrud[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block).toMatch(/month: viewed\.month/)
+    expect(block).toMatch(/year: viewed\.year/)
+    expect(block).toMatch(/budgetMonth\.value \?\? currentMonth\.value/)
   })
 })
 

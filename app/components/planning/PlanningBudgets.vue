@@ -293,17 +293,26 @@ const openCrud = (budget?: IBudgetUsage) => {
   const suggested = budget ? suggestedFor(budget.category) : null
   const amount = budget?.amount || suggested?.average || 0
 
+  // Bulan yang sedang dilihat ikut dikirim: tanpa ini modal membuat anggaran
+  // untuk bulan BERJALAN, sehingga menekan "Tambah" di November menghasilkan
+  // anggaran Desember.
+  const viewed = budgetMonth.value ?? currentMonth.value
+
   crudModal.value?.open(
     'budget',
-    budget
-      ? {
-          ...(budget.budgetId ? { id: budget.budgetId } : {}),
-          initial: {
-            category: budget.category,
-            amountInput: amount > 0 ? String(amount) : '',
-          },
-        }
-      : {},
+    {
+      ...(budget?.budgetId ? { id: budget.budgetId } : {}),
+      month: viewed.month,
+      year: viewed.year,
+      ...(budget || suggested
+        ? {
+            initial: {
+              category: budget?.category ?? suggested?.category ?? '',
+              amountInput: amount > 0 ? String(amount) : '',
+            },
+          }
+        : {}),
+    },
   )
 }
 
