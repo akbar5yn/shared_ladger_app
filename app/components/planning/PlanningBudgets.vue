@@ -138,14 +138,26 @@ class="flex justify-between text-sm"
           dari bulan lalu
         </p>
 
+        <!--
+          Bar.
+
+          Dengan anggaran: pemakaian terhadap anggaran (aksen) — inilah yang
+          menjawab "sisa berapa".
+
+          Tanpa anggaran: porsi terhadap total terpakai periode ini (netral).
+          Tidak ada anggaran berarti tidak ada target untuk diukur, jadi
+          memakai warna aksen akan menyiratkan ada yang dilanggar. Warna netral
+          menjelaskan bahwa ini sekadar proporsi, bukan capaian.
+        -->
         <div
-          v-if="b.hasBudget"
-class="w-full h-1.5 rounded-full overflow-hidden"
+          class="w-full h-1.5 rounded-full overflow-hidden"
           :class="ui.isDark ? 'bg-slate-800' : 'bg-slate-200'">
           <div
             class="h-full rounded-full transition-all duration-700"
-            :class="b.isOverBudget ? 'bg-rose-500' : 'bg-amber-400'"
-            :style="{ width: `${Math.min(b.usagePercent ?? 0, 100)}%` }" />
+            :class="b.hasBudget
+              ? (b.isOverBudget ? 'bg-rose-500' : 'bg-amber-400')
+              : (ui.isDark ? 'bg-slate-600' : 'bg-slate-400')"
+            :style="{ width: `${barWidth(b)}%` }" />
         </div>
       </li>
     </ul>
@@ -193,6 +205,8 @@ class="w-full h-1.5 rounded-full overflow-hidden"
     <p class="text-[11px] leading-relaxed" :class="ui.isDark ? 'text-slate-600' : 'text-gray-400'">
       Angka "terpakai" hanya dihitung dari transaksi yang sudah terkonfirmasi.
       Notifikasi yang menunggu peninjauan tidak ikut mengurangi anggaran.
+      Bar kuning menunjukkan pemakaian anggaran; bar abu-abu menunjukkan
+      porsi terhadap total pengeluaran bulan itu.
     </p>
 
     <PlanningCrudModal ref="crudModal" />
@@ -275,6 +289,31 @@ const spentDelta = (category: string): number | null => {
   const before = previousBudgets.value.find((b) => b.category === category)
   if (!now || !before) return null
   return now.spent - before.spent
+}
+
+/**
+ * Total terpakai pada periode yang sedang dilihat.
+ *
+ * `budgets` berisi SEMUA kategori yang punya anggaran ATAU riwayat pada
+ * periode ini, jadi jumlahnya adalah total pengeluaran bulan itu. Kategori
+ * tanpa pengeluaran menyumbang nol dan tidak merusak totalnya.
+ */
+const totalSpent = computed(() =>
+  budgets.value.reduce((sum, b) => sum + b.spent, 0),
+)
+
+/**
+ * Lebar bar untuk satu baris, dalam persen.
+ *
+ * Dengan anggaran: pemakaian terhadap anggaran. Tanpa anggaran: porsi
+ * terhadap total terpakai periode ini — tidak ada target, jadi yang bisa
+ * ditampilkan hanyalah proporsinya.
+ */
+const barWidth = (b: IBudgetUsage): number => {
+  if (b.hasBudget) return Math.min(b.usagePercent ?? 0, 100)
+  const total = totalSpent.value
+  if (total <= 0) return 0
+  return Math.min((b.spent / total) * 100, 100)
 }
 
 const refreshTick = useState<number>('planning_refresh_tick', () => 0)

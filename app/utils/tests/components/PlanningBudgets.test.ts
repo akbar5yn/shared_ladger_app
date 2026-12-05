@@ -158,6 +158,39 @@ describe('Navigasi bulan & perbandingan', () => {
   })
 })
 
+describe('Bar — tetap tampil tanpa anggaran', () => {
+  it('bar dirender untuk semua baris, bukan hanya yang beranggaran', () => {
+    // Dulu wadah bar dibungkus `v-if="b.hasBudget"`, jadi bulan tanpa anggaran
+    // tidak punya visual sama sekali ("di November tidak ada grafiknya").
+    expect(budgetsCode).not.toMatch(/<div\s+v-if="b\.hasBudget"[\s\S]{0,120}h-1\.5/)
+    expect(budgetsCode).toMatch(/:style="\{ width: `\$\{barWidth\(b\)\}%` \}"/)
+  })
+
+  it('barWidth punya dua cabang: terhadap anggaran dan terhadap total', () => {
+    const block = budgetsCode.match(/const barWidth[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    expect(block).toMatch(/if \(b\.hasBudget\) return Math\.min\(b\.usagePercent/)
+    expect(block).toMatch(/b\.spent \/ total/)
+  })
+
+  it('warna bar tanpa anggaran netral, bukan aksen', () => {
+    // Aksen menyiratkan capaian/pelebihan. Tanpa target, memakai aksen akan
+    // terbaca seolah ada yang dilanggar.
+    const at = budgetsCode.indexOf(':class="b.hasBudget')
+    expect(at, 'kondisi warna bar tidak ditemukan').toBeGreaterThan(-1)
+
+    const block = budgetsCode.slice(at, at + 320)
+    expect(block).toMatch(/bg-rose-500/)
+    expect(block).toMatch(/bg-amber-400/)
+    expect(block).toMatch(/bg-slate-400/)
+  })
+
+  it('catatan kaki menjelaskan kedua makna bar', () => {
+    expect(budgetsCode).toMatch(/Bar kuning menunjukkan pemakaian anggaran/)
+    expect(budgetsCode).toMatch(/porsi terhadap total pengeluaran/)
+  })
+})
+
 describe('Perpindahan bulan tidak menggeser angka lain', () => {
   it('setBudgetMonth hanya memengaruhi budgets/usage', () => {
     // `overview()` dipakai AdvisorInsight dan DrawerAdvisor. Menggeser bulan
