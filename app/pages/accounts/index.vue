@@ -90,6 +90,9 @@
             </div>
 
             <div class="account-actions">
+              <button type="button" class="link press" :disabled="savingId === acc.id" @click="openFunds(acc.id)">
+                Atur dana
+              </button>
               <button type="button" class="link press" :disabled="savingId === acc.id" @click="openSavings(acc.id)">
                 {{ isSavingsAccount(acc.role) ? 'Ubah alokasi' : 'Jadikan rekening simpanan' }}
               </button>
@@ -107,6 +110,7 @@
     <CreateAccountModal />
     <SavingsAccountModal ref="savingsModal" />
     <EditAccountModal ref="editModal" />
+    <AccountFundsModal ref="fundsModal" />
   </div>
 </template>
 
@@ -120,6 +124,7 @@ import { useDrawerContext } from '~/composables/drawer/useDrawerContext'
 import CreateAccountModal from '~/components/accounts/CreateAccountModal.vue'
 import SavingsAccountModal from '~/components/accounts/SavingsAccountModal.vue'
 import EditAccountModal from '~/components/accounts/EditAccountModal.vue'
+import AccountFundsModal from '~/components/accounts/AccountFundsModal.vue'
 import { useAccountSavings } from '~/composables/useAccountSavings'
 import { useNetWorth } from '~/composables/useNetWorth'
 import type { IDataAccount, TAccountType } from '~/types/ITransaction'
@@ -145,6 +150,16 @@ const openSavings = (accountId: string) => savingsModal.value?.open(accountId)
 
 const editModal = ref<{ open: (accountId: string) => void } | null>(null)
 const openEdit = (accountId: string) => editModal.value?.open(accountId)
+
+/**
+ * Pengaturan dana ada DI SINI, bukan di halaman Dana.
+ *
+ * Rekening adalah tempat uangnya, jadi kapasitasnya juga rekening: total semua
+ * dana di satu rekening tidak boleh melebihi saldonya. Itu yang mencegah dua
+ * dana mengklaim uang yang sama (BUG-HISTORY #49/#50).
+ */
+const fundsModal = ref<{ open: (accountId: string) => void } | null>(null)
+const openFunds = (accountId: string) => fundsModal.value?.open(accountId)
 
 const isActiveAccount = (accountId: string) => bankStore.activeAccountId === accountId
 

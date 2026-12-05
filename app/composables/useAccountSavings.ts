@@ -102,10 +102,10 @@ export const useAccountSavings = () => {
       await transactionService().updateAccount(input.accountId, {
         role: 'safety',
       })
-      // `accountId` tidak ikut: dana adalah label pada uang yang sudah ada,
-      // bukan sub-rekening (DANA-MELAYANG.md). Menandai akun sebagai `safety`
-      // di atas sudah cukup untuk membuat atribusi mendahulukannya.
+      // Alokasi WAJIB menyebut rekening: kapasitas diperiksa per rekening
+      // (BUG-HISTORY #49/#50). Mode simpanan memang mengunci ke akun ini.
       await fundService().setAllocation(input.fundId, {
+        accountId: input.accountId,
         amount: input.amount,
       })
 

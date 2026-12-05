@@ -51,21 +51,14 @@ export const useNetWorth = () => {
   const goal = computed(() => summary.value?.goal ?? null)
 
   /**
-   * Menetapkan nominal sebuah dana.
+   * Menetapkan nominal satu dana PADA SATU REKENING.
    *
-   * `preferredAccountId` adalah PREFERENSI rekening, bukan ikatan: server
-   * memakainya lebih dulu saat membagi, tetapi meneruskan sisanya ke rekening
-   * lain bila saldonya kurang. Tidak ada alokasi per rekening.
+   * Rekening wajib: kapasitas diperiksa per rekening, dan itulah yang mencegah
+   * dua dana mengklaim uang yang sama (BUG-HISTORY #49/#50). Diatur dari
+   * halaman Akun.
    */
-  const allocate = async (
-    fundId: string,
-    amount: number,
-    preferredAccountId?: string | null,
-  ) => {
-    await fundService().setAllocation(fundId, {
-      amount,
-      ...(preferredAccountId ? { accountId: preferredAccountId } : {}),
-    })
+  const allocate = async (fundId: string, accountId: string, amount: number) => {
+    await fundService().setAllocation(fundId, { accountId, amount })
     await refresh()
   }
 

@@ -165,12 +165,11 @@ export const fundService = () => ({
     return unwrap(apiFetch(`/funds/${id}`, { method: 'DELETE' }))
   },
 
-  // Dana bukan pengeluaran dan bukan rekening: hanya label pada uang yang
-  // sudah ada. `accountId` adalah PREFERENSI rekening, bukan ikatan — server
-  // meneruskan sisanya ke rekening lain bila saldonya kurang.
+  // Dana bukan pengeluaran: hanya label pada uang yang sudah ada. Rekening
+  // WAJIB — kapasitasnya diperiksa per rekening (BUG-HISTORY #49/#50).
   setAllocation(
     fundId: string,
-    payload: { amount: number; accountId?: string; note?: string },
+    payload: { accountId: string; amount: number; note?: string },
   ): Promise<IFundAllocation> {
     return unwrap(
       apiFetch(`/funds/${fundId}/allocations`, {
