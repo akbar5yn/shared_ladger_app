@@ -494,6 +494,8 @@ const metaFor = (acc: IDataAccount) => {
 
 /* --- Actions ----------------------------------------------- */
 .account-actions {
+  display: flex;
+  gap: 12px;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
