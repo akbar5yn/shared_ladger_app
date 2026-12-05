@@ -147,6 +147,42 @@ describe('Nominal mengikuti dana yang dipilih', () => {
   })
 })
 
+describe('Living adalah sisa, bukan isian', () => {
+  it('mengenali dana turunan dari server maupun dari tipe', () => {
+    const block = modal.match(/const isDerivedFund = computed\([\s\S]*?\n\)/)?.[0] ?? ''
+    expect(block, 'computed isDerivedFund tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/selectedFund\.value\?\.isDerived === true/)
+    // Cadangan: kalau API belum mengirim `isDerived`, tipe fund sudah cukup.
+    expect(block).toMatch(/fundType === 'living'/)
+  })
+
+  it('menjelaskan bahwa angkanya sisa dari dana lain', () => {
+    expect(modal).toMatch(/adalah sisa uang setelah dipotong ke dana/)
+    expect(modal).toMatch(/diubah otomatis|dihitung otomatis/)
+  })
+
+  it('tidak menampilkan isian nominal untuk dana turunan', () => {
+    expect(modal).toMatch(/v-if="!isDerivedFund"\s*\n\s*label="Nominal dana"/)
+  })
+
+  it('tidak menawarkan Lepas untuk dana turunan', () => {
+    const block = modal.match(/const canRelease = computed\([\s\S]*?\n\)/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    expect(block).toMatch(/!isDerivedFund\.value/)
+  })
+
+  it('mengganti tombol Simpan dengan Tutup', () => {
+    expect(modal).toMatch(/v-if="!isDerivedFund"[\s\S]{0,260}label="Simpan"/)
+    expect(modal).toMatch(/v-else[\s\S]{0,120}label="Tutup"/)
+  })
+
+  it('kartu Dana menjelaskan Living dan menyembunyikan tombol atur', () => {
+    const funds = stripComments(read('app/components/planning/PlanningFunds.vue'))
+    expect(funds).toMatch(/Sisa uangmu setelah dipotong ke dana darurat/)
+    expect(funds).toMatch(/v-if="!isLiving\(fund\)"[\s\S]{0,600}Atur alokasi/)
+  })
+})
+
 describe('Tidak pernah menampilkan NaN', () => {
   it('nominal kosong berarti 0, bukan NaN', () => {
     // Klien dan API di-deploy terpisah; bentuk data harus dianggap tidak pasti

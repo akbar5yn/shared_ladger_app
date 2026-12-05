@@ -80,11 +80,25 @@
           </button>
 
           <!--
+            Dana turunan (Living) tidak diisi: nilainya sisa dari dana lain.
+            Dijelaskan di sini supaya jelas bahwa angkanya bukan hasil isian
+            yang gagal tersimpan.
+          -->
+          <div
+            v-if="isDerivedFund"
+            class="mt-2 rounded-xl p-3 text-[11px] leading-relaxed"
+            :class="ui.isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-50 text-slate-600'">
+            {{ selectedFund?.name }} adalah sisa uang setelah dipotong ke dana
+            darurat, sinking, dan wealth. Angkanya dihitung otomatis — ubah
+            dana lain untuk mengubahnya.
+          </div>
+
+          <!--
             Di mana uang dana ini berada. Diturunkan dari saldo oleh server,
             bukan dipilih user — jadi ini keterangan, bukan isian.
           -->
           <div
-            v-if="selectedFund?.allocations?.length"
+            v-else-if="selectedFund?.allocations?.length"
             class="mt-2 flex flex-col gap-1">
             <p class="text-[11px]" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
               Tersimpan di
@@ -110,7 +124,10 @@
         </div>
 
         <!-- Nominal -->
-        <UFormField label="Nominal dana" :ui="{ label: labelUi }">
+        <UFormField
+          v-if="!isDerivedFund"
+          label="Nominal dana"
+          :ui="{ label: labelUi }">
           <UInput
             v-model="amountInput"
             inputmode="numeric"
@@ -118,6 +135,19 @@
             class="w-full"
             :ui="{ base: inputUi }" />
         </UFormField>
+
+        <!--
+          Dana turunan tidak punya isian: angkanya sudah final. Yang ditampilkan
+          adalah angka itu sendiri supaya pengguna tetap melihat nilainya.
+        -->
+        <div v-else class="flex items-center justify-between py-1">
+          <span class="text-xs font-bold" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
+            Sisa untuk dipakai
+          </span>
+          <span class="text-sm font-bold figure" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+            {{ transactionStore.formatIDR(selectedFund?.allocatedBalance ?? 0) }}
+          </span>
+        </div>
 
         <!--
           Satu batas saja, dan hanya untuk dana terlindungi: totalnya tidak boleh
@@ -156,11 +186,17 @@
                 :class="ui.isDark ? 'text-slate-400' : 'text-slate-600'"
                 @click="requestClose()" />
               <UButton
+                v-if="!isDerivedFund"
                 color="warning"
                 :loading="isSaving"
                 :disabled="!canSave"
                 label="Simpan"
                 @click="save" />
+              <UButton
+                v-else
+                color="neutral"
+                label="Tutup"
+                @click="close" />
             </div>
           </div>
         </template>
@@ -194,6 +230,19 @@ const error = ref('')
 
 const selectedFund = computed<INetWorthFund | null>(
   () => funds.value.find((f) => f.id === fundId.value) ?? null,
+)
+
+/**
+ * Dana turunan (Living) tidak bisa diisi: nilainya sisa dari dana lain.
+ *
+ * Server menghitungnya dan menandainya `isDerived`. Modal menyembunyikan isian
+ * dan tombol Lepas untuk dana seperti ini, dan menjelaskan angkanya — supaya
+ * tidak terlihat seperti isian yang gagal tersimpan.
+ */
+const isDerivedFund = computed(
+  () =>
+    selectedFund.value?.isDerived === true ||
+    selectedFund.value?.fundType === 'living',
 )
 
 const amount = computed(() => {
@@ -245,7 +294,10 @@ const canSave = computed(
 )
 
 const canRelease = computed(
-  () => (selectedFund.value?.allocatedBalance ?? 0) > 0 && !isSaving.value,
+  () =>
+    !isDerivedFund.value &&
+    (selectedFund.value?.allocatedBalance ?? 0) > 0 &&
+    !isSaving.value,
 )
 
 const labelUi = computed(() =>

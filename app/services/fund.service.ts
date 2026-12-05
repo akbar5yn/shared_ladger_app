@@ -62,6 +62,13 @@ export interface INetWorthFund {
   targetAmount?: number | null
   targetDate?: string | null
   isProtected: boolean
+  /**
+   * Dana turunan: nilainya dihitung, bukan disimpan (Living = sisa).
+   *
+   * UI memakai ini untuk menyembunyikan isian — mengubah Living berarti
+   * mengubah dana lain, jadi tidak boleh ada jalan yang tampak bisa dipakai.
+   */
+  isDerived?: boolean
   allocatedBalance: number
   /**
    * Rincian alokasi per akun.

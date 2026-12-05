@@ -132,7 +132,26 @@
           </span>
         </button>
 
+        <!--
+          Living berbeda sifat dari tiga dana lain: ia SISA, bukan pos yang
+          diisi. Menjelaskannya di kartu menghindari pertanyaan "kenapa angkanya
+          begini" dan "kenapa tidak bisa diubah".
+        -->
+        <p
+          v-if="isLiving(fund)"
+          class="text-[11px] leading-relaxed"
+          :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+          Sisa uangmu setelah dipotong ke dana darurat, sinking, dan wealth.
+          Angkanya otomatis — ubah dana lain untuk mengubahnya.
+        </p>
+
+        <!--
+          Living tidak bisa diatur: mengubahnya berarti mengubah dana lain.
+          Tombolnya diganti keterangan supaya tidak ada jalan buntu yang
+          membingungkan.
+        -->
         <button
+          v-if="!isLiving(fund)"
           type="button"
           class="py-1.5 rounded-lg text-[11px] font-bold active:scale-95 transition"
           :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
