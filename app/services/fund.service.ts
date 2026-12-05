@@ -42,6 +42,12 @@ export interface INetWorthAccount {
   balance: number
 }
 
+export interface INetWorthAllocation {
+  accountId: string
+  accountName: string
+  amount: number
+}
+
 export interface INetWorthFund {
   id: string
   name: string
@@ -50,6 +56,14 @@ export interface INetWorthFund {
   targetDate?: string | null
   isProtected: boolean
   allocatedBalance: number
+  /**
+   * Rincian alokasi per akun.
+   *
+   * Tanpa ini modal "Atur alokasi" hanya punya totalnya, jadi ia memprapilih
+   * akun yang sedang aktif — yang terbaca seolah dana lain ikut pindah ke akun
+   * itu, padahal datanya tidak berubah.
+   */
+  allocations: INetWorthAllocation[]
 }
 
 export interface INetWorthSummary {

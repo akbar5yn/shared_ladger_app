@@ -108,8 +108,20 @@
           </p>
         </div>
 
-        <!-- Nominal -->
-        <div>
+        <!--
+          Nominal. TIDAK untuk Living.
+
+          Living adalah uang panas — masuk tiap gaji, keluar tiap hari — bukan
+          tabungan menuju suatu angka. Kolom target untuknya mengundang angka
+          karangan yang tidak bisa dipbandingkan dengan apa pun, dan bar-nya
+          berhenti di 0% sampai user menekan "Atur alokasi". Yang mengukur
+          Living adalah WAKTU (sisa hari sampai gaji berikutnya), dan angkanya
+          sudah tampil di Beranda — jadi tidak dihitung ulang di sini.
+
+          Emergency, Sinking dan Wealth tetap punya target: ketiganya memang
+          "menabung menuju sesuatu", sehingga bar-nya jujur.
+        -->
+        <div v-if="!(config.kind === 'fund' && form.fundType === 'living')">
           <p class="text-xs font-bold mb-1.5" :class="ui.isDark ? 'text-slate-300' : 'text-slate-600'">
             {{ config.amountLabel }}
           </p>

@@ -60,6 +60,8 @@ Legenda status penjaga:
 | 34 | 2026-12-04 | Kolom "Nama" di modal anggaran diabaikan | `save()` tidak pernah mengirim `form.name` untuk anggaran, tapi kolomnya dirender tanpa syarat | Kolom disembunyikan untuk `kind === 'budget'` | **test** `components/PlanningCrudModal` |
 | 35 | 2026-12-04 | Anggaran tidak bisa dihapus dari aplikasi | Tombol Hapus dikecualikan `config.kind !== 'budget'`, padahal `requestDelete` dan `DELETE /budgets/:id` sudah ada | Kondisi dihapus — Hapus aktif untuk ketiga jenis | **test** `components/PlanningCrudModal` |
 | 36 | 2026-12-04 | Bulan tanpa anggaran tidak punya bar sama sekali ("tidak ada grafiknya") | Wadah bar dibungkus `v-if="b.hasBudget"` | Bar dirender untuk semua baris: terhadap anggaran (aksen) bila ada, terhadap total terpakai (netral) bila tidak | **test** `components/PlanningBudgets` (4) |
+| 37 | 2026-12-04 | "Sinking dan Wealth ikut ke Blu" saat mengatur alokasi Emergency | Datanya tidak pernah berubah (`setAllocation` hanya menulis satu pasangan akun+dana; Sinking/Wealth nol alokasi). Yang menyesatkan: `AllocateModal.open()` selalu memprapilih AKUN AKTIF tanpa memeriksa alokasi yang ada | Backend mengirim rincian alokasi per akun; modal memprefill yang ada, dan menyatakan "Belum ada alokasi" bila memang belum | **test** `components/AllocateModal` (5) + backend `net-worth` |
+| 38 | 2026-12-04 | Living punya Target Nominal dan bar progres yang tidak bermakna | Living adalah uang panas — tidak ada angka untuk ditempuh, jadi bar-nya berhenti di 0% dan mengundang angka karangan | Target disembunyikan untuk `fundType === 'living'`; kartu menampilkan sisa hari dari siklus gajian (dihitung sekali di `/buffer/survival`) | **test** `components/PlanningFunds` (7) + `components/PlanningCrudModal` |
 
 ---
 

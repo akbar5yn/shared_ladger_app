@@ -57,8 +57,25 @@
               <p class="text-sm font-bold" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
                 {{ transactionStore.formatIDR(fund.allocatedBalance) }}
               </p>
-              <p v-if="fund.targetAmount" class="text-[11px] text-amber-500">
+
+              <!--
+                Living tidak punya target: ia uang panas, bukan tabungan menuju
+                angka. Yang mengukurnya adalah WAKTU, dan hitungannya sudah ada
+                di Beranda (BufferCard) — di sini hanya ditunjuk, tidak dihitung
+                ulang, mengikuti aturan "satu angka, satu tempat".
+
+                Emergency/Sinking/Wealth tetap menampilkan target, karena
+                ketiganya memang menabung menuju sesuatu.
+              -->
+              <p
+                v-if="!isLiving(fund) && fund.targetAmount"
+                class="text-[11px] text-amber-500">
                 / {{ transactionStore.formatIDR(fund.targetAmount) }}
+              </p>
+              <p
+                v-else-if="isLiving(fund) && daysRemaining !== null"
+                class="text-[11px] text-amber-500">
+                {{ daysRemaining }} hari lagi
               </p>
             </div>
             <button
@@ -72,9 +89,15 @@
           </div>
         </div>
 
-        <!-- Progres ke target bila fund punya target -->
+        <!--
+          Progres ke target — hanya untuk yang BENAR-BENAR punya target.
+
+          Living dikecualikan meski datanya masih menyimpan angka target lama:
+          ia bukan menabung menuju angka, jadi bar-nya tidak punya arti dan
+          berhenti di 0% sampai alokasi ditekan.
+        -->
         <div
-          v-if="fund.targetAmount"
+          v-if="fund.targetAmount && !isLiving(fund)"
           class="w-full h-1.5 rounded-full overflow-hidden"
           :class="ui.isDark ? 'bg-slate-900' : 'bg-slate-200'">
           <div
@@ -182,7 +205,7 @@ const openAllocate = (fundId: string) => {
 // Menandai protected TIDAK mengubah saldo atau alokasi: hanya klasifikasi.
 // Karena itu cukup PATCH satu field, lalu muat ulang angka buffer di Beranda.
 const togglingId = ref<string | null>(null)
-const { load: loadBuffer } = useBuffer()
+const { survival, load: loadBuffer } = useBuffer()
 
 const toggleProtected = async (fund: INetWorthFund) => {
   if (togglingId.value) return
@@ -214,4 +237,23 @@ const typeLabel = (type: TFundType) => {
   }
   return map[type] ?? type
 }
+
+/**
+ * Living adalah uang panas: tidak punya target dan tidak pakai bar.
+ *
+ * Dipecah jadi fungsi supaya tiga tempat (teks target, bar, dan
+ * keterangan sisa hari) tidak bisa berbeda pendapat.
+ */
+const isLiving = (fund: INetWorthFund) => fund.fundType === 'living'
+
+// Sisa hari sampai gaji berikutnya — dihitung sekali di /buffer/survival,
+// di sini hanya ditampilkan. Menghitung ulang akan menghasilkan angka yang
+// bisa berbeda dengan Beranda saat datanya belum segar.
+const daysRemaining = computed(() => survival.value?.survival?.daysRemaining ?? null)
+
+onMounted(() => {
+  // Hanya memuat bila belum ada: state-nya bersama dengan Beranda, jadi
+  // membuka tab ini dari Beranda tidak memicu permintaan kedua.
+  if (!survival.value) void loadBuffer()
+})
 </script>

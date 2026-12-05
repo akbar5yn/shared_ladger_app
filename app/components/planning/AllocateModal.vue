@@ -74,6 +74,26 @@ class="block text-sm font-bold truncate"
             </span>
             <UIcon name="i-heroicons-chevron-right" class="text-slate-400 shrink-0" />
           </button>
+
+          <!--
+            Status alokasi dana ini. Tanpa ini, kolom "Dari akun" di bawah
+            menampilkan akun yang diprapihatis tanpa menyatakan apakah itu
+            sudah tersimpan — dan pembaca mengira dana lain ikut pindah.
+          -->
+          <p
+            v-if="selectedFund"
+            class="mt-1.5 text-[11px] leading-relaxed"
+            :class="existingAllocation
+              ? (ui.isDark ? 'text-emerald-400' : 'text-emerald-600')
+              : (ui.isDark ? 'text-slate-500' : 'text-gray-400')">
+            <template v-if="existingAllocation">
+              Sudah dialokasikan {{ transactionStore.formatIDR(existingAllocation.amount) }}
+              dari {{ existingAllocation.accountName }}
+            </template>
+            <template v-else>
+              Belum ada alokasi untuk dana ini
+            </template>
+          </p>
         </div>
 
         <!-- Akun sumber -->
@@ -187,12 +207,39 @@ const inputUi = computed(
     } focus:ring-0 focus-visible:ring-0`,
 )
 
+/**
+ * Alokasi yang sudah ada untuk dana yang sedang dipilih.
+ *
+ * Sebelumnya `open()` selalu memprapilih AKUN AKTIF berapa pun kondisinya,
+ * sehingga membuka "Atur alokasi" Sinking (yang tidak punya alokasi) pun
+ * menampilkan "Dari akun: Blu BCA" — terbaca seolah Sinking ikut pindah ke
+ * Blu, padahal datanya tidak pernah berubah.
+ */
+const existingAllocation = computed(
+  () => selectedFund.value?.allocations?.[0] ?? null,
+)
+
 const open = (preselectFundId?: string) => {
   fundId.value = preselectFundId ?? null
-  accountId.value = bankStore.activeAccountId || null
   amountInput.value = ''
   error.value = ''
   isDirty.value = false
+
+  const fund = funds.value.find((f) => f.id === preselectFundId)
+  const first = fund?.allocations?.[0]
+
+  if (first) {
+    // Sudah ada alokasi: tampilkan apa adanya, termasuk akun dan nominalnya.
+    // Menggantinya dengan akun aktif akan menimpa data yang benar.
+    accountId.value = first.accountId
+    amountInput.value = formatThousands(String(first.amount))
+  } else {
+    // Belum ada alokasi: akun aktif hanya PRAPILIHAN, bukan kenyataan.
+    // Statusnya dinyatakan terpisah di template supaya tidak terbaca sebagai
+    // alokasi yang sudah tersimpan.
+    accountId.value = bankStore.activeAccountId || null
+  }
+
   isOpen.value = true
 }
 
