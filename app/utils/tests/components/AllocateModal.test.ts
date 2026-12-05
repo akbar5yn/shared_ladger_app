@@ -145,8 +145,10 @@ describe('Kapasitas akun terlihat sebelum menyimpan', () => {
     expect(modal).toMatch(/teralokasi \{\{ transactionStore\.formatIDR\(capacity\.allocated\) \}\}/)
     // "Sisa" harus kapasitas akun, bukan batas isian dana ini — kalau memakai
     // `availableHere`, akun penuh tampil "teralokasi 650.000 / sisa 650.000".
-    expect(modal).toMatch(/capacity\.available > 0 \? 'sisa' : 'penuh'/)
-    expect(modal).toMatch(/formatIDR\(Math\.abs\(capacity\.available\)\)/)
+    expect(modal).toMatch(/capacity\.available > 0/)
+    expect(modal).toMatch(/sisa \{\{ transactionStore\.formatIDR\(capacity\.available\) \}\}/)
+    // Akun penuh cukup dikatakan "penuh" — "penuh Rp 0" terbaca seperti salah hitung.
+    expect(modal).not.toMatch(/'penuh' \}\}\s*\n\s*\{\{ transactionStore\.formatIDR\(Math\.abs/)
   })
 
   it('tidak pernah menampilkan NaN bila server belum mengirim kapasitas', () => {

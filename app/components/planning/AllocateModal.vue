@@ -141,8 +141,12 @@ class="block text-sm font-bold truncate"
               :class="capacity.available > 0
                 ? (ui.isDark ? 'text-emerald-400' : 'text-emerald-600')
                 : 'text-rose-500'">
-              {{ capacity.available > 0 ? 'sisa' : 'penuh' }}
-              {{ transactionStore.formatIDR(Math.abs(capacity.available)) }}
+              <template v-if="capacity.available > 0">
+                sisa {{ transactionStore.formatIDR(capacity.available) }}
+              </template>
+              <template v-else>
+                penuh
+              </template>
             </span>
           </div>
 
