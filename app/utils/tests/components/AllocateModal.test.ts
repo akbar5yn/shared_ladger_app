@@ -31,9 +31,14 @@ const netWorth = read('app/composables/useNetWorth.ts')
 const service = read('app/services/fund.service.ts')
 
 describe('Modal alokasi — menampilkan apa adanya', () => {
-  it('membaca alokasi yang sudah ada untuk dana terpilih', () => {
+  it('membaca alokasi untuk AKUN yang dipilih, bukan alokasi pertama', () => {
+    // Satu dana boleh tersebar di beberapa akun (Blu 650.000 + Cash Flow
+    // 21.000). `allocations[0]` membuat status menampilkan akun yang salah.
     expect(modal).toMatch(/existingAllocation = computed/)
-    expect(modal).toMatch(/selectedFund\.value\?\.allocations\?\.\[0\]/)
+    const block = modal.match(/const existingAllocation = computed\([\s\S]*?\n\)/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    expect(block).toMatch(/find\(\(a\) => a\.accountId === accountId\.value\)/)
+    expect(block).not.toMatch(/allocations\?\.\[0\]/)
   })
 
   it('memprefill akun DAN nominal dari alokasi yang ada', () => {
@@ -115,7 +120,8 @@ describe('Kapasitas akun terlihat sebelum menyimpan', () => {
     const block = modal.match(/const capacity = computed\([\s\S]*?\n\}\)/)?.[0] ?? ''
     expect(block, 'computed capacity tidak ditemukan').toBeTruthy()
     expect(block).toMatch(/netWorthAccounts\.value\.find/)
-    expect(block).toMatch(/allocated: found\.allocated, available: found\.available/)
+    expect(block).toMatch(/found\?\.allocated/)
+    expect(block).toMatch(/found\?\.available/)
   })
 
   it('mengembalikan nominal sendiri saat menghitung sisa', () => {
@@ -135,32 +141,77 @@ describe('Kapasitas akun terlihat sebelum menyimpan', () => {
     expect(save).toMatch(/if \(overCapacity\.value\) \{/)
   })
 
-  it('menampilkan teralokasi dan sisa di modal', () => {
+  it('menampilkan teralokasi dan sisa kapasitas akun', () => {
     expect(modal).toMatch(/teralokasi \{\{ transactionStore\.formatIDR\(capacity\.allocated\) \}\}/)
-    expect(modal).toMatch(/'sisa' : 'penuh'/)
+    // "Sisa" harus kapasitas akun, bukan batas isian dana ini — kalau memakai
+    // `availableHere`, akun penuh tampil "teralokasi 650.000 / sisa 650.000".
+    expect(modal).toMatch(/capacity\.available > 0 \? 'sisa' : 'penuh'/)
+    expect(modal).toMatch(/formatIDR\(Math\.abs\(capacity\.available\)\)/)
+  })
+
+  it('tidak pernah menampilkan NaN bila server belum mengirim kapasitas', () => {
+    // Klien dan API di-deploy terpisah. Saat klien baru bertemu API lama,
+    // `allocated`/`available` tidak ada — dan modal sempat menampilkan "NaN".
+    const block = modal.match(/const capacity = computed\([\s\S]*?\n\}\)/)?.[0] ?? ''
+    expect(block, 'computed capacity tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/typeof found\?\.allocated === 'number'/)
+    expect(block).toMatch(/typeof found\?\.available === 'number'/)
+    expect(block).toMatch(/allocatedOnAccount\(acc\.id\)/)
+  })
+
+  it('cadangan menghitung alokasi dari daftar fund, bukan menebak', () => {
+    const block = modal.match(/const allocatedOnAccount =[\s\S]*?\n\n/)?.[0] ?? ''
+    expect(block, 'helper allocatedOnAccount tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/fund\.allocations \?\? \[\]/)
+    expect(block).toMatch(/a\.accountId === accountId/)
   })
 })
 
-describe('Alokasi bisa dilepas', () => {
-  it('menyatakan bahwa nominal 0 berarti melepas', () => {
-    expect(modal).toMatch(/const isReleasing = computed/)
-    expect(modal).toMatch(/amount\.value === 0 && !!existingAllocation\.value/)
-  })
-
-  it('canSave mengizinkan 0 hanya saat ada alokasi untuk dilepas', () => {
+/**
+ * Regression test: pelepasan alokasi.
+ *
+ * Laporan (2026-12-05): alokasi Dana Darurat 650.000 di Blu BCA hilang menjadi
+ * 0 setelah modal dibuka dan kolom nominal dikosongkan.
+ *
+ * Versi pertama perbaikan mengizinkan `amount === 0` sebagai "lepas". Itu
+ * membuat kolom kosong — yang mudah terjadi saat mengedit — menjadi perintah
+ * hapus. Pelepasan sekarang aksi tersendiri dengan konfirmasi dua langkah.
+ */
+describe('Alokasi bisa dilepas, tetapi tidak karena kolom kosong', () => {
+  it('Simpan tetap menolak nominal nol', () => {
     const block = modal.match(/const canSave = computed\([\s\S]*?\n\)/)?.[0] ?? ''
     expect(block, 'computed canSave tidak ditemukan').toBeTruthy()
-    expect(block).toMatch(/isReleasing\.value \|\|/)
-    // Nominal 0 tanpa alokasi lama tetap harus ditolak.
     expect(block).toMatch(/amount\.value > 0/)
+    expect(block).not.toMatch(/isReleasing/)
   })
 
-  it('tombol berubah menjadi "Lepas alokasi"', () => {
-    expect(modal).toMatch(/:label="isReleasing \? 'Lepas alokasi' : 'Simpan alokasi'"/)
-  })
-
-  it('save menolak 0 yang bukan pelepasan', () => {
+  it('save menolak nol tanpa jalur pelepas', () => {
     const save = modal.match(/const save = async \(\) => \{[\s\S]*?\n\}/)?.[0] ?? ''
-    expect(save).toMatch(/if \(amount\.value <= 0 && !isReleasing\.value\) \{/)
+    expect(save).toMatch(/if \(amount\.value <= 0\) \{/)
+    expect(save).not.toMatch(/isReleasing/)
+  })
+
+  it('pelepasan lewat fungsi tersendiri dengan konfirmasi dua langkah', () => {
+    const block = modal.match(/const release = async \(\) => \{[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(block, 'fungsi release tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/if \(!isConfirmingRelease\.value\) \{/)
+    expect(block).toMatch(/isConfirmingRelease\.value = true/)
+    expect(block).toMatch(/allocate\(fundId\.value!, accountId\.value!, 0\)/)
+  })
+
+  it('tombol lepas hanya muncul bila ada alokasi untuk dilepas', () => {
+    expect(modal).toMatch(/const canRelease = computed/)
+    expect(modal).toMatch(/!!existingAllocation\.value && !isSaving\.value/)
+    expect(modal).toMatch(/v-if="canRelease"/)
+    expect(modal).toMatch(/Yakin lepas/)
+  })
+
+  it('nominal ikut akun saat akun diganti', () => {
+    // Berpindah akun sambil membawa nominal akun sebelumnya adalah cara paling
+    // mudah menyimpan angka yang salah.
+    const block = modal.match(/watch\(accountId, \(\) => \{[\s\S]*?\n\}\)/)?.[0] ?? ''
+    expect(block, 'watch accountId tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/a\.accountId === accountId\.value/)
+    expect(block).toMatch(/amountInput\.value = own \? formatThousands/)
   })
 })

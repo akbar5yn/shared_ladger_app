@@ -90,6 +90,9 @@ class="block text-sm font-bold truncate"
               Sudah dialokasikan {{ transactionStore.formatIDR(existingAllocation.amount) }}
               dari {{ existingAllocation.accountName }}
             </template>
+            <template v-else-if="selectedFund?.allocations?.length">
+              Dana ini sudah dialokasikan dari akun lain, belum dari akun ini
+            </template>
             <template v-else>
               Belum ada alokasi untuk dana ini
             </template>
@@ -120,12 +123,12 @@ class="block text-sm font-bold truncate"
           </button>
 
           <!--
-            Kapasitas akun, dinyatakan SEBELUM user menekan simpan.
-
-            Server menolak alokasi yang melebihi saldo akun — aritmatikanya
-            benar, tapi selama angka ini tidak terlihat penolakannya terasa
-            seperti bug ("pindah dana darurat ke Cash Flow gak bisa"). Dengan
-            "sisa" terpampang, batasnya jelas dan bisa dipahami.
+            "Sisa" adalah kapasitas yang benar-benar tersisa di akun ini untuk
+            dana LAIN — bukan batas isian dana ini. Server menolak alokasi yang
+            melebihi saldo akun, dan selama angka itu tidak terlihat penolakannya
+            terasa seperti bug ("pindah dana darurat ke Cash Flow gak bisa").
+            Menampilkan batas isian di baris ini pernah menghasilkan
+            "teralokasi 650.000 / sisa 650.000" pada akun yang sudah penuh.
           -->
           <div
             v-if="selectedAccount"
@@ -135,13 +138,28 @@ class="block text-sm font-bold truncate"
             </span>
             <span
               class="font-bold figure"
-              :class="availableHere > 0
+              :class="capacity.available > 0
                 ? (ui.isDark ? 'text-emerald-400' : 'text-emerald-600')
                 : 'text-rose-500'">
-              {{ availableHere > 0 ? 'sisa' : 'penuh' }}
-              {{ transactionStore.formatIDR(Math.abs(availableHere)) }}
+              {{ capacity.available > 0 ? 'sisa' : 'penuh' }}
+              {{ transactionStore.formatIDR(Math.abs(capacity.available)) }}
             </span>
           </div>
+
+          <!--
+            Lepas alokasi punya aksi sendiri. Dulu kolom kosong + Simpan juga
+            melepas, dan itu menghapus alokasi besar tanpa niat.
+          -->
+          <button
+            v-if="canRelease"
+            class="mt-2 text-[11px] font-bold underline underline-offset-2"
+            :class="isConfirmingRelease ? 'text-rose-500' : 'text-amber-500'"
+            :disabled="isSaving"
+            @click="release">
+            {{ isConfirmingRelease
+              ? `Yakin lepas ${transactionStore.formatIDR(existingAllocation?.amount ?? 0)} dari ${selectedAccount?.name}?`
+              : 'Lepas alokasi dari akun ini' }}
+          </button>
         </div>
 
         <!-- Nominal -->
@@ -155,11 +173,8 @@ class="block text-sm font-bold truncate"
         </UFormField>
 
         <p v-if="overCapacity" class="text-xs text-rose-500 font-bold">
-          Melebihi sisa akun ini ({{ transactionStore.formatIDR(availableHere) }}).
-          Pilih akun lain atau kurangi nominalnya.
-        </p>
-        <p v-else-if="isReleasing" class="text-xs text-amber-500 font-bold">
-          Nominal 0 akan melepas alokasi dana ini dari akun tersebut.
+          Melebihi batas akun ini: maksimal
+          {{ transactionStore.formatIDR(availableHere) }} untuk dana ini.
         </p>
 
         <p v-if="error" class="text-xs text-rose-500 font-bold">{{ error }}</p>
@@ -176,7 +191,7 @@ class="block text-sm font-bold truncate"
               color="warning"
               :loading="isSaving"
               :disabled="!canSave"
-              :label="isReleasing ? 'Lepas alokasi' : 'Simpan alokasi'"
+              label="Simpan alokasi"
               @click="save" />
           </div>
         </template>
@@ -223,14 +238,35 @@ const selectedAccount = computed(
  *
  * `netWorth.accounts` hanya memuat akun personal — akun bisnis tidak pernah
  * bisa menampung alokasi dana, jadi angka nol adalah jawaban yang benar.
+ *
+ * Bila server belum mengirim `allocated`/`available` (klien dan API di-deploy
+ * terpisah), angkanya dihitung sendiri dari daftar alokasi yang pasti ada.
+ * Tanpa cadangan ini modal menampilkan "NaN" — persis yang terjadi di staging
+ * saat klien baru bertemu API lama.
  */
+const allocatedOnAccount = (accountId: string) =>
+  funds.value.reduce((sum, fund) => {
+    const own = (fund.allocations ?? [])
+      .filter((a) => a.accountId === accountId)
+      .reduce((s, a) => s + a.amount, 0)
+    return sum + own
+  }, 0)
+
 const capacity = computed(() => {
   const acc = selectedAccount.value
   if (!acc) return { allocated: 0, available: 0 }
+
   const found = netWorthAccounts.value.find((a) => a.id === acc.id)
-  return found
-    ? { allocated: found.allocated, available: found.available }
-    : { allocated: 0, available: acc.balance ?? 0 }
+  const allocated =
+    typeof found?.allocated === 'number'
+      ? found.allocated
+      : allocatedOnAccount(acc.id)
+  const available =
+    typeof found?.available === 'number'
+      ? found.available
+      : (acc.balance ?? 0) - allocated
+
+  return { allocated, available }
 })
 
 const amount = computed(() => {
@@ -259,17 +295,26 @@ const overCapacity = computed(
   () => !!selectedAccount.value && amount.value > availableHere.value,
 )
 
-/** true bila pengguna sedang mengosongkan alokasi yang sudah ada. */
-const isReleasing = computed(
-  () => amount.value === 0 && !!existingAllocation.value,
-)
+/**
+ * Melepas alokasi hanya lewat aksi tersendiri, TIDAK lewat kolom kosong.
+ *
+ * Mengosongkan kolom lalu menyimpan pernah dianggap "lepas", dan itu berbahaya:
+ * satu klik menghapus alokasi 650.000 tanpa niat. Aksi lepas sekarang eksplisit
+ * dan bertanya dulu.
+ */
+const isConfirmingRelease = ref(false)
 
 const canSave = computed(
   () =>
     !!fundId.value &&
     !!accountId.value &&
     !isSaving.value &&
-    (isReleasing.value || (amount.value > 0 && !overCapacity.value)),
+    amount.value > 0 &&
+    !overCapacity.value,
+)
+
+const canRelease = computed(
+  () => !!existingAllocation.value && !isSaving.value,
 )
 
 const labelUi = computed(() =>
@@ -293,7 +338,9 @@ const inputUi = computed(
  * Blu, padahal datanya tidak pernah berubah.
  */
 const existingAllocation = computed(
-  () => selectedFund.value?.allocations?.[0] ?? null,
+  () =>
+    selectedFund.value?.allocations?.find((a) => a.accountId === accountId.value) ??
+    null,
 )
 
 const open = (preselectFundId?: string) => {
@@ -389,10 +436,10 @@ const save = async () => {
     error.value = `Melebihi sisa akun ${selectedAccount.value?.name ?? ''} (${transactionStore.formatIDR(availableHere.value)}).`
     return
   }
-  // Nol hanya sah sebagai PELEPASAN alokasi yang sudah ada. Tanpa ini, satu-
-  // satunya cara menghapus alokasi adalah menabrak 400 dari server — dan
-  // alokasi jadi mustahil dilepas dari UI sama sekali.
-  if (amount.value <= 0 && !isReleasing.value) {
+  // Kolom kosong / nol pada aksi Simpan adalah isian tidak sah. Melepas
+  // alokasi punya tombolnya sendiri (`release`) supaya tidak pernah terjadi
+  // karena kolom tidak sengaja dikosongkan.
+  if (amount.value <= 0) {
     error.value = 'Nominal alokasi harus lebih dari nol.'
     return
   }
@@ -413,6 +460,47 @@ const save = async () => {
   }
 }
 
+/**
+ * Lepas alokasi dana ini dari akun terpilih.
+ *
+ * Dua langkah: klik pertama meminta konfirmasi, klik kedua menjalankan. Nominal
+ * besar tidak boleh hilang karena salah klik.
+ */
+const release = async () => {
+  if (!canRelease.value) return
+  if (!isConfirmingRelease.value) {
+    isConfirmingRelease.value = true
+    return
+  }
+
+  isSaving.value = true
+  error.value = ''
+  try {
+    await allocate(fundId.value!, accountId.value!, 0)
+    await refresh()
+    notifySuccess('Alokasi dilepas', 'success')
+    close()
+  } catch (e: unknown) {
+    const err = e as { data?: { message?: string }; message?: string }
+    error.value = err?.data?.message ?? 'Gagal melepas alokasi.'
+  } finally {
+    isSaving.value = false
+    isConfirmingRelease.value = false
+  }
+}
+
+// Konfirmasi lepas tidak boleh terbawa saat akun berganti, dan nominal harus
+// ikut akun — bukan nominal akun sebelumnya. Tanpa ini, berpindah dari Blu
+// (650.000) ke akun lain membawa 650.000 sebagai isian yang siap tersimpan.
+watch(accountId, () => {
+  isConfirmingRelease.value = false
+  const own = selectedFund.value?.allocations?.find(
+    (a) => a.accountId === accountId.value,
+  )
+  amountInput.value = own ? formatThousands(String(own.amount)) : ''
+})
+
 // Dipakai halaman Perplanan lewat tombol "Atur alokasi".
 defineExpose({ open })
+
 </script>
