@@ -28,5 +28,19 @@
     "loop-me",
     "setup-pre-commit",
     "mod-builder"
-  ]
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "shell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .commandcode/hooks/deny-dangerous.js",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
 }
