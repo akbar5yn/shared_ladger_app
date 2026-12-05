@@ -40,6 +40,13 @@ export interface INetWorthAccount {
   role: TAccountRole
   ownerScope: 'personal' | 'business'
   balance: number
+  /** Sudah dialokasikan ke dana mana pun dari akun ini. */
+  allocated: number
+  /**
+   * Sisa yang masih bisa dialokasikan. Boleh negatif bila saldo turun setelah
+   * alokasi dibuat — UI harus menandainya, bukan menampilkan 0.
+   */
+  available: number
 }
 
 export interface INetWorthAllocation {

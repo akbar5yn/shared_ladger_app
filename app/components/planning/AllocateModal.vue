@@ -118,6 +118,30 @@ class="block text-sm font-bold truncate"
             </span>
             <UIcon name="i-heroicons-chevron-right" class="text-slate-400 shrink-0" />
           </button>
+
+          <!--
+            Kapasitas akun, dinyatakan SEBELUM user menekan simpan.
+
+            Server menolak alokasi yang melebihi saldo akun — aritmatikanya
+            benar, tapi selama angka ini tidak terlihat penolakannya terasa
+            seperti bug ("pindah dana darurat ke Cash Flow gak bisa"). Dengan
+            "sisa" terpampang, batasnya jelas dan bisa dipahami.
+          -->
+          <div
+            v-if="selectedAccount"
+            class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+            <span :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+              teralokasi {{ transactionStore.formatIDR(capacity.allocated) }}
+            </span>
+            <span
+              class="font-bold figure"
+              :class="availableHere > 0
+                ? (ui.isDark ? 'text-emerald-400' : 'text-emerald-600')
+                : 'text-rose-500'">
+              {{ availableHere > 0 ? 'sisa' : 'penuh' }}
+              {{ transactionStore.formatIDR(Math.abs(availableHere)) }}
+            </span>
+          </div>
         </div>
 
         <!-- Nominal -->
@@ -129,6 +153,14 @@ class="block text-sm font-bold truncate"
             class="w-full"
             :ui="{ base: inputUi }" />
         </UFormField>
+
+        <p v-if="overCapacity" class="text-xs text-rose-500 font-bold">
+          Melebihi sisa akun ini ({{ transactionStore.formatIDR(availableHere) }}).
+          Pilih akun lain atau kurangi nominalnya.
+        </p>
+        <p v-else-if="isReleasing" class="text-xs text-amber-500 font-bold">
+          Nominal 0 akan melepas alokasi dana ini dari akun tersebut.
+        </p>
 
         <p v-if="error" class="text-xs text-rose-500 font-bold">{{ error }}</p>
 
@@ -144,7 +176,7 @@ class="block text-sm font-bold truncate"
               color="warning"
               :loading="isSaving"
               :disabled="!canSave"
-              label="Simpan alokasi"
+              :label="isReleasing ? 'Lepas alokasi' : 'Simpan alokasi'"
               @click="save" />
           </div>
         </template>
@@ -166,7 +198,7 @@ import type { INetWorthFund } from '~/services/fund.service'
 const ui = useUIStore()
 const bankStore = useBankStore()
 const transactionStore = useTransactionStore()
-const { funds, allocate, refresh } = useNetWorth()
+const { funds, accounts: netWorthAccounts, allocate, refresh } = useNetWorth()
 const { openContext } = useDrawerContext()
 const { notifySuccess, notifyError } = useNotifier()
 
@@ -186,13 +218,58 @@ const selectedAccount = computed(
   () => bankStore.accounts.find((a) => a.id === accountId.value) ?? null,
 )
 
+/**
+ * Kapasitas alokasi akun terpilih.
+ *
+ * `netWorth.accounts` hanya memuat akun personal — akun bisnis tidak pernah
+ * bisa menampung alokasi dana, jadi angka nol adalah jawaban yang benar.
+ */
+const capacity = computed(() => {
+  const acc = selectedAccount.value
+  if (!acc) return { allocated: 0, available: 0 }
+  const found = netWorthAccounts.value.find((a) => a.id === acc.id)
+  return found
+    ? { allocated: found.allocated, available: found.available }
+    : { allocated: 0, available: acc.balance ?? 0 }
+})
+
 const amount = computed(() => {
   const digits = amountInput.value.replace(/\D/g, '')
   return digits ? Number(digits) : 0
 })
 
+/**
+ * Sisa kapasitas akun untuk dana ini.
+ *
+ * `account.available` sudah dikurangi alokasi dana LAIN. Nominal yang saat ini
+ * menempel pada dana ini di akun ini dikembalikan, karena mengganti angkanya
+ * tidak butuh ruang tambahan — ia hanya menulis ulang baris yang sama.
+ */
+const availableHere = computed(() => {
+  if (!selectedAccount.value) return 0
+  const own =
+    existingAllocation.value?.accountId === selectedAccount.value.id
+      ? existingAllocation.value.amount
+      : 0
+  return capacity.value.available + own
+})
+
+/** true bila nominal melebihi kapasitas akun — ditolak sebelum dikirim. */
+const overCapacity = computed(
+  () => !!selectedAccount.value && amount.value > availableHere.value,
+)
+
+/** true bila pengguna sedang mengosongkan alokasi yang sudah ada. */
+const isReleasing = computed(
+  () => amount.value === 0 && !!existingAllocation.value,
+)
+
 const canSave = computed(
-  () => !!fundId.value && !!accountId.value && amount.value > 0 && !isSaving.value,
+  () =>
+    !!fundId.value &&
+    !!accountId.value &&
+    !isSaving.value &&
+    (isReleasing.value || (amount.value > 0 && !overCapacity.value)),
 )
 
 const labelUi = computed(() =>
@@ -308,7 +385,14 @@ const save = async () => {
     error.value = 'Pilih dana dan akun terlebih dahulu.'
     return
   }
-  if (amount.value <= 0) {
+  if (overCapacity.value) {
+    error.value = `Melebihi sisa akun ${selectedAccount.value?.name ?? ''} (${transactionStore.formatIDR(availableHere.value)}).`
+    return
+  }
+  // Nol hanya sah sebagai PELEPASAN alokasi yang sudah ada. Tanpa ini, satu-
+  // satunya cara menghapus alokasi adalah menabrak 400 dari server — dan
+  // alokasi jadi mustahil dilepas dari UI sama sekali.
+  if (amount.value <= 0 && !isReleasing.value) {
     error.value = 'Nominal alokasi harus lebih dari nol.'
     return
   }

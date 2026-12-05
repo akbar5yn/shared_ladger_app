@@ -36,6 +36,14 @@ export const useNetWorth = () => {
    */
   const funds = computed<INetWorthFund[]>(() => summary.value?.funds ?? [])
 
+  /**
+   * Akun personal beserta kapasitas alokasinya (`allocated` / `available`).
+   *
+   * Dipakai UI untuk menampilkan sisa yang bisa dialokasikan SEBELUM menyimpan,
+   * sehingga penolakan "melebihi saldo akun" tidak lagi datang tiba-tiba.
+   */
+  const accounts = computed(() => summary.value?.accounts ?? [])
+
   const emergencyFund = computed(() => summary.value?.emergencyFund ?? 0)
   const sinkingFund = computed(() => summary.value?.sinkingFund ?? 0)
   const unallocated = computed(() => summary.value?.unallocated ?? 0)
@@ -53,6 +61,7 @@ export const useNetWorth = () => {
     isLoading,
     error,
     funds,
+    accounts,
     emergencyFund,
     sinkingFund,
     unallocated,
