@@ -70,10 +70,19 @@ const { pick, payload } = useDrawerContext()
 const accounts = computed(() => bankStore.accounts ?? [])
 const activeId = computed(() => bankStore.activeAccountId)
 
-// Akun dipilih untuk dua keperluan: mengubah akun aktif (dari tombol Ganti),
-// atau mengembalikan id ke pemanggil (mis. membetulkan akun notifikasi).
+// Akun dipilih untuk beberapa keperluan:
+//  - mengubah akun aktif (dari tombol Ganti) — HANYA ini yang boleh mengganti,
+//  - mengembalikan id ke pemanggil (mis. membetulkan akun notifikasi, atau
+//    memilih tujuan pemetaan dari halaman Pengaturan).
+//
+// `settings-mapping` dikecualikan secara eksplisit: memilih akun sebagai TUJUAN
+// notifikasi bukan permintaan untuk mengganti akun aktif, dan sebelumnya efek
+// samping itu ikut terjadi.
 const choose = (id: string) => {
-  if (payload.value.pickerFor === 'set-active' || !payload.value.pickerFor) {
+  const forActive =
+    payload.value.pickerFor === 'set-active' || !payload.value.pickerFor
+
+  if (forActive) {
     bankStore.setActiveById(id)
   }
   pick(id)

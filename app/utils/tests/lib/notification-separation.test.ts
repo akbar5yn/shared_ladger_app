@@ -112,16 +112,24 @@ describe('Dua sumber data terpisah', () => {
     expect(sources).toMatch(/installed\.value\.map/)
   })
 
-  it('catalogApps membaca dari katalog statis', () => {
+  it('catalogApps hanya berisi sumber yang sudah tersambung', () => {
+    // Berubah dari katalog statis: halaman Pengaturan hanya menampilkan sumber
+    // yang punya akun. Aplikasi yang akunnya dihapus tidak boleh muncul lagi
+    // sebagai "Belum tersambung".
     expect(sources).toMatch(/const catalogApps =/)
-    expect(sources).toMatch(/ALLOWED_PACKAGES\.map/)
+    const block = sources.match(/const catalogApps = \(\)[\s\S]*?\n {2}\}/)?.[0] ?? ''
+    expect(block).toMatch(/mappings\.value\.map/)
+    expect(block).not.toMatch(/ALLOWED_PACKAGES/)
   })
 
   it('installedApps tidak memakai katalog', () => {
-    // Ambil isi fungsi installedApps saja.
-    const body = sources.slice(sources.indexOf('const installedApps'))
-    const end = body.indexOf('const catalogApps')
-    const installedBody = body.slice(0, end)
+    // Ambil isi fungsi installedApps saja, tanpa komentar sesudahnya.
+    const start = sources.indexOf('const installedApps')
+    const end = sources.indexOf('const catalogApps')
+    const installedBody = sources
+      .slice(start, end)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
 
     expect(installedBody).not.toMatch(/ALLOWED_PACKAGES/)
   })

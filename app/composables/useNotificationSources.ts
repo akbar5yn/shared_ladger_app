@@ -164,27 +164,32 @@ export const useNotificationSources = () => {
     )
 
   /**
-   * Semua aplikasi yang DIDUKUNG, dari katalog.
+   * Aplikasi yang SUDAH tersambung ke sebuah akun.
    *
-   * Dipakai halaman Pengaturan: di sana yang relevan adalah aplikasi mana yang
-   * tersambung ke notifikasi, bukan mana yang terpasang di HP ini. Notifikasi
-   * bisa datang dari perangkat lain, jadi katalognya tetap lengkap.
+   * Halaman Pengaturan memakai ini: yang relevan di sana adalah sumber mana
+   * yang aktif mengirim notifikasi, bukan seluruh katalog.
+   *
+   * Sebelumnya fungsi ini memetakan seluruh katalog package tanpa menyaring,
+   * jadi aplikasi yang akunnya sudah dihapus (mis. Telegram) tetap tampil
+   * sebagai "Belum tersambung" — seolah masih ada yang bisa disambungkan
+   * padahal akunnya sudah tidak ada.
    */
   const catalogApps = (): IBankAppOption[] => {
-    return ALLOWED_PACKAGES.map((pkg) => {
-      const mapping = mappings.value.find((m) => m.sourcePkg === pkg)
-      const device = installed.value.find((a) => a.packageName === pkg)
+    return mappings.value.map((mapping) => {
+      const device = installed.value.find(
+        (a) => a.packageName === mapping.sourcePkg,
+      )
 
       return {
-        packageName: pkg,
-        label: device?.label ?? sourceLabel(pkg),
+        packageName: mapping.sourcePkg,
+        label: device?.label ?? sourceLabel(mapping.sourcePkg),
         installed: !!device,
-        mappedTo: mapping?.account?.name ?? null,
+        mappedTo: mapping.account?.name ?? null,
         conflict: false,
-        bank: sourceBank(pkg) ?? '',
-        hasAccount: !!mapping,
-        accountName: mapping?.account?.name ?? null,
-        connectedTo: mapping?.account?.name ?? null,
+        bank: sourceBank(mapping.sourcePkg) ?? '',
+        hasAccount: true,
+        accountName: mapping.account?.name ?? null,
+        connectedTo: mapping.account?.name ?? null,
       }
     })
   }

@@ -1,6 +1,21 @@
 import { useDrawerUI } from './useDrawerUI'
 
 /**
+ * Callback hasil pilihan, disimpan di scope MODUL — bukan `useState`.
+ *
+ * `useState` di Nuxt adalah state SSR yang ikut di-hydrate ke klien, dan
+ * isinya harus bisa diserialisasi. Fungsi tidak bisa: menyimpan `onPick` di
+ * sana membuatnya hilang di antara "user memilih akun" dan "handler dipanggil",
+ * sehingga memilih akun untuk menyambungkan notifikasi (mis. Telegram) tidak
+ * melakukan apa pun — sementara alur lain yang kebetulan masih di halaman yang
+ * sama tampak normal.
+ *
+ * Scope modul sudah cukup karena drawer hanya satu per aplikasi, dan drawer
+ * bukan bagian dari pohon SSR yang perlu dipulihkan.
+ */
+let onPickCallback: ((value: string) => void) | null = null
+
+/**
  * Konteks isi drawer (dokumen §4 "Recommended drawer use cases").
  *
  * Drawer bukan lagi wadah navigasi; isinya ditentukan oleh KONTEKS yang
@@ -44,12 +59,6 @@ export const useDrawerContext = () => {
 
   const context = useState<DrawerContext>('drawer_context', () => 'quick-actions')
   const payload = useState<DrawerPayload>('drawer_context_payload', () => ({}))
-  // Hasil pilihan dikirim balik lewat event sederhana; pemanggil mendaftarkan
-  // handler sebelum membuka konteks.
-  const onPick = useState<((value: string) => void) | null>(
-    'drawer_context_onPick',
-    () => null,
-  )
   /**
    * Konteks yang harus dibuka kembali setelah memilih.
    *
@@ -87,7 +96,7 @@ export const useDrawerContext = () => {
   ) => {
     context.value = next
     payload.value = options.payload ?? {}
-    onPick.value = options.onPick ?? null
+    onPickCallback = options.onPick ?? null
     aboveModal.value = options.aboveModal === true
     returnTo.value = options.returnTo
       ? {
@@ -115,10 +124,10 @@ export const useDrawerContext = () => {
   // Pilih nilai dari selector. Kalau pemanggil meminta kembali ke konteks
   // sebelumnya, drawer TIDAK ditutup — konteksnya dipulihkan.
   const pick = (value: string) => {
-    const handler = onPick.value
+    const handler = onPickCallback
     const back = returnTo.value
 
-    onPick.value = null
+    onPickCallback = null
     returnTo.value = null
 
     // Handler dulu, agar draft pemanggil sudah diperbarui saat dirender ulang.
@@ -141,7 +150,7 @@ export const useDrawerContext = () => {
   const reset = () => {
     context.value = 'quick-actions'
     payload.value = {}
-    onPick.value = null
+    onPickCallback = null
     returnTo.value = null
     // Drawer kembali ke lapisan biasa (di bawah modal). Kalau ini tertinggal
     // true, drawer akan terus menutupi modal mana pun yang terbuka.
