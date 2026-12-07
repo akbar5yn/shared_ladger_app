@@ -6,6 +6,19 @@ import {
   parseAmount,
 } from '~/utils/amount'
 
+/**
+ * Kontrak: input uang adalah STRING, dan "kosong" harus bisa dibedakan dari
+ * "nol".
+ *
+ * `parseAmount('')` yang mengembalikan `0` membuat pengguna tidak bisa
+ * menurunkan saldo akun menjadi nol — kolom kosong dan kolom berisi "0"
+ * menghasilkan angka yang sama (BUG-HISTORY #19). Karena itu setiap fungsi di
+ * sini menerima string dan mengembalikan string, bukan number.
+ *
+ * Jangan diubah menjadi `number` demi kenyamanan: pemanggil yang butuh angka
+ * memakai `Number(...)` setelah memastikan isinya tidak kosong.
+ */
+
 describe('digitsOnly', () => {
   it('keeps digits and drops separators', () => {
     expect(digitsOnly('1.000.000')).toBe('1000000')

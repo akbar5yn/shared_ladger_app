@@ -22,8 +22,33 @@ that has already happened with the guard that prevents it. Any behaviour change
 must add a row there plus its guard (a test, or documented manual steps) in the
 same commit.
 
+Before changing or deleting a test, read **`TEST-CONTRACTS.md`** — one row per
+test file with the invariant it guards and *why the code looks the way it does*.
+A line that looks wrong is usually a fix for a real bug; that column says which.
+
 Read the file you are about to edit in full, and the test that covers it, before
 proposing a change.
+
+## Mandatory before finishing (not optional)
+
+```
+bun run verify
+```
+
+Runs `check:contracts` → `test` → `vue-tsc`. It fails if a test file has no
+contract row, no header explaining what it guards, or if the contracts file
+points at a file that no longer exists. Skipping it is how a previous change
+shipped a regression that looked correct in isolation.
+
+Native/Android changes additionally require:
+
+```
+cd android && ./gradlew assembleStagingDebug
+```
+
+Typing valid Kotlin proves the code compiles, not that Android behaves as
+expected. Say plainly in the commit what could **not** be verified without a
+device.
 
 ## Rules
 

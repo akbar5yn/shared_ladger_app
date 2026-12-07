@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { formatDate, formatTime } from '~/utils/format-helper'
 
+/**
+ * Kontrak: tanggal dan jam diformat dengan locale `id-ID` yang TETAP, dan
+ * masing-masing hanya memuat bagiannya sendiri.
+ *
+ * Locale dipatok supaya hasilnya sama di semua perangkat — memakai locale
+ * perangkat berarti format tanggal berbeda antara HP pengguna dan tangkapan
+ * layar di dokumentasi. `formatDate` tidak boleh menyertakan jam, karena
+ * dipakai pada label periode yang hanya butuh tanggal.
+ */
+
 describe('formatDate', () => {
   it('formats an ISO string as an id-ID date', () => {
     expect(formatDate('2026-01-15T00:00:00Z')).toMatch(/^\d{1,2}\/\d{1,2}\/2026$/)

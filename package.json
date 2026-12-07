@@ -20,6 +20,8 @@
     "android:prod:fast": "bun scripts/android-install.mjs prod --fast",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:contracts": "node scripts/check-test-contracts.mjs",
+    "verify": "bun run check:contracts && bun run test && bunx vue-tsc --noEmit -p .nuxt/tsconfig.json",
     "postinstall": "nuxt prepare",
     "prepare": "husky"
   },

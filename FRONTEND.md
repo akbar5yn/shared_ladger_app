@@ -117,6 +117,11 @@ page gutter 16, gap between sections 16, gap inside a group 4–12.
 - **Location:** `app/utils/tests/{components,lib}/`. Never next to the
   component, never inside `app/components/`.
 - **Naming:** `<Subject>.test.ts`, matching the file under test.
+- **Every test file is registered in `TEST-CONTRACTS.md`** with the invariant it
+  guards and why the code looks the way it does. `bun run check:contracts`
+  fails if a file is missing its row or its header comment. Written-down
+  contracts are not bureaucracy: a test nobody can interpret is a test nobody
+  reads before breaking it.
 - **Root path:** use `process.cwd()`, not `../../../` chains. Moving a test
   must not silently make it read the wrong folder (that is exactly what
   happened once).
@@ -139,6 +144,19 @@ bottom of the file.
 
 Static tests are slow to read. Keep the assertion on the *contract* (the thing
 that breaks), not on formatting.
+
+### Tests cannot prove native behaviour
+
+A source-reading test can prove "the code no longer calls `startForeground`".
+It cannot prove "the listener stays connected after Clear All". When a change
+touches Android background behaviour, **say in the commit exactly what remains
+unverified**, and do not describe it as working.
+
+Removing a platform guard because it "looks wrong" is how a working background
+service became a broken one: `startForeground` was correctly removed from the
+listener, but nothing replaced the resulting loss of process priority, and no
+test could catch that. Before removing a platform mechanism, write down what it
+was providing — then decide whether something else must take over.
 
 ## 6. Data and API
 

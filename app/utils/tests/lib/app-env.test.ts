@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { resolveAppEnv } from '~/utils/app-env'
 
+/**
+ * Kontrak: `NUXT_PUBLIC_APP_ENV` adalah SATU-SATUNYA sumber kebenaran untuk
+ * menentukan build production.
+ *
+ * `import.meta.env` dan `NODE_ENV` bisa berbeda antara SSR dan klien, serta
+ * berbeda antara `nuxt dev` dan build statis. Menurunkannya ulang di tempat
+ * lain berarti dua bagian aplikasi bisa tidak setuju apakah debug aktif —
+ * `/debug-log` hidup di satu sisi dan mati di sisi lain.
+ *
+ * Jangan diubah menjadi pemeriksaan `NODE_ENV`: nilai itu tidak ikut ke bundle
+ * Capacitor.
+ */
+
 describe('resolveAppEnv', () => {
   it('uses the injected build env', () => {
     expect(resolveAppEnv('production', false)).toBe('production')
