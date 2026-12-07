@@ -64,6 +64,12 @@ export const useBankObserver = () => {
 
     if (retryCount === 0) isLoadingGudang.value = true
     try {
+      // Jalur utama pengiriman ada di native: listener mengirim sendiri, jadi
+      // notifikasi masuk walau aplikasi tertutup. Ini jaring pengaman untuk
+      // sisa antrean (mis. tersimpan sebelum login, ketika token belum ada).
+      const flushed = await NotificationStorage.flushPendingNotifications()
+      appLog(`[GUDANG] sisa setelah native: ${flushed?.remaining ?? '?'}`)
+
       const result = await NotificationStorage.getPendingNotifications()
       // Jumlah saja, bukan isi: payload memuat judul/teks notifikasi mentah
       // yang bisa berisi OTP (dokumen §10).

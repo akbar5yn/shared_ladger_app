@@ -27,58 +27,46 @@ class NotificationStoragePlugin : Plugin() {
      * di-background) — notifikasi tidak pernah muncul di Ledger dan tidak ada
      * yang mengulang. Sekarang penghapusan dilakukan per item lewat
      * `removePendingNotification` SETELAH server mengonfirmasi.
+     *
+     * Native juga mengirim sendiri lewat [NotificationUploader], jadi method ini
+     * adalah jaring pengaman untuk sisa antrean — bukan satu-satunya jalan.
      */
     @PluginMethod
     fun getPendingNotifications(call: PluginCall) {
-        val prefs = NotificationPrefs.open(context)
-        val data = prefs.getString("pending_list", "[]") ?: "[]"
-
-        val count = try {
-            JSONArray(data).length()
-        } catch (e: Exception) {
-            0
-        }
+        val items = PendingQueue.read(context)
+        val array = JSONArray()
+        items.forEach { array.put(it) }
 
         call.resolve(JSObject().apply {
-            put("data", data)
-            put("count", count)
+            put("data", array.toString())
+            put("count", items.size)
         })
     }
 
     @PluginMethod
     fun removePendingNotification(call: PluginCall) {
         val id = call.getString("id")
-        val prefs = NotificationPrefs.open(context)
 
         if (id.isNullOrEmpty()) {
             call.reject("ID is required")
             return
         }
 
-        val existingData = prefs.getString("pending_list", "[]") ?: "[]"
-
-        // Antrean bisa rusak karena penulisan sebelumnya terputus; jangan
-        // sampai satu baris cacat membuat SELURUH antrean gagal dihapus.
-        val jsonArray = try {
-            JSONArray(existingData)
-        } catch (e: Exception) {
-            JSONArray()
-        }
-
-        val newArray = JSONArray()
-
-        for (i in 0 until jsonArray.length()) {
-            val item = jsonArray.optJSONObject(i) ?: continue
-            if (item.optString("id") != id) {
-                newArray.put(item)
-            }
-        }
-
-        prefs.edit()
-            .putString("pending_list", newArray.toString())
-            .apply()
-
+        PendingQueue.remove(context, id)
         call.resolve()
+    }
+
+    /**
+     * Kirim sisa antrean dari sisi native.
+     *
+     * Dipakai JS saat aplikasi dibuka, sebagai jaring pengaman kalau
+     * pengiriman otomatis di listener gagal (mis. token baru masuk setelah
+     * notifikasi tersimpan).
+     */
+    @PluginMethod
+    fun flushPendingNotifications(call: PluginCall) {
+        NotificationUploader.uploadQueue(context)
+        call.resolve(JSObject().apply { put("remaining", PendingQueue.count(context)) })
     }
 }
 

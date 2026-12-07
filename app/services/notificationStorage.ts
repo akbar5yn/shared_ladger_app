@@ -9,6 +9,15 @@ export interface NotificationStoragePlugin {
      */
     getPendingNotifications(): Promise<{ data?: string; count?: number }>
     removePendingNotification(options: { id: string }): Promise<void>
+    /**
+     * Minta native mengirim sisa antrean.
+     *
+     * Jalur utama pengiriman sekarang ada di native (jalan walau aplikasi
+     * tertutup). Ini jaring pengaman untuk kasus yang tidak bisa ditangani
+     * di sana — misalnya notifikasi tersimpan sebelum user login, sehingga
+     * belum ada token saat listener mencoba mengirim.
+     */
+    flushPendingNotifications(): Promise<{ remaining?: number }>
 }
 
 /**

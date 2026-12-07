@@ -35,12 +35,6 @@ class AppNotificationListener : NotificationListenerService() {
 
     private fun processAndBroadcast(sbn: StatusBarNotification) {
         val postTime = sbn.postTime
-        val existingData = prefs.getString("pending_list", "[]") ?: "[]"
-        
-        if (existingData.contains(postTime.toString())) {
-            Log.d(tag, "⏭️ Notif lama diabaikan (Sudah pernah dicatat): $postTime")
-            return 
-        }
 
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence("android.title")?.toString() ?: "No Title"
@@ -52,7 +46,7 @@ class AppNotificationListener : NotificationListenerService() {
         lastPostTime = postTime
 
         saveToGudang(title, text, pkg, postTime)
-        
+
         incrementDailyCount()
         showForegroundNotification()
 
@@ -66,6 +60,23 @@ class AppNotificationListener : NotificationListenerService() {
             sendBroadcast(intent)
         }
         Log.i(tag, "✅ Berhasil Proses: $pkg")
+
+        // Kirim ke server SEKARANG, dari native.
+        //
+        // Dulu pengiriman hanya dilakukan WebView, sehingga notifikasi baru
+        // sampai ke Ledger saat aplikasi dibuka — dan kalau antrean sempat
+        // dikosongkan, isinya hilang. Sekarang native mengirim sendiri, jadi
+        // Ledger menerima notifikasi walau aplikasi tertutup.
+        //
+        // Dijalankan di thread background: NetworkOnMainThreadException kalau
+        // tidak, dan listener tidak boleh tertahan menunggu jaringan.
+        Thread {
+            try {
+                NotificationUploader.uploadQueue(this)
+            } catch (e: Exception) {
+                Log.w(tag, "Gagal kirim ke server: ${e.javaClass.simpleName}")
+            }
+        }.start()
     }
 
     private fun getDailyCount(): Int {
@@ -136,44 +147,28 @@ class AppNotificationListener : NotificationListenerService() {
         }
     }
 
+    /**
+     * Simpan satu notifikasi ke antrean lokal.
+     *
+     * Antrean TIDAK lagi dihapus saat dibaca (BUG-HISTORY #52), jadi isinya
+     * bisa menumpuk kalau aplikasi lama tidak dibuka. Batas dan pembuangan yang
+     * tertua ditangani [PendingQueue].
+     */
     private fun saveToGudang(title: String, text: String, pkg: String, postTime: Long) {
-        val existingData = prefs.getString("pending_list", "[]") ?: "[]"
-        if (existingData.contains(postTime.toString())) return
-
-        val cleanTitle = title.replace("\"", "\\\"")
-        val cleanText = text.replace("\"", "\\\"")
-        val notifId = "$pkg-$postTime"
-        // Kunci HARUS sama dengan yang dibaca klien (BANK_NOTIFICATION_KEYS di
-        // useBankObserver: timestamp/time/postTime). Sebelumnya di sini ditulis
-        // "time" sementara klien hanya membaca "timestamp", sehingga jam
-        // kejadian hilang dan transaksi tercatat pada jam notifikasi diunggah.
-        val newData = """
-            {
-                "id":"$notifId",
-                "title":"$cleanTitle",
-                "text":"$cleanText",
-                "pkg":"$pkg",
-                "timestamp":$postTime,
-                "time":$postTime
-            }
-        """.trimIndent()
-
-        // Antrean tidak lagi dikosongkan saat dibaca (lihat
-        // NotificationStoragePlugin), jadi isinya bisa menumpuk kalau app lama
-        // tidak dibuka. Buang yang TERTUA lebih dulu: notifikasi terbaru yang
-        // paling mungkin masih relevan.
-        val kept = try {
-            val array = org.json.JSONArray(existingData)
-            while (array.length() >= NotificationPrefs.MAX_PENDING) {
-                array.remove(0)
-            }
-            array
-        } catch (e: Exception) {
-            org.json.JSONArray()
+        val item = org.json.JSONObject().apply {
+            put("id", "$pkg-$postTime")
+            put("title", title)
+            put("text", text)
+            put("pkg", pkg)
+            // Kunci HARUS sama dengan yang dibaca klien (BANK_NOTIFICATION_KEYS
+            // di useBankObserver: timestamp/time/postTime). Sebelumnya di sini
+            // ditulis "time" sementara klien hanya membaca "timestamp", sehingga
+            // jam kejadian hilang dan transaksi tercatat pada jam unggah.
+            put("timestamp", postTime)
+            put("time", postTime)
         }
 
-        kept.put(org.json.JSONObject(newData))
-        prefs.edit().putString("pending_list", kept.toString()).apply()
+        PendingQueue.add(this, item)
     }
 
     /**

@@ -38,7 +38,14 @@ const listener = stripComments(
 const bootReceiver = stripComments(
   read('android/app/src/main/java/com/example/app/BootReceiver.kt'),
 )
+const queue = stripComments(
+  read('android/app/src/main/java/com/example/app/PendingQueue.kt'),
+)
+const uploader = stripComments(
+  read('android/app/src/main/java/com/example/app/NotificationUploader.kt'),
+)
 const observer = stripComments(read('app/composables/useBankObserver.ts'))
+const apiBase = stripComments(read('app/composables/useApiBase.ts'))
 
 describe('Antrean lokal tidak hilang sebelum terkirim', () => {
   it('getPendingNotifications tidak menghapus antrean', () => {
@@ -50,16 +57,21 @@ describe('Antrean lokal tidak hilang sebelum terkirim', () => {
     expect(block).not.toMatch(/remove\(/)
   })
 
-  it('penghapusan hanya lewat removePendingNotification per id', () => {
-    expect(mainActivity).toMatch(/fun removePendingNotification/)
-    expect(mainActivity).toMatch(/optString\("id"\) != id/)
+  it('penghapusan hanya lewat PendingQueue.remove per id', () => {
+    expect(mainActivity).toMatch(/PendingQueue\.remove\(context, id\)/)
+    expect(queue).toMatch(/it\.optString\("id"\) != id/)
   })
 
   it('antrean rusak tidak memblokir seluruh antrean', () => {
     // Satu baris cacat tidak boleh membuat semua notifikasi hilang.
-    const block =
-      mainActivity.match(/fun removePendingNotification[\s\S]*?\n {4}\}/)?.[0] ?? ''
-    expect(block).toMatch(/try \{/)
+    expect(queue).toMatch(/catch \(e: Exception\)/)
+    expect(queue).toMatch(/return emptyList\(\)/)
+  })
+
+  it('antrean punya batas, dan membuang yang tertua', () => {
+    // Sekarang tidak dikosongkan saat dibaca, jadi bisa menumpuk.
+    expect(queue).toMatch(/NotificationPrefs\.MAX_PENDING/)
+    expect(queue).toMatch(/items\.removeAt\(0\)/)
   })
 
   it('JS menghapus item hanya setelah server mengonfirmasi', () => {
@@ -75,12 +87,6 @@ describe('Antrean lokal tidak hilang sebelum terkirim', () => {
       observer.match(/const checkPendingData[\s\S]*?\n {2}\}/)?.[0] ?? ''
     expect(block).toMatch(/try \{\s*const parsed = JSON\.parse/)
     expect(block).toMatch(/Array\.isArray\(parsed\)/)
-  })
-
-  it('antrean punya batas, dan membuang yang tertua', () => {
-    // Sekarang tidak dikosongkan saat dibaca, jadi bisa menumpuk.
-    expect(listener).toMatch(/NotificationPrefs\.MAX_PENDING/)
-    expect(listener).toMatch(/array\.remove\(0\)/)
   })
 })
 
@@ -118,5 +124,79 @@ describe('Broadcast restart benar-benar ditangani', () => {
   it('manifest mendaftarkan MY_PACKAGE_REPLACED', () => {
     const manifest = read('android/app/src/main/AndroidManifest.xml')
     expect(manifest).toMatch(/MY_PACKAGE_REPLACED/)
+  })
+})
+
+/**
+ * Pengiriman dari native, supaya notifikasi masuk walau aplikasi tertutup.
+ *
+ * Sebelumnya hanya WebView yang mengirim, jadi notifikasi baru sampai ke
+ * Ledger saat aplikasi dibuka — dan listener sudah menangkapnya berjam-jam
+ * sebelumnya.
+ */
+describe('Native mengirim sendiri, tanpa WebView', () => {
+  it('listener memanggil uploader setelah menyimpan', () => {
+    const block =
+      listener.match(/private fun processAndBroadcast[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'processAndBroadcast tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/NotificationUploader\.uploadQueue\(this\)/)
+  })
+
+  it('pengiriman tidak di main thread', () => {
+    // HttpURLConnection di main thread = NetworkOnMainThreadException.
+    const block =
+      listener.match(/private fun processAndBroadcast[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block).toMatch(/Thread \{/)
+  })
+
+  it('hanya item yang terkirim dihapus dari antrean', () => {
+    const block =
+      uploader.match(/fun uploadQueue[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'uploadQueue tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/is Result\.Delivered -> \{[\s\S]*?PendingQueue\.remove/)
+  })
+
+  it('kegagalan menahan item, bukan menghapusnya', () => {
+    const block =
+      uploader.match(/fun uploadQueue[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block).toMatch(/is Result\.RetryLater ->/)
+    expect(block).toMatch(/return/)
+  })
+
+  it('409 dianggap sudah terkirim (idempoten)', () => {
+    // Server mengembalikan item yang sudah ada; aman dihapus dari antrean.
+    expect(uploader).toMatch(/409 -> Result\.Delivered/)
+  })
+
+  it('token dibaca dari Preferences, bukan dari WebView', () => {
+    expect(uploader).toMatch(/CapacitorStorage\.auth_token/)
+    expect(uploader).toMatch(/getSharedPreferences\(PREFS_FILE/)
+  })
+
+  it('apiBase dibaca dari storage, bukan konstanta', () => {
+    expect(uploader).toMatch(/CapacitorStorage\.api_base/)
+  })
+
+  it('tanpa token, item ditahan bukan dibuang', () => {
+    expect(uploader).toMatch(/token belum ada/)
+  })
+})
+
+/**
+ * apiBase harus PERSISTEN.
+ *
+ * Sebelumnya hanya disimpan di variabel modul JavaScript. Native tidak bisa
+ * membacanya, jadi tanpa ini pengiriman native tidak akan pernah tahu alamat
+ * server dan diam-diam jatuh ke jalur lama.
+ */
+describe('apiBase tersedia untuk native', () => {
+  it('setApiBase menulis ke Preferences', () => {
+    expect(apiBase).toMatch(/Preferences\.set/)
+    expect(apiBase).toMatch(/API_BASE_KEY/)
+  })
+
+  it('kunci sama dengan yang dibaca NotificationUploader.kt', () => {
+    expect(apiBase).toMatch(/API_BASE_KEY = 'api_base'/)
+    expect(uploader).toMatch(/CapacitorStorage\.api_base/)
   })
 })
