@@ -78,3 +78,23 @@ export const sourceBank = (pkg: string): string | null => {
   )
   return found?.bank ?? null
 }
+
+/**
+ * Label untuk sebuah sumber, yang boleh berupa PACKAGE **atau** NAMA BANK.
+ *
+ * Kenapa perlu: server menyimpan kunci pemetaan dalam bentuk kanonik. Untuk
+ * bank biasa kanoniknya package (`com.bca`), tetapi untuk sumber uji
+ * kanoniknya nama bank (`telegram`) — lihat `canonicalSource` di backend.
+ *
+ * `sourceLabel` hanya mengenal package, sehingga pemetaan `telegram` jatuh ke
+ * fallback dan tampil sebagai "telegram" huruf kecil — sementara aplikasi yang
+ * sama di perangkat tampil "Telegram (uji)". Dua baris untuk satu aplikasi.
+ */
+export const labelForSource = (pkgOrBank: string): string => {
+  const value = normalize(pkgOrBank)
+
+  const byBank = ALLOWED_SOURCES.find((s) => normalize(s.bank) === value)
+  if (byBank) return byBank.label
+
+  return sourceLabel(value)
+}

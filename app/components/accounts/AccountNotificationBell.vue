@@ -133,6 +133,11 @@ class="text-[11px] leading-relaxed rounded-xl p-3"
 import { useUIStore } from '~/stores/ui'
 import { useNotificationSources } from '~/composables/useNotificationSources'
 import { useNotifier } from '~/composables/useNotifier'
+import {
+  labelForSource,
+  sourceBank,
+  ALLOWED_SOURCES,
+} from '../../../constant/package.helper'
 
 const props = defineProps<{
   accountId: string
@@ -152,9 +157,17 @@ const saving = ref<string | null>(null)
 /**
  * Aplikasi yang bisa dipilih untuk akun ini.
  *
- * Gabungan aplikasi terpasang dan katalog server — sama seperti daftar "belum
- * tersambung" di Pengaturan — ditambah yang SUDAH menunjuk akun ini, supaya
- * tombol Matikan selalu tersedia di tempat yang sama.
+ * Gabungan aplikasi terpasang dan pemetaan yang sudah ada.
+ *
+ * Identitas sebuah sumber adalah PACKAGE-nya. Server tidak lagi menerjemahkan
+ * package ke nama bank — penerjemahan itu dulu membuat satu aplikasi punya dua
+ * identitas (`org.telegram.messenger` dari perangkat vs `telegram` di
+ * pemetaan), lalu tampil sebagai dua baris.
+ *
+ * Kekecualian yang tetap harus ditangani: baris LAMA di server bisa tersimpan
+ * sebagai nama bank. Saat dibaca, nama itu diterjemahkan ke package-nya
+ * sehingga hanya muncul satu baris. Data lama tidak hilang, dan tidak ada
+ * penerjemahan saat MENULIS.
  */
 const options = computed(() => {
   const here = new Set(
@@ -167,24 +180,64 @@ const options = computed(() => {
     mappings.value.map((m) => [m.sourcePkg, m.account?.name ?? 'akun lain']),
   )
 
-  const seen = new Set<string>()
-  const list: {
-    packageName: string
-    label: string
-    on: boolean
-    hint: string
-    conflictWith: string | null
-  }[] = []
+  /**
+   * Package yang mewakili sebuah kunci pemetaan.
+   *
+   * Kunci baru = package. Kunci lama bisa nama bank (`telegram`), dan itu
+   * diterjemahkan di sini — hanya untuk tampilan, bukan untuk penulisan.
+   */
+  const packagesOf = (key: string): string[] => {
+    const value = key.toLowerCase()
+
+    // Sudah berupa package.
+    if (value.includes('.')) return [value]
+
+    // Nama bank lama: pakai package yang dikenal untuk bank itu.
+    const known = ALLOWED_SOURCES.filter(
+      (s) => s.bank.toLowerCase() === value,
+    ).map((s) => s.pkg)
+
+    return known.length ? known : [value]
+  }
+
+  const grouped = new Map<
+    string,
+    {
+      packageName: string
+      label: string
+      on: boolean
+      hint: string
+      conflictWith: string | null
+    }
+  >()
+
+  /** Pakai package asli; nomor "nyala" dicocokkan lewat package juga. */
+  const isOn = (pkg: string) =>
+    here.has(pkg) ||
+    // Baris lama yang tersimpan sebagai nama bank untuk package ini.
+    (sourceBank(pkg) !== null && here.has(sourceBank(pkg) as string))
 
   const add = (pkg: string, label: string, installedHere: boolean) => {
-    if (!pkg || seen.has(pkg)) return
-    seen.add(pkg)
+    if (!pkg) return
 
-    const on = here.has(pkg)
-    const owner = ownerOf.get(pkg) ?? null
+    const key = pkg.toLowerCase()
+    const existing = grouped.get(key)
+    const on = isOn(key)
+    const owner =
+      ownerOf.get(key) ??
+      (sourceBank(key) ? ownerOf.get(sourceBank(key) as string) ?? null : null)
 
-    list.push({
-      packageName: pkg,
+    // Kalau sudah ada, cuma lengkapi: label perangkat lebih dipercaya, dan
+    // status "nyala" menang.
+    if (existing) {
+      if (installedHere && existing.label === key) existing.label = label
+      if (on) existing.on = true
+      existing.conflictWith = existing.on ? null : owner
+      return
+    }
+
+    grouped.set(key, {
+      packageName: key,
       label,
       on,
       hint: on
@@ -194,14 +247,22 @@ const options = computed(() => {
           : 'Aplikasi yang didukung',
       // Aplikasi yang menunjuk akun LAIN tidak bisa dipakai di sini sampai
       // dilepas di sana — memindahkannya diam-diam akan membajak akun itu.
-      conflictWith: !on && owner ? owner : null,
+      conflictWith: on ? null : owner,
     })
   }
 
+  // Perangkat dulu: labelnya paling mungkin dikenali pengguna.
   for (const app of installed.value) add(app.packageName, app.label, true)
-  for (const m of mappings.value) add(m.sourcePkg, m.sourcePkg, false)
 
-  return list
+  // Pemetaan: kunci lama (nama bank) dipecah ke package-nya agar bertemu
+  // baris yang sama dengan yang dilaporkan perangkat.
+  for (const m of mappings.value) {
+    for (const pkg of packagesOf(m.sourcePkg)) {
+      add(pkg, labelForSource(pkg), false)
+    }
+  }
+
+  return [...grouped.values()]
 })
 
 const linked = computed(() =>
@@ -223,8 +284,23 @@ const toggle = async (option: {
 
   saving.value = option.packageName
   try {
-    if (option.on) await unlink(option.packageName)
-    else await link(option.packageName, props.accountId)
+    if (option.on) {
+      // Lepas package-nya DAN kunci nama bank lamanya. Tanpa yang kedua,
+      // baris lama tetap menunjuk akun dan notifikasi terus diteruskan walau
+      // tombolnya sudah dimatikan.
+      const legacy = sourceBank(option.packageName)
+      const keys = legacy
+        ? [option.packageName, legacy]
+        : [option.packageName]
+
+      for (const key of keys) {
+        // Hanya lepas yang memang tersambung; `unlink` untuk kunci yang tidak
+        // ada tidak berbahaya, tetapi memanggilnya sia-sia.
+        if (mappings.value.some((m) => m.sourcePkg === key)) await unlink(key)
+      }
+    } else {
+      await link(option.packageName, props.accountId)
+    }
 
     await refresh()
     emit('changed')

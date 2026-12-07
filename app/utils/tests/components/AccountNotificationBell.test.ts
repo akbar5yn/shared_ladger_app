@@ -65,8 +65,39 @@ describe('Lonceng per rekening', () => {
 
   it('melepas hanya memanggil unlink, tidak pernah menghapus akun', () => {
     // Menyentuh akun di sini akan menghapus akun hanya karena sambungan dilepas.
-    expect(bell).toMatch(/await unlink\(option\.packageName\)/)
+    expect(bell).toMatch(/await unlink\(/)
     expect(bell).not.toMatch(/deleteAccount|removeAccount|updateAccount/)
+  })
+
+  /**
+   * Laporan: "kenapa ada telegram dan ada Telegram".
+   *
+   * Server dulu meringkas `org.telegram.messenger` menjadi `telegram`, sehingga
+   * perangkat melaporkan satu identitas dan pemetaan menyimpan identitas lain.
+   * Daftar menampilkan keduanya.
+   */
+  it('satu aplikasi tidak muncul dua kali karena kunci nama bank lama', () => {
+    // Kunci pemetaan diterjemahkan ke package sebelum dibandingkan, jadi baris
+    // `telegram` bertemu baris `org.telegram.messenger`.
+    const block = bell.match(/const packagesOf = \(key: string\)[\s\S]*?\n {2}\}/)?.[0] ?? ''
+    expect(block, 'helper packagesOf tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/ALLOWED_SOURCES\.filter/)
+    expect(block).toMatch(/s\.bank\.toLowerCase\(\) === value/)
+  })
+
+  it('melepas ikut menghapus kunci nama bank lama', () => {
+    // Tanpa ini, baris lama tetap menunjuk akun dan notifikasi terus
+    // diteruskan walau tombolnya sudah dimatikan.
+    const start = bell.indexOf('const toggle = async')
+    expect(start, 'toggle tidak ditemukan').toBeGreaterThan(-1)
+
+    // Ambil sampai `saving.value = null` — penanda akhir blok toggle.
+    const end = bell.indexOf('saving.value = null', start)
+    const block = bell.slice(start, end)
+
+    expect(block).toMatch(/sourceBank\(option\.packageName\)/)
+    expect(block).toMatch(/for \(const key of keys\)/)
+    expect(block).toMatch(/await unlink\(key\)/)
   })
 
   it('aplikasi yang menunjuk akun lain tidak bisa diambil alih diam-diam', () => {
