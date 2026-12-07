@@ -181,6 +181,97 @@ describe('Clear All di Recents tidak mematikan penangkapan', () => {
 })
 
 /**
+ * Daya tahan proses.
+ *
+ * Menghapus `startForeground` dari listener itu BENAR, tetapi tanpa pengganti
+ * proses aplikasi kehilangan prioritas dan dibunuh Android saat idle. Yang
+ * benar: foreground service TERPISAH, di-start dari Activity.
+ */
+describe('Guard service menjaga proses, terpisah dari listener', () => {
+  const guard = stripComments(
+    read('android/app/src/main/java/com/example/app/NotificationGuardService.kt'),
+  )
+
+  it('ada service terpisah untuk menjaga proses', () => {
+    expect(guard).toMatch(/class NotificationGuardService\s*:\s*Service\(\)/)
+    expect(guard).toMatch(/startForeground\(/)
+  })
+
+  it('di-start dari Activity, bukan dari receiver', () => {
+    // startForegroundService dari BroadcastReceiver ditolak Android 12+.
+    expect(mainActivity).toMatch(/NotificationGuardService\.start\(this\)/)
+    expect(bootReceiver).not.toMatch(/NotificationGuardService/)
+  })
+
+  it('listener tetap bukan foreground service', () => {
+    // Pemisahan ini yang mencegah bug #56 terulang.
+    expect(listener).not.toMatch(/startForeground\(/)
+    expect(guard).not.toMatch(/NotificationListenerService/)
+  })
+
+  it('manifest mendeklarasikan guard dengan tipe specialUse', () => {
+    const manifest = read('android/app/src/main/AndroidManifest.xml')
+    const block =
+      manifest.match(/<service[\s\S]*?NotificationGuardService[\s\S]*?<\/service>/)?.[0] ?? ''
+    expect(block, 'deklarasi guard tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/foregroundServiceType="specialUse"/)
+    expect(block).toMatch(/PROPERTY_SPECIAL_USE_FGS_TYPE/)
+  })
+})
+
+describe('Izin runtime yang selama ini tidak pernah diminta', () => {
+  it('POST_NOTIFICATIONS diminta saat aplikasi dibuka', () => {
+    // Manifest saja tidak cukup di Android 13+: izin ini runtime.
+    //
+    // Diperiksa pada onCreate, bukan sekadar keberadaan fungsi — versi lemah
+    // dari test ini tetap hijau walau pemanggilannya dihapus.
+    const block =
+      mainActivity.match(/override fun onCreate[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'onCreate tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/requestPostNotificationPermission\(\)/)
+    expect(mainActivity).toMatch(/Manifest\.permission\.POST_NOTIFICATIONS/)
+    expect(mainActivity).toMatch(/ActivityCompat\.requestPermissions/)
+  })
+
+  it('tidak mendeklarasikan izin yang tidak dipakai', () => {
+    // Buang komentar dulu: dokumentasi menyebut nama izin ini untuk menjelaskan
+    // kenapa ia TIDAK dipakai, dan memeriksa teks mentah akan salah menandai.
+    const manifest = read('android/app/src/main/AndroidManifest.xml').replace(
+      /<!--[\s\S]*?-->/g,
+      '',
+    )
+    // Tidak ada kode yang menjadwalkan alarm.
+    expect(manifest).not.toMatch(/SCHEDULE_EXACT_ALARM/)
+    expect(manifest).not.toMatch(/USE_EXACT_ALARM/)
+  })
+})
+
+/**
+ * Akar "notifikasi tidak pernah muncul sama sekali".
+ *
+ * Daftar izin perangkat hanya ditulis dari halaman Pengaturan dan modal Tambah
+ * Akun. Pada instalasi baru yang langsung membuka Beranda, daftar itu kosong
+ * dan listener membuang SEMUA notifikasi.
+ */
+describe('Daftar izin disinkronkan saat aplikasi dibuka', () => {
+  const plugin = read('app/plugins/notification-allowlist.client.ts')
+
+  it('ada plugin yang menyinkronkan allowlist saat boot', () => {
+    expect(plugin).toMatch(/useNotificationSources\(\)\.refresh\(\)/)
+  })
+
+  it('menunggu sesi siap sebelum memanggil server', () => {
+    // Tanpa token, permintaan gagal dan daftar izin tidak pernah terisi.
+    expect(plugin).toMatch(/auth\.isLoggedIn && !!auth\.token/)
+  })
+
+  it('kegagalan sinkronisasi tidak menahan aplikasi', () => {
+    expect(plugin).toMatch(/try \{/)
+    expect(plugin).toMatch(/catch/)
+  })
+})
+
+/**
  * Pengiriman dari native, supaya notifikasi masuk walau aplikasi tertutup.
  *
  * Sebelumnya hanya WebView yang mengirim, jadi notifikasi baru sampai ke

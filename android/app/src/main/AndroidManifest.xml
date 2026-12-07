@@ -3,15 +3,22 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
-      WAKE_LOCK tetap dipakai: onNotificationPosted mengambil wake lock singkat
-      supaya notifikasi yang masuk saat perangkat tidur tetap tersimpan.
+      WAKE_LOCK: onNotificationPosted mengambil wake lock singkat supaya
+      notifikasi yang masuk saat perangkat tidur tetap tersimpan.
 
-      FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, SCHEDULE_EXACT_ALARM,
-      dan USE_EXACT_ALARM sudah dihapus: tidak ada lagi kode yang memakainya.
-      Memintanya tanpa alasan hanya menambah permintaan izin yang membingungkan
-      pengguna.
+      FOREGROUND_SERVICE + FOREGROUND_SERVICE_SPECIAL_USE: dipakai
+      NotificationGuardService, foreground service terpisah yang menjaga proses
+      tetap berprioritas. BUKAN untuk NotificationListenerService — listener
+      dikelola Android dan tidak boleh dipaksa menjadi foreground service
+      (BUG-HISTORY #56).
+
+      SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM tetap TIDAK dipakai: tidak ada kode
+      yang menjadwalkan alarm. Memintanya tanpa alasan hanya menambah izin yang
+      membingungkan pengguna.
     -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -94,6 +101,23 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!--
+          Foreground service kecil untuk menjaga proses tetap berprioritas.
+
+          Di-start dari MainActivity (aplikasi di foreground), sehingga
+          startForegroundService sah. Ini yang menggantikan daya tahan proses
+          yang dulu (secara tidak sengaja) datang dari memaksa listener menjadi
+          foreground service.
+        -->
+        <service
+            android:name=".NotificationGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
+                android:value="Menjaga pencatatan notifikasi bank tetap aktif untuk Shared Ledger" />
         </service>
 
         <receiver

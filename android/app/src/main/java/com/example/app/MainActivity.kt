@@ -2,6 +2,7 @@ package com.example.app
 
 import android.content.*
 import android.content.pm.PackageManager
+import android.Manifest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +10,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.getcapacitor.*
 import com.getcapacitor.annotation.CapacitorPlugin
 import org.json.JSONArray
@@ -269,18 +272,55 @@ class MainActivity : BridgeActivity() {
         registerPlugin(NotificationStoragePlugin::class.java)
         registerPlugin(InstalledAppsPlugin::class.java)
         super.onCreate(savedInstanceState)
-        // val serviceIntent = Intent(this, AppNotificationListener::class.java)
-        // try {
-        //     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        //         startForegroundService(serviceIntent)
-        //     } else {
-        //         startService(serviceIntent)
-        //     }
-        // } catch (e: Exception) {
-        //     Log.e(tag, "Gagal pancing servis di onCreate: ${e.message}")
-        // }
+
+        requestPostNotificationPermission()
         checkBatteryOptimization()
         checkNotificationPermission()
+
+        // Jaga proses tetap hidup lewat service terpisah (bukan listener).
+        startGuardService()
+    }
+
+    /**
+     * Minta izin POST_NOTIFICATIONS (Android 13+).
+     *
+     * Manifest sudah mendeklarasikannya, tetapi izin itu RUNTIME: tanpa
+     * diminta, notifikasi aplikasi tidak bisa tampil sama sekali. Sebelumnya
+     * tidak ada kode yang memintanya — ketahuan saat notifikasi status
+     * penghitung transaksi tidak pernah muncul di perangkat baru.
+     */
+    private fun requestPostNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!granted) {
+            Log.d(tag, "Meminta izin POST_NOTIFICATIONS")
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS,
+            )
+        }
+    }
+
+    /**
+     * Nyalakan [NotificationGuardService].
+     *
+     * Dipanggil dari ACTIVITY (aplikasi sedang di foreground), jadi
+     * `startForegroundService` di sini SAH — berbeda dengan memanggilnya dari
+     * BroadcastReceiver, yang ditolak Android 12+.
+     *
+     * Service ini terpisah dari `AppNotificationListener` dengan sengaja:
+     * listener dikelola sistem dan tidak boleh dipaksa menjadi foreground
+     * service (BUG-HISTORY #56), sementara proses aplikasi tetap perlu
+     * prioritas agar tidak dibunuh saat pengguna menekan "Clear All".
+     */
+    private fun startGuardService() {
+        NotificationGuardService.start(this)
     }
 
     private fun checkNotificationPermission() {
@@ -346,5 +386,10 @@ class MainActivity : BridgeActivity() {
     override fun onStop() {
         super.onStop()
         try { unregisterReceiver(receiver) } catch (e: Exception) { }
+    }
+
+    private companion object {
+        /** Kode permintaan izin runtime Android 13+. */
+        const val REQUEST_POST_NOTIFICATIONS = 9001
     }
 }
