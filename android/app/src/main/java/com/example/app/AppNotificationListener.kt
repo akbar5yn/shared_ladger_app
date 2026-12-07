@@ -157,9 +157,23 @@ class AppNotificationListener : NotificationListenerService() {
                 "time":$postTime
             }
         """.trimIndent()
-        
-        val updatedList = if (existingData == "[]") "[$newData]" else existingData.dropLast(1) + ",$newData]"
-        prefs.edit().putString("pending_list", updatedList).apply()
+
+        // Antrean tidak lagi dikosongkan saat dibaca (lihat
+        // NotificationStoragePlugin), jadi isinya bisa menumpuk kalau app lama
+        // tidak dibuka. Buang yang TERTUA lebih dulu: notifikasi terbaru yang
+        // paling mungkin masih relevan.
+        val kept = try {
+            val array = org.json.JSONArray(existingData)
+            while (array.length() >= NotificationPrefs.MAX_PENDING) {
+                array.remove(0)
+            }
+            array
+        } catch (e: Exception) {
+            org.json.JSONArray()
+        }
+
+        kept.put(org.json.JSONObject(newData))
+        prefs.edit().putString("pending_list", kept.toString()).apply()
     }
 
     /**
@@ -232,6 +246,28 @@ class AppNotificationListener : NotificationListenerService() {
             processAndBroadcast(sbn)
         } finally {
             if (wl.isHeld) wl.release()
+        }
+    }
+
+    /**
+     * Dipanggil Android saat listener dilepas dari sistem — sering terjadi
+     * tanpa membunuh proses: app dioptimasi baterai, masuk Doze, atau user
+     * membuka Settings.
+     *
+     * Inilah sebab gejala "kadang harus reset izin dulu": listener berhenti
+     * menerima notifikasi, tetapi izinnya masih tercatat aktif, jadi
+     * `isNotificationRunning()` di MainActivity tetap melaporkan "berjalan" dan
+     * tidak ada yang meminta rebind. Mematikan-menyalakan izin di Settings
+     * "memperbaiki" karena Android membuat ulang service-nya — bukan karena
+     * izinnya rusak.
+     */
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        Log.w(tag, "🔌 Listener TERPUTUS dari sistem. Meminta rebind...")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, AppNotificationListener::class.java)
+            )
         }
     }
 

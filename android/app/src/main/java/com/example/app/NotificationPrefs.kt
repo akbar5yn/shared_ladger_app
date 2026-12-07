@@ -21,6 +21,16 @@ object NotificationPrefs {
      */
     const val KEY_ALLOWED_PACKAGES = "allowed_packages"
 
+    /**
+     * Batas jumlah notifikasi yang ditahan di antrean lokal.
+     *
+     * Antrean TIDAK lagi dikosongkan saat dibaca (dulu begitu, dan notifikasi
+     * hilang permanen kalau upload gagal). Karena itu isinya bisa menumpuk
+     * kalau app lama tidak dibuka, jadi perlu batas: yang tertua dibuang lebih
+     * dulu supaya notifikasi terbaru tetap selamat.
+     */
+    const val MAX_PENDING = 200
+
     fun open(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 }

@@ -18,27 +18,37 @@ import org.json.JSONObject
 @CapacitorPlugin(name = "NotificationStorage")
 class NotificationStoragePlugin : Plugin() {
 
+    /**
+     * Baca antrean lokal TANPA menghapusnya.
+     *
+     * Sebelumnya method ini mengosongkan `pending_list` tepat setelah membaca,
+     * sebelum JS sempat mengirimnya ke server. Akibatnya satu-satunya salinan
+     * hilang bila upload gagal (sinyal jelek, token kedaluwarsa, API mati, app
+     * di-background) — notifikasi tidak pernah muncul di Ledger dan tidak ada
+     * yang mengulang. Sekarang penghapusan dilakukan per item lewat
+     * `removePendingNotification` SETELAH server mengonfirmasi.
+     */
     @PluginMethod
     fun getPendingNotifications(call: PluginCall) {
-        val prefs = context.getSharedPreferences("BankNotifications", Context.MODE_PRIVATE)
+        val prefs = NotificationPrefs.open(context)
         val data = prefs.getString("pending_list", "[]") ?: "[]"
 
-        val ret = JSObject().apply {
-            put("data", data)
-            put("count", if (data == "[]" || data.isEmpty()) 0 else 1) // Simple count logic
+        val count = try {
+            JSONArray(data).length()
+        } catch (e: Exception) {
+            0
         }
 
-        if (data != "[]" && data.isNotEmpty()) {
-            prefs.edit().remove("pending_list").apply()
-        }
-        
-        call.resolve(ret)
+        call.resolve(JSObject().apply {
+            put("data", data)
+            put("count", count)
+        })
     }
 
     @PluginMethod
     fun removePendingNotification(call: PluginCall) {
         val id = call.getString("id")
-        val prefs = context.getSharedPreferences("BankNotifications", Context.MODE_PRIVATE)
+        val prefs = NotificationPrefs.open(context)
 
         if (id.isNullOrEmpty()) {
             call.reject("ID is required")
@@ -47,13 +57,19 @@ class NotificationStoragePlugin : Plugin() {
 
         val existingData = prefs.getString("pending_list", "[]") ?: "[]"
 
-        val jsonArray = JSONArray(existingData)
+        // Antrean bisa rusak karena penulisan sebelumnya terputus; jangan
+        // sampai satu baris cacat membuat SELURUH antrean gagal dihapus.
+        val jsonArray = try {
+            JSONArray(existingData)
+        } catch (e: Exception) {
+            JSONArray()
+        }
+
         val newArray = JSONArray()
 
         for (i in 0 until jsonArray.length()) {
-            val item = jsonArray.getJSONObject(i)
-
-            if (item.getString("id") != id) {
+            val item = jsonArray.optJSONObject(i) ?: continue
+            if (item.optString("id") != id) {
                 newArray.put(item)
             }
         }

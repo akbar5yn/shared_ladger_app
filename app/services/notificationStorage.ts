@@ -2,7 +2,12 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 
 // Interface untuk pemakaian di useBankObserver (pending notification queue).
 export interface NotificationStoragePlugin {
-    getPendingNotifications(): Promise<{ data?: string }>
+    /**
+     * Baca antrean lokal. TIDAK menghapusnya — item dihapus satu per satu lewat
+     * `removePendingNotification` setelah server mengonfirmasi, supaya
+     * notifikasi tidak hilang saat upload gagal.
+     */
+    getPendingNotifications(): Promise<{ data?: string; count?: number }>
     removePendingNotification(options: { id: string }): Promise<void>
 }
 

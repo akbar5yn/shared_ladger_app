@@ -75,19 +75,29 @@ export const useBankObserver = () => {
       }
       if (!result?.data) return
 
-      const notifications = JSON.parse(result.data)
+      let notifications: TBankNotificationPayload[] = []
+      try {
+        const parsed = JSON.parse(result.data)
+        notifications = Array.isArray(parsed) ? parsed : []
+      } catch {
+        // Antrean bisa rusak karena penulisan native terputus. Jangan biarkan
+        // satu baris cacat memblokir seluruh antrean selamanya.
+        console.error('Antrean notifikasi tidak bisa dibaca')
+        return
+      }
 
       for (const item of notifications) {
         const res = await sendToIngest(item, 'pending')
 
-        // Sukses = tersimpan di antrean peninjauan (bukan transaksi).
-        // Notifikasi yang sama tidak akan dibuat dua kali oleh server.
-        if (res?.id) {
-          if (item.id) {
-            await NotificationStorage.removePendingNotification({
-              id: item.id,
-            })
-          }
+        // Antrean lokal TIDAK lagi dikosongkan saat dibaca (lihat
+        // NotificationStoragePlugin): item baru dihapus setelah server
+        // mengonfirmasi. Kalau gagal, item tetap ada dan dicoba lagi pada
+        // pembukaan berikutnya — dulu satu-satunya salinan hilang di sini.
+        //
+        // Server idempoten terhadap `notificationId`, jadi pengiriman ulang
+        // tidak pernah menjadi dua baris.
+        if (res?.id && item.id) {
+          await NotificationStorage.removePendingNotification({ id: item.id })
         }
       }
     } catch (e) {
