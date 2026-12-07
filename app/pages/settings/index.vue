@@ -44,12 +44,13 @@ class="text-sm font-medium"
       </section>
 
       <!-- ============ 2. Sumber notifikasi ============
-           SATU bagian untuk semua aplikasi yang didukung, dengan status
-           sambungan di kanan.
+           DUA bagian, karena keduanya menjawab pertanyaan berbeda:
+           - "Tersambung": sumber yang aktif mengirim. Hanya yang punya akun.
+           - "Belum tersambung": sisa pilihan, supaya sumber yang baru dilepas
+             bisa disambungkan lagi tanpa berpindah halaman.
 
-           Bagian "Pemetaan ke Akun" dan "Kelola tautan" dihapus: menyambungkan
-           dan melepaskan dilakukan langsung di baris ini, jadi hanya ada satu
-           tempat yang bisa berbeda. -->
+           Versi sebelumnya hanya menampilkan yang tersambung, sehingga setelah
+           menekan "Lepaskan" barisnya hilang dan tidak ada jalan untuk kembali. -->
       <section class="flex flex-col gap-2">
         <p
 class="text-sm font-medium"
@@ -61,51 +62,83 @@ class="text-sm font-medium"
           Belum ada akun. Buat akun dulu agar notifikasi bisa diteruskan.
         </p>
 
-        <ul v-else class="flex flex-col gap-1.5">
-          <li
-            v-for="app in sources" :key="app.packageName"
-            class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
-            :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
-            <div class="min-w-0">
-              <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
-                {{ app.label }}
-              </p>
-              <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
-                {{ app.connectedTo ? `Tersambung ke ${app.connectedTo}` : 'Belum tersambung' }}
-              </p>
-            </div>
+        <template v-else>
+          <p class="text-[11px]" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+            Tersambung
+          </p>
 
-            <!--
-              Status di kanan, satu sumbu: tersambung atau belum. Tersambung =
-              ceklis + Lepaskan. Belum = tombol Sambungkan yang membuka picker
-              akun.
-            -->
-            <div class="flex items-center gap-2 shrink-0">
-              <span
-                v-if="app.connectedTo"
-                class="flex items-center gap-1 text-[11px] font-medium text-emerald-500">
-                <UIcon name="i-heroicons-check-circle" class="text-sm" />
-                Tersambung
-              </span>
+          <p
+            v-if="!sources.length"
+            class="text-[11px]"
+            :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+            Belum ada sumber yang tersambung.
+          </p>
 
-              <button
-                v-if="app.connectedTo"
-                type="button"
-                class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
-                @click="askDisconnect(app)">
-                Lepaskan
-              </button>
-              <button
-                v-else
-                type="button"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition"
-                :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
-                @click="askConnect(app)">
-                Sambungkan
-              </button>
-            </div>
-          </li>
-        </ul>
+          <ul v-else class="flex flex-col gap-1.5">
+            <li
+              v-for="app in sources" :key="app.packageName"
+              class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
+              :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
+              <div class="min-w-0">
+                <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                  {{ app.label }}
+                </p>
+                <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+                  {{ app.connectedTo ? `Tersambung ke ${app.connectedTo}` : 'Belum tersambung' }}
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span
+                  class="flex items-center gap-1 text-[11px] font-medium text-emerald-500">
+                  <UIcon name="i-heroicons-check-circle" class="text-sm" />
+                  Tersambung
+                </span>
+
+                <button
+                  type="button"
+                  class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 active:scale-95 transition"
+                  @click="askDisconnect(app)">
+                  Lepaskan
+                </button>
+              </div>
+            </li>
+          </ul>
+
+          <!--
+            Sisa pilihan. Daftarnya gabungan katalog server dan aplikasi yang
+            terpasang di HP ini, dikurangi yang sudah tersambung.
+          -->
+          <template v-if="available.length">
+            <p class="text-[11px] mt-2" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+              Belum tersambung
+            </p>
+
+            <ul class="flex flex-col gap-1.5">
+              <li
+                v-for="app in available" :key="app.packageName"
+                class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 border"
+                :class="ui.isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-white border-slate-200'">
+                <div class="min-w-0">
+                  <p class="text-sm font-bold truncate" :class="ui.isDark ? 'text-white' : 'text-slate-900'">
+                    {{ app.label }}
+                  </p>
+                  <p class="text-[11px] truncate" :class="ui.isDark ? 'text-slate-500' : 'text-gray-400'">
+                    {{ app.installed ? 'Terpasang di perangkat ini' : 'Belum tersambung' }}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition shrink-0"
+                  :class="ui.isDark ? 'bg-slate-800 text-amber-400' : 'bg-amber-50 text-amber-600'"
+                  @click="askConnect(app)">
+                  Sambungkan
+                </button>
+              </li>
+            </ul>
+          </template>
+        </template>
       </section>
 
       <!-- ============ 4. Privasi ============
@@ -190,7 +223,7 @@ const bankStore = useBankStore()
 const { handleLogout } = useDrawerActions()
 const { openContext } = useDrawerContext()
 const { notifySuccess, notifyError } = useNotifier()
-const { refresh, link, unlink, catalogApps } = useNotificationSources()
+const { refresh, link, unlink, catalogApps, unlinkedApps } = useNotificationSources()
 
 onMounted(async () => {
   if (!bankStore.accounts.length) {
@@ -259,14 +292,21 @@ const captureAvailable = computed(() => {
 })
 
 /**
- * Baris sumber notifikasi: SEMUA aplikasi yang didukung, masing-masing dengan
- * status sambungannya.
+ * Sumber yang TERSAMBUNG — hanya yang punya akun.
  *
- * Memakai katalog, bukan daftar aplikasi terpasang: notifikasi bisa datang dari
- * perangkat lain, jadi yang relevan di sini adalah "apakah sumber ini
+ * Memakai pemetaan, bukan daftar aplikasi terpasang: notifikasi bisa datang
+ * dari perangkat lain, jadi yang relevan di sini adalah "apakah sumber ini
  * tersambung", bukan "apakah aplikasinya ada di HP ini".
  */
 const sources = computed(() => catalogApps())
+
+/**
+ * Sumber yang BELUM tersambung.
+ *
+ * Ada supaya melepas satu sumber tidak membuatnya mustahil disambungkan lagi:
+ * barisnya pindah ke bagian ini, bukan menghilang.
+ */
+const available = computed(() => unlinkedApps())
 </script>
 
 <style scoped>

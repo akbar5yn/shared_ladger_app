@@ -164,15 +164,15 @@ export const useNotificationSources = () => {
     )
 
   /**
-   * Aplikasi yang SUDAH tersambung ke sebuah akun.
+   * Sumber yang SUDAH tersambung ke sebuah akun.
    *
-   * Halaman Pengaturan memakai ini: yang relevan di sana adalah sumber mana
-   * yang aktif mengirim notifikasi, bukan seluruh katalog.
+   * Halaman Pengaturan memakai ini untuk bagian "tersambung": yang relevan di
+   * sana adalah sumber mana yang aktif mengirim notifikasi.
    *
-   * Sebelumnya fungsi ini memetakan seluruh katalog package tanpa menyaring,
-   * jadi aplikasi yang akunnya sudah dihapus (mis. Telegram) tetap tampil
-   * sebagai "Belum tersambung" — seolah masih ada yang bisa disambungkan
-   * padahal akunnya sudah tidak ada.
+   * Sebelumnya fungsi ini memetakan `ALLOWED_PACKAGES` tanpa menyaring, jadi
+   * aplikasi yang akunnya sudah dihapus (mis. Telegram) tetap tampil sebagai
+   * "Belum tersambung" — seolah masih ada yang bisa disambungkan padahal
+   * akunnya sudah tidak ada.
    */
   const catalogApps = (): IBankAppOption[] => {
     return mappings.value.map((mapping) => {
@@ -192,6 +192,51 @@ export const useNotificationSources = () => {
         connectedTo: mapping.account?.name ?? null,
       }
     })
+  }
+
+  /**
+   * Sumber yang BELUM tersambung, untuk dipilih lagi setelah "Lepaskan".
+   *
+   * Tanpa daftar ini, melepas satu sumber membuat barisnya hilang dan tidak ada
+   * jalan untuk menyambungkannya kembali dari halaman Pengaturan — pengguna
+   * harus menebak bahwa jalurnya ada di modal Tambah Akun.
+   *
+   * Gabungan dua sumber, karena keduanya menjawab pertanyaan berbeda:
+   *  - katalog package yang didukung server (bisa menerima notifikasi dari
+   *    perangkat lain),
+   *  - aplikasi yang benar-benar terpasang di HP ini (label aslinya dikenal).
+   *
+   * Daftar ini hanya DIPAKAI di bagian "Belum tersambung" — bagian
+   * "Tersambung" tetap memakai `catalogApps()`, jadi sumber yang akunnya
+   * dihapus tidak muncul sebagai baris aktif.
+   */
+  const unlinkedApps = (): IBankAppOption[] => {
+    const linked = new Set(mappings.value.map((m) => m.sourcePkg))
+    const seen = new Set<string>()
+    const result: IBankAppOption[] = []
+
+    const add = (pkg: string, label: string, installed: boolean) => {
+      if (!pkg || seen.has(pkg) || linked.has(pkg)) return
+      seen.add(pkg)
+
+      result.push({
+        packageName: pkg,
+        label,
+        installed,
+        mappedTo: null,
+        conflict: false,
+        bank: sourceBank(pkg) ?? '',
+        hasAccount: false,
+        accountName: null,
+        connectedTo: null,
+      })
+    }
+
+    // Yang terpasang didahulukan: labelnya paling mungkin dikenali pengguna.
+    for (const app of installed.value) add(app.packageName, app.label, true)
+    for (const pkg of ALLOWED_PACKAGES) add(pkg, sourceLabel(pkg), false)
+
+    return result
   }
 
   const accountFor = (sourcePkg: string) =>
@@ -243,6 +288,7 @@ export const useNotificationSources = () => {
     optionsFor,
     installedApps,
     catalogApps,
+    unlinkedApps,
     accountFor,
     link,
     unlink,

@@ -43,6 +43,38 @@ describe('Sumber notifikasi hanya yang punya akun', () => {
   it('halaman Pengaturan memakai daftar yang sudah tersaring', () => {
     expect(settings).toMatch(/catalogApps\(\)/)
   })
+
+  /**
+   * Melepas sambungan tidak boleh membuat sumber mustahil disambungkan lagi.
+   *
+   * Perbaikan sebelumnya menyembunyikan semua sumber tanpa akun, sehingga
+   * setelah "Lepaskan" barisnya hilang dan tidak ada jalan kembali dari
+   * halaman Pengaturan.
+   */
+  it('menyediakan daftar sumber yang BELUM tersambung', () => {
+    expect(sources).toMatch(/const unlinkedApps =/)
+    const block = sources.match(/const unlinkedApps = \(\)[\s\S]*?\n {2}\}/)?.[0] ?? ''
+    expect(block, 'unlinkedApps tidak ditemukan').toBeTruthy()
+    // Yang sudah tersambung dikecualikan.
+    expect(block).toMatch(/linked\.has\(pkg\)/)
+  })
+
+  it('daftar itu memuat katalog dan aplikasi terpasang', () => {
+    const block = sources.match(/const unlinkedApps = \(\)[\s\S]*?\n {2}\}/)?.[0] ?? ''
+    expect(block).toMatch(/ALLOWED_PACKAGES/)
+    expect(block).toMatch(/installed\.value/)
+  })
+
+  it('halaman Pengaturan menampilkan bagian "Belum tersambung"', () => {
+    expect(settings).toMatch(/Belum tersambung/)
+    expect(settings).toMatch(/available/)
+    expect(settings).toMatch(/askConnect\(app\)/)
+  })
+
+  it('dua daftar itu terpisah dan tidak tercampur', () => {
+    expect(settings).toMatch(/const sources = computed\(\(\) => catalogApps\(\)\)/)
+    expect(settings).toMatch(/const available = computed\(\(\) => unlinkedApps\(\)\)/)
+  })
 })
 
 describe('Menyambungkan sumber notifikasi', () => {
