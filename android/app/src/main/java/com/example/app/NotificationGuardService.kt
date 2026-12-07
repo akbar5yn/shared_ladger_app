@@ -119,7 +119,13 @@ class NotificationGuardService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val count = NotificationPrefs.open(this).getInt("daily_count", 0)
+        // Angka HARUS dibaca lewat helper yang sadar tanggal.
+        //
+        // Sebelumnya baris ini membaca `daily_count` mentah, sementara reset
+        // tanggal hanya dilakukan listener. Akibatnya angka kemarin tetap
+        // terpampang hari ini — itulah "notifikasi nyangkut di 5"
+        // (BUG-HISTORY #62).
+        val count = NotificationPrefs.dailyCount(this)
         val text =
             if (count > 0) "$count transaksi tercatat hari ini"
             else "Siap mencatat transaksi otomatis"
@@ -145,6 +151,48 @@ class NotificationGuardService : Service() {
     companion object {
         private const val CHANNEL_ID = "notif_guard_v1"
         private const val NOTIFICATION_ID = 250202
+
+        /**
+         * Perbarui teks kartu status yang sudah terpasang.
+         *
+         * Dipanggil listener setiap kali menerima notifikasi, supaya angka
+         * "N transaksi tercatat hari ini" ikut naik. Tidak menyalakan service
+         * baru: kalau guard belum jalan, permintaan ini diabaikan dan kartu
+         * akan muncul saat aplikasi dibuka.
+         */
+        fun refresh(context: Context) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val count = NotificationPrefs.dailyCount(context)
+            val text =
+                if (count > 0) "$count transaksi tercatat hari ini"
+                else "Siap mencatat transaksi otomatis"
+
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle("${context.getString(R.string.app_name)} aktif")
+                .setContentText(text)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setOngoing(false)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        context,
+                        0,
+                        Intent(context, MainActivity::class.java),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .build()
+
+            try {
+                // Hanya memperbarui kartu yang SUDAH ada. `notify` dengan id
+                // yang sama tidak memasang kartu baru, jadi aman dipanggil
+                // walau guard belum sempat berjalan.
+                manager.notify(NOTIFICATION_ID, notification)
+            } catch (e: Exception) {
+                Log.w("APP_NOTIF", "Gagal memperbarui kartu status: ${e.message}")
+            }
+        }
 
         /**
          * Nyalakan service dari Activity.

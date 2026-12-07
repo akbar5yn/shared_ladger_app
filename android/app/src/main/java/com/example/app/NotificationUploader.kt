@@ -36,15 +36,23 @@ object NotificationUploader {
     /**
      * Kunci Preferences Capacitor.
      *
-     * `@capacitor/preferences` menulis ke SharedPreferences dengan prefiks
-     * `CapacitorStorage.`, jadi native bisa membacanya tanpa menjalankan
-     * WebView. Kalau prancis ini berubah, token tidak akan terbaca dan
-     * pengiriman jatuh ke jalur JS — jadi tidak merusak apa pun, hanya kembali
-     * ke perilaku lama.
+     * `@capacitor/preferences` di Android menulis ke SharedPreferences bernama
+     * `CapacitorStorage` dengan **nama kunci apa adanya** — BUKAN dengan
+     * prefiks. Sebelumnya konstanta ini memakai `CapacitorStorage.auth_token`,
+     * sehingga native tidak pernah menemukan token yang ditulis JS. Akibatnya
+     * setiap notifikasi berhenti di antrean dengan alasan "token belum ada",
+     * walau pengguna sudah login (BUG-HISTORY #62).
+     *
+     * Dibuktikan langsung di perangkat:
+     *
+     *     <string name="auth_token">eyJhbGciOiJIUzI1NiIs...</string>
+     *     <string name="api_base">https://stg-ledger-api...</string>
+     *
+     * Keduanya tanpa prefiks.
      */
     private const val PREFS_FILE = "CapacitorStorage"
-    private const val KEY_TOKEN = "CapacitorStorage.auth_token"
-    private const val KEY_API_BASE = "CapacitorStorage.api_base"
+    private const val KEY_TOKEN = "auth_token"
+    private const val KEY_API_BASE = "api_base"
 
     /** Hasil satu percobaan kirim. */
     sealed class Result {

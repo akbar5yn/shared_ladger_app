@@ -162,7 +162,6 @@ describe('Clear All di Recents tidak mematikan penangkapan', () => {
     // startForeground dari service yang tidak di-start lewat
     // startForegroundService membuat sistem membunuhnya saat Clear All.
     expect(listener).not.toMatch(/startForeground\(/)
-    expect(listener).toMatch(/showStatusNotification/)
   })
 
   it('manifest tidak lagi menandai listener sebagai foreground service', () => {
@@ -173,10 +172,14 @@ describe('Clear All di Recents tidak mematikan penangkapan', () => {
     expect(service).toMatch(/BIND_NOTIFICATION_LISTENER_SERVICE/)
   })
 
-  it('notifikasi status bisa ditutup pengguna', () => {
+  it('kartu status guard bisa ditutup pengguna', () => {
     // setOngoing(true) membuatnya mustahil dihilangkan, dan itulah yang
-    // membuat "Clear All" terasa merusak aplikasi.
-    expect(listener).toMatch(/setOngoing\(false\)/)
+    // membuat "Clear All" terasa merusak aplikasi. Kartu status sekarang
+    // dipasang guard, jadi kontrak ini diperiksa di sana.
+    const guard = stripComments(
+      read('android/app/src/main/java/com/example/app/NotificationGuardService.kt'),
+    )
+    expect(guard).toMatch(/setOngoing\(false\)/)
   })
 })
 
@@ -363,13 +366,36 @@ describe('Native mengirim sendiri, tanpa WebView', () => {
     expect(uploader).toMatch(/409 -> Result\.Delivered/)
   })
 
-  it('token dibaca dari Preferences, bukan dari WebView', () => {
-    expect(uploader).toMatch(/CapacitorStorage\.auth_token/)
-    expect(uploader).toMatch(/getSharedPreferences\(PREFS_FILE/)
+  /**
+   * Kunci tanpa prefiks.
+   *
+   * `@capacitor/preferences` di Android menulis ke file `CapacitorStorage`
+   * dengan nama kunci APA ADANYA. Test lama justru mengunci
+   * `CapacitorStorage.auth_token`, sehingga ia "lulus" sambil native tidak
+   * pernah menemukan token yang ditulis JS. Akibat nyata: setiap notifikasi
+   * berhenti di antrean dengan alasan "token belum ada", walau pengguna sudah
+   * login.
+   *
+   * Diverifikasi di perangkat:
+   *   <string name="auth_token">eyJhbGciOiJIUzI1NiIs...</string>
+   *   <string name="api_base">https://stg-ledger-api...</string>
+   */
+  it('token dibaca dengan kunci TANPA prefiks', () => {
+    expect(uploader).toMatch(/KEY_TOKEN\s*=\s*"auth_token"/)
   })
 
-  it('apiBase dibaca dari storage, bukan konstanta', () => {
-    expect(uploader).toMatch(/CapacitorStorage\.api_base/)
+  it('apiBase dibaca dengan kunci TANPA prefiks', () => {
+    expect(uploader).toMatch(/KEY_API_BASE\s*=\s*"api_base"/)
+  })
+
+  it('tidak memakai prefiks CapacitorStorage pada nama kunci', () => {
+    // Prefiks hanya milik nama FILE, bukan nama kunci.
+    expect(uploader).not.toMatch(/"CapacitorStorage\.(auth_token|api_base)"/)
+  })
+
+  it('nama file SharedPreferences adalah CapacitorStorage', () => {
+    expect(uploader).toMatch(/PREFS_FILE\s*=\s*"CapacitorStorage"/)
+    expect(uploader).toMatch(/getSharedPreferences\(PREFS_FILE/)
   })
 
   it('tanpa token, item ditahan bukan dibuang', () => {
@@ -392,6 +418,112 @@ describe('apiBase tersedia untuk native', () => {
 
   it('kunci sama dengan yang dibaca NotificationUploader.kt', () => {
     expect(apiBase).toMatch(/API_BASE_KEY = 'api_base'/)
-    expect(uploader).toMatch(/CapacitorStorage\.api_base/)
+    expect(uploader).toMatch(/KEY_API_BASE\s*=\s*"api_base"/)
+  })
+})
+
+/**
+ * Listener yang mati tanpa jejak.
+ *
+ * Gejala nyata di perangkat: izin akses notifikasi masih tercatat aktif, tetapi
+ * listener sudah dilepas sistem. Aplikasi selalu menyimpulkan "sudah berjalan"
+ * sehingga TIDAK PERNAH meminta rebind, dan notifikasi berhenti masuk sampai
+ * izin dimatikan-menyalikan manual.
+ *
+ * Satu-satunya penanda jujur adalah denyut dari listener itu sendiri.
+ */
+describe('Liveness listener diukur dari denyut, bukan dari izin', () => {
+  const prefs = stripComments(
+    read('android/app/src/main/java/com/example/app/NotificationPrefs.kt'),
+  )
+
+  it('ada kunci dan ambang denyut', () => {
+    expect(prefs).toMatch(/KEY_HEARTBEAT\s*=\s*"listener_heartbeat"/)
+    expect(prefs).toMatch(/HEARTBEAT_STALE_MS/)
+  })
+
+  it('menyediakan pembacaan liveness', () => {
+    expect(prefs).toMatch(/fun isListenerAlive\(/)
+  })
+
+  it('listener menulis denyut saat hidup dan saat menerima notifikasi', () => {
+    expect(listener).toMatch(/NotificationPrefs\.heartbeat\(this\)/)
+    expect(listener).toMatch(/startHeartbeat\(\)/)
+  })
+
+  it('listener menghapus denyut saat berhenti', () => {
+    const block = listener.match(/override fun onDestroy[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'onDestroy tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/clearHeartbeat/)
+  })
+
+  it('MainActivity meminta rebind berdasarkan denyut, bukan izin', () => {
+    const block = mainActivity.match(/override fun onResume[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'onResume tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/isListenerAlive\(\)/)
+    expect(block).toMatch(/requestListenerRebind/)
+  })
+
+  it('MainActivity tidak lagi memakai pemeriksaan izin saja', () => {
+    // `isNotificationRunning()` lama hanya membaca Settings.Secure.
+    expect(mainActivity).not.toMatch(/isNotificationRunning/)
+  })
+
+  it('tidak memanggil startForegroundService pada listener', () => {
+    // Listener dikelola sistem; panggilan ini ditolak dan membuat proses
+    // dianggap nakal.
+    expect(mainActivity).not.toMatch(/startForegroundService\(intent\)/)
+  })
+})
+
+/**
+ * Satu pemilik kartu status.
+ *
+ * Dulu listener memasang kartu (id 250201) dan guard memasang kartu kedua
+ * (id 250202) dengan teks yang sama. Pengguna melihat dua notifikasi kembar
+ * dengan angka yang sama.
+ */
+describe('Kartu status hanya dimiliki guard service', () => {
+  const guard = stripComments(
+    read('android/app/src/main/java/com/example/app/NotificationGuardService.kt'),
+  )
+
+  it('listener tidak memasang notifikasi sendiri', () => {
+    expect(listener).not.toMatch(/manager\.notify\(/)
+  })
+
+  it('listener meminta guard memperbarui kartu', () => {
+    expect(listener).toMatch(/NotificationGuardService\.refresh\(this\)/)
+  })
+
+  it('guard menyediakan refresh()', () => {
+    expect(guard).toMatch(/fun refresh\(context: Context\)/)
+  })
+})
+
+/**
+ * Penghitung harian harus sadar tanggal di SEMUA pembaca.
+ *
+ * Guard dulu membaca `daily_count` mentah, sementara reset tanggal hanya
+ * dilakukan listener. Angka kemarin tetap terpampang hari ini — itulah
+ * "notifikasi nyangkut di angka yang sama".
+ */
+describe('Penghitung harian sadar tanggal', () => {
+  const prefs = stripComments(
+    read('android/app/src/main/java/com/example/app/NotificationPrefs.kt'),
+  )
+  const guard = stripComments(
+    read('android/app/src/main/java/com/example/app/NotificationGuardService.kt'),
+  )
+
+  it('helper dailyCount mereset saat tanggal berganti', () => {
+    const block = prefs.match(/fun dailyCount\([\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'dailyCount tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/KEY_LAST_COUNT_DATE/)
+  })
+
+  it('guard memakai helper, bukan membaca kunci mentah', () => {
+    expect(guard).toMatch(/NotificationPrefs\.dailyCount/)
+    expect(guard).not.toMatch(/getInt\("daily_count"/)
   })
 })

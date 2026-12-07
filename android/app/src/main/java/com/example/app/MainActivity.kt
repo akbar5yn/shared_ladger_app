@@ -342,34 +342,56 @@ class MainActivity : BridgeActivity() {
         }
     }
 
-    private fun isNotificationRunning(): Boolean {
+    private fun isListenerEnabled(): Boolean {
         val enabledListeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
         val myComponentName = ComponentName(this, AppNotificationListener::class.java).flattenToString()
         return enabledListeners != null && enabledListeners.contains(myComponentName)
     }
 
+    /**
+     * Apakah penangkapan BENAR-BENAR berjalan.
+     *
+     * Bukan sekadar "izin masih tercatat". `enabled_notification_listeners`
+     * tetap berisi nama komponen kita walau Android sudah melepas service-nya
+     * — dan itulah akar bug "notifikasi berhenti masuk sendiri":
+     * `isNotificationRunning()` lama mengembalikan `true` terus, sehingga
+     * `onResume()` tidak pernah meminta rebind (BUG-HISTORY #62).
+     *
+     * Kebenarannya hanya bisa diketahui dari listener itu sendiri, lewat denyut
+     * yang ia tulis selama hidup.
+     */
+    private fun isListenerAlive(): Boolean = NotificationPrefs.isListenerAlive(this)
+
+    /**
+     * Minta Android memasang ulang listener.
+     *
+     * `requestRebind` hanya berguna bila listener memang terlepas; kalau masih
+     * terpasang, panggilan ini tidak berbahaya. Itu sebabnya kita bisa
+     * memanggilnya berdasarkan denyut tanpa risiko menggandakan service.
+     */
+    private fun requestListenerRebind(reason: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        Log.d(tag, "🔄 Meminta rebind listener ($reason)")
+        try {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, AppNotificationListener::class.java),
+            )
+        } catch (e: Exception) {
+            Log.w(tag, "Rebind ditolak: ${e.message}")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        val component = ComponentName(this, AppNotificationListener::class.java)
-        // if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        //     NotificationListenerService.requestRebind(component)
-        //     Log.d(tag, "🔄 Meminta Re-bind Servis...")
-        // }
-        val isRunning = isNotificationRunning()
-        if(!isRunning){
-            Log.d(tag, "⚠️ Servis mati, mencoba menghidupkan kembali...")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                NotificationListenerService.requestRebind(component)
-                Log.d(tag, "🔄 Meminta Re-bind Servis...aa")
-            }
-            val intent = Intent(this, AppNotificationListener::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
-        } else {
-            Log.d(tag, "✅ Servis sudah berjalan, tidak perlu rebind. $isRunning")
+
+        if (isListenerEnabled() && !isListenerAlive()) {
+            // Izin aktif tetapi tidak ada denyut: listener dilepas sistem
+            // (Doze, optimasi baterai, atau dibunuh saat idle). Ini jalur yang
+            // sebelumnya tidak pernah dieksekusi.
+            Log.w(tag, "⚠️ Izin aktif tetapi listener tidak berdenyut. Rebind.")
+            requestListenerRebind("denyut hilang")
+        } else if (isListenerEnabled()) {
+            Log.d(tag, "✅ Listener berdenyut, penangkapan berjalan.")
         }
     }
 

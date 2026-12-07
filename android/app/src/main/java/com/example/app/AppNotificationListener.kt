@@ -9,25 +9,52 @@ import android.os.*
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import androidx.core.app.NotificationCompat
-import java.text.SimpleDateFormat
-import java.util.*
 import android.app.Notification
 
 class AppNotificationListener : NotificationListenerService() {
 
     private val tag = "APP_NOTIF"
     private val channelId = "notif_service_v1"
+
     private var lastText: String = ""
     private var lastPostTime: Long = 0
-
     // Helper biar SharedPreferences gak ngetik panjang terus
     private val prefs by lazy { NotificationPrefs.open(this) }
 
     override fun onCreate() {
         super.onCreate()
         Log.d(tag, "🔥 Servis onCreate: Memulai sistem pemantauan...")
-        showStatusNotification()
+        // Denyut pertama, supaya UI tahu listener benar-benar hidup walau
+        // onCreate terjadi saat aplikasi tertutup.
+        NotificationPrefs.heartbeat(this)
+        startHeartbeat()
+        checkNotificationHealth()
+    }
+
+    /**
+     * Tulis denyut berkala selama listener hidup.
+     *
+     * UI memakai denyut ini untuk membedakan "izin aktif" dari "penangkapan
+     * benar-benar jalan". Tanpa denyut, satu-satunya penanda adalah
+     * `enabled_notification_listeners`, yang tetap berisi nama komponen kita
+     * walau service-nya sudah dilepas sistem — jadi aplikasi tidak pernah tahu
+     * ia perlu rebind (BUG-HISTORY #62).
+     */
+    private val heartbeatHandler = Handler(Looper.getMainLooper())
+    private val heartbeatTask = object : Runnable {
+        override fun run() {
+            NotificationPrefs.heartbeat(this@AppNotificationListener)
+            heartbeatHandler.postDelayed(this, NotificationPrefs.HEARTBEAT_INTERVAL_MS)
+        }
+    }
+
+    private fun startHeartbeat() {
+        heartbeatHandler.removeCallbacks(heartbeatTask)
+        heartbeatHandler.postDelayed(heartbeatTask, NotificationPrefs.HEARTBEAT_INTERVAL_MS)
+    }
+
+    private fun stopHeartbeat() {
+        heartbeatHandler.removeCallbacks(heartbeatTask)
     }
 
     private fun processAndBroadcast(sbn: StatusBarNotification) {
@@ -38,14 +65,26 @@ class AppNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence("android.text")?.toString() ?: ""
         val pkg = sbn.packageName ?: ""
 
+        // Penjaga terhadap pengiriman ulang yang PERSIS sama: Android kadang
+        // memanggil onNotificationPosted dua kali untuk satu notifikasi.
+        //
+        // Ini BUKAN dedupe isi. Notifikasi berbeda yang isinya mirip tetap
+        // dicatat sebagai baris terpisah — memang begitu seharusnya: dua
+        // transfer dengan nominal sama adalah dua transaksi.
         if (text == lastText && postTime == lastPostTime) return
         lastText = text
         lastPostTime = postTime
 
         saveToGudang(title, text, pkg, postTime)
 
-        incrementDailyCount()
-        showStatusNotification()
+        NotificationPrefs.incrementDailyCount(this)
+        // Bukti kuat bahwa jalur penangkapan hidup: bukan hanya terpasang,
+        // tetapi benar-benar menerima notifikasi.
+        NotificationPrefs.heartbeat(this)
+        // Perbarui kartu status milik guard. Listener TIDAK memasang kartu
+        // sendiri: dua kartu berbeda ID dengan teks yang sama tampil sebagai
+        // dua notifikasi kembar di shade (BUG-HISTORY #62).
+        NotificationGuardService.refresh(this)
 
         Handler(Looper.getMainLooper()).post {
             val intent = Intent("com.example.app.NOTIFICATION_RECEIVED").apply {
@@ -76,43 +115,14 @@ class AppNotificationListener : NotificationListenerService() {
         }.start()
     }
 
-    private fun getDailyCount(): Int {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        val savedDate = prefs.getString("last_count_date", "")
-        var currentCount = prefs.getInt("daily_count", 0)
-
-        if (today != savedDate) {
-            currentCount = 0
-            prefs.edit().putString("last_count_date", today).putInt("daily_count", 0).apply()
-        }
-        return currentCount
-    }
-
-    private fun incrementDailyCount() {
-        val currentCount = getDailyCount() + 1
-        prefs.edit().putInt("daily_count", currentCount).apply()
-    }
-
     /**
-     * Notifikasi status, BUKAN foreground service.
+     * Kartu status sekarang milik `NotificationGuardService`.
      *
-     * Sebelumnya method ini memanggil `startForeground()`. Itu salah konsep:
-     * `NotificationListenerService` dikelola sistem — ia dipasang saat izin
-     * diberikan dan dijalankan ulang sendiri setelah reboot, jadi tidak perlu
-     * (dan tidak boleh) dipaksa menjadi foreground service.
-     *
-     * Akibat memaksanya justru sebaliknya dari yang diinginkan: memanggil
-     * `startForeground` dari dalam service yang tidak pernah di-start lewat
-     * `startForegroundService` membuat sistem menganggapnya service biasa yang
-     * gagal naik kelas, dan service itu ikut dibunuh saat pengguna menekan
-     * "Clear All" di Recents.
-     *
-     * Sekarang ia hanya MEMASANG notifikasi biasa. Notifikasi itu yang memberi
-     * tahu pengguna bahwa penangkapan aktif, tanpa mengubah cara sistem
-     * mengelola service-nya.
+     * Listener tidak lagi memasang kartu sendiri. Yang tersisa di sini hanya
+     * pemeriksaan diagnostik: kalau notifikasi aplikasi dimatikan pengguna,
+     * tidak ada gunanya menangkap apa pun karena hasilnya tak terlihat.
      */
-    private fun showStatusNotification() {
-        Log.d(tag, "Membangun notifikasi status...")
+    private fun checkNotificationHealth() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -126,47 +136,7 @@ class AppNotificationListener : NotificationListenerService() {
             if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
                 Log.e(tag, "❌ ERROR: Channel $channelId di-set ke SILENT/NONE oleh user!")
             }
-
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    channelId,
-                    "Layanan Pencatat Transaksi",
-                    NotificationManager.IMPORTANCE_LOW,
-                ).apply {
-                    description = "Status penangkapan notifikasi bank"
-                    setShowBadge(false)
-                },
-            )
         }
-
-        val count = getDailyCount()
-        val contentText =
-            if (count > 0) "$count transaksi tercatat hari ini"
-            else "Siap mencatat transaksi otomatis"
-
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("${getString(R.string.app_name)} aktif")
-            .setContentText(contentText)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            // Bisa ditutup pengguna: ini keterangan, bukan penjaga proses.
-            // `setOngoing(true)` dulu membuatnya mustahil dihilangkan, dan
-            // itulah yang membuat "Clear All" terasa merusak aplikasi.
-            .setOngoing(false)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .build()
-
-        try {
-            manager.notify(STATUS_NOTIFICATION_ID, notification)
-        } catch (e: Exception) {
-            Log.e(tag, "Gagal memasang notifikasi status: ${e.message}")
-        }
-    }
-
-    private companion object {
-        /** Id notifikasi status; sama dengan yang diperiksa onNotificationRemoved. */
-        const val STATUS_NOTIFICATION_ID = 250201
     }
 
     /**
@@ -291,7 +261,9 @@ class AppNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         Log.d(tag, "🚀 Listener TERHUBUNG: Android mengizinkan akses notifikasi.")
-        showStatusNotification()
+        NotificationPrefs.heartbeat(this)
+        startHeartbeat()
+        NotificationGuardService.refresh(this)
         // Handler(Looper.getMainLooper()).postDelayed({ scanActiveNotifications() }, 1000)
         Handler(Looper.getMainLooper()).postDelayed({
             activeNotifications?.forEach { sbn ->
@@ -323,7 +295,7 @@ class AppNotificationListener : NotificationListenerService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         Log.d(tag, "⚠️ Aplikasi dihapus dari Recents. Listener tetap dipasang sistem.")
-        showStatusNotification()
+        NotificationGuardService.refresh(this)
         super.onTaskRemoved(rootIntent)
     }
 
@@ -337,30 +309,14 @@ class AppNotificationListener : NotificationListenerService() {
      */
     override fun onDestroy() {
         Log.d(tag, "💀 Servis dihentikan sistem. Menunggu dipasang ulang oleh Android.")
+        // Hentikan denyut dan hapus jejaknya: UI harus bisa melihat bahwa
+        // penangkapan berhenti, bukan mengira masih hidup dari denyut lama.
+        stopHeartbeat()
+        NotificationPrefs.clearHeartbeat(this)
         super.onDestroy()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
         super.onNotificationRemoved(sbn, rankingMap, reason)
-
-        // Notifikasi status kita sendiri dihapus (swipe, Clear All, atau sistem).
-        // Ini TIDAK memengaruhi penangkapan: listener dikelola sistem, bukan
-        // dijaga oleh notifikasi ini. Dipasang ulang supaya keterangannya tidak
-        // hilang diam-diam.
-        if (sbn?.id == STATUS_NOTIFICATION_ID) {
-            val reasonText = when (reason) {
-                REASON_CLICK -> "Diklik user"
-                REASON_CANCEL -> "Dihapus/Swipe user"
-                REASON_CANCEL_ALL -> "Clear All"
-                REASON_ERROR -> "Error Sistem"
-                REASON_PACKAGE_CHANGED -> "App Update/Changed"
-                REASON_USER_STOPPED -> "User paksa stop"
-                REASON_PROFILE_TURNED_OFF -> "Profil dimatikan"
-                REASON_CHANNEL_BANNED -> "Channel diblokir"
-                else -> "Alasan kode: $reason"
-            }
-            Log.d(tag, "Notifikasi status dihapus ($reasonText). Memasang ulang.")
-            showStatusNotification()
-        }
     }
 }
