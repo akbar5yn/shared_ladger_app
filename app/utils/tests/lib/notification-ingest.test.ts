@@ -109,21 +109,74 @@ describe('Broadcast restart benar-benar ditangani', () => {
     expect(bootReceiver).toMatch(/Intent\.ACTION_BOOT_COMPLETED/)
   })
 
-  it('menyalakan listener untuk aksi itu', () => {
+  it('meminta rebind untuk aksi itu, bukan startForegroundService', () => {
     const block =
       bootReceiver.match(/fun onReceive[\s\S]*?\n {4}\}/)?.[0] ?? ''
     expect(block).toBeTruthy()
-    expect(block).toMatch(/startListener\(context, action\)/)
+    // startForegroundService ditolak Android 12+ dari background, dan listener
+    // ini memang dipasang sistem — bukan di-start sendiri.
+    expect(bootReceiver).toMatch(/requestRebind\(context, action\)/)
+    expect(bootReceiver).toMatch(/NotificationListenerService\.requestRebind/)
+    expect(bootReceiver).not.toMatch(/startForegroundService/)
   })
 
+
   it('gagal menyalakan dari background tidak membuat app crash', () => {
-    // Android 12+ bisa menolak startForegroundService dari background.
+    // Android 12+ bisa menolak rebind dari background.
     expect(bootReceiver).toMatch(/catch \(e: Exception\)/)
   })
 
   it('manifest mendaftarkan MY_PACKAGE_REPLACED', () => {
     const manifest = read('android/app/src/main/AndroidManifest.xml')
     expect(manifest).toMatch(/MY_PACKAGE_REPLACED/)
+  })
+})
+
+/**
+ * "Clear All" di Recents.
+ *
+ * Listener TIDAK dibunuh oleh ini — Android mengelolanya. Yang membuat
+ * notifikasi berhenti justru kode yang mencoba memulihkannya: `onTaskRemoved`
+ * memanggil setExactAndAllowWhileIdle tanpa try/catch (SecurityException di
+ * Android 12+), dan `BootReceiver` menyalakan foreground service dari
+ * background (ditolak). Keduanya sudah dihapus.
+ */
+describe('Clear All di Recents tidak mematikan penangkapan', () => {
+  it('onTaskRemoved tidak memakai AlarmManager', () => {
+    const block =
+      listener.match(/override fun onTaskRemoved[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'onTaskRemoved tidak ditemukan').toBeTruthy()
+    expect(block).not.toMatch(/AlarmManager/)
+    expect(block).not.toMatch(/setExact/)
+  })
+
+  it('onDestroy tidak memaksa start dari background', () => {
+    const block =
+      listener.match(/override fun onDestroy[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block).toBeTruthy()
+    expect(block).not.toMatch(/startForegroundService/)
+    expect(block).not.toMatch(/sendBroadcast/)
+  })
+
+  it('listener tidak dipanggil sebagai foreground service', () => {
+    // startForeground dari service yang tidak di-start lewat
+    // startForegroundService membuat sistem membunuhnya saat Clear All.
+    expect(listener).not.toMatch(/startForeground\(/)
+    expect(listener).toMatch(/showStatusNotification/)
+  })
+
+  it('manifest tidak lagi menandai listener sebagai foreground service', () => {
+    const manifest = read('android/app/src/main/AndroidManifest.xml')
+    const service = manifest.match(/<service[\s\S]*?AppNotificationListener[\s\S]*?<\/service>/)?.[0] ?? ''
+    expect(service, 'deklarasi service tidak ditemukan').toBeTruthy()
+    expect(service).not.toMatch(/foregroundServiceType/)
+    expect(service).toMatch(/BIND_NOTIFICATION_LISTENER_SERVICE/)
+  })
+
+  it('notifikasi status bisa ditutup pengguna', () => {
+    // setOngoing(true) membuatnya mustahil dihilangkan, dan itulah yang
+    // membuat "Clear All" terasa merusak aplikasi.
+    expect(listener).toMatch(/setOngoing\(false\)/)
   })
 })
 

@@ -2,11 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!--
+      WAKE_LOCK tetap dipakai: onNotificationPosted mengambil wake lock singkat
+      supaya notifikasi yang masuk saat perangkat tidur tetap tersimpan.
+
+      FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, SCHEDULE_EXACT_ALARM,
+      dan USE_EXACT_ALARM sudah dihapus: tidak ada lagi kode yang memakainya.
+      Memintanya tanpa alasan hanya menambah permintaan izin yang membingungkan
+      pengguna.
+    -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -66,19 +71,29 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!--
+          NotificationListenerService DIKELOLA SISTEM.
+
+          Dulu ini dideklarasikan sebagai foreground service
+          (`foregroundServiceType="specialUse"`) dan kode memanggil
+          startForeground(). Itu salah konsep: service ini tidak pernah
+          di-start lewat startForegroundService, jadi panggilan itu membuat
+          sistem memperlakukannya sebagai service biasa yang gagal naik kelas —
+          dan ikut dibunuh saat pengguna menekan "Clear All" di Recents.
+
+          Sekarang cukup didaftarkan sebagai listener. Sistem memasangnya saat
+          izin diberikan, dan memasangnya ulang setelah reboot atau saat
+          aplikasi diperbarui.
+        -->
         <service
             android:name=".AppNotificationListener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:directBootAware="true"
             android:stopWithTask="false"
-            android:foregroundServiceType="specialUse"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
-            <property 
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
-                android:value="Mencatat transaksi otomatis dari notifikasi bank untuk Shared Ledger" />
         </service>
 
         <receiver

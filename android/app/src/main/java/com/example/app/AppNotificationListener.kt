@@ -1,13 +1,10 @@
 package com.example.app
 
-import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.*
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -30,7 +27,7 @@ class AppNotificationListener : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         Log.d(tag, "🔥 Servis onCreate: Memulai sistem pemantauan...")
-        showForegroundNotification()
+        showStatusNotification()
     }
 
     private fun processAndBroadcast(sbn: StatusBarNotification) {
@@ -48,7 +45,7 @@ class AppNotificationListener : NotificationListenerService() {
         saveToGudang(title, text, pkg, postTime)
 
         incrementDailyCount()
-        showForegroundNotification()
+        showStatusNotification()
 
         Handler(Looper.getMainLooper()).post {
             val intent = Intent("com.example.app.NOTIFICATION_RECEIVED").apply {
@@ -96,55 +93,80 @@ class AppNotificationListener : NotificationListenerService() {
         prefs.edit().putInt("daily_count", currentCount).apply()
     }
 
-    private fun showForegroundNotification() {
-        Log.d(tag, "Membangun notifikasi foreground...")
+    /**
+     * Notifikasi status, BUKAN foreground service.
+     *
+     * Sebelumnya method ini memanggil `startForeground()`. Itu salah konsep:
+     * `NotificationListenerService` dikelola sistem — ia dipasang saat izin
+     * diberikan dan dijalankan ulang sendiri setelah reboot, jadi tidak perlu
+     * (dan tidak boleh) dipaksa menjadi foreground service.
+     *
+     * Akibat memaksanya justru sebaliknya dari yang diinginkan: memanggil
+     * `startForeground` dari dalam service yang tidak pernah di-start lewat
+     * `startForegroundService` membuat sistem menganggapnya service biasa yang
+     * gagal naik kelas, dan service itu ikut dibunuh saat pengguna menekan
+     * "Clear All" di Recents.
+     *
+     * Sekarang ia hanya MEMASANG notifikasi biasa. Notifikasi itu yang memberi
+     * tahu pengguna bahwa penangkapan aktif, tanpa mengubah cara sistem
+     * mengelola service-nya.
+     */
+    private fun showStatusNotification() {
+        Log.d(tag, "Membangun notifikasi status...")
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             if (!manager.areNotificationsEnabled()) {
                 Log.e(tag, "❌ ERROR: Notifikasi aplikasi Shared Ledger di-BLOCK total oleh sistem!")
             }
         }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = manager.getNotificationChannel(channelId)
             if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
                 Log.e(tag, "❌ ERROR: Channel $channelId di-set ke SILENT/NONE oleh user!")
             }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId, 
-                "Layanan Pencatat Transaksi", 
-                NotificationManager.IMPORTANCE_HIGH 
-            ).apply {
-                description = "Menjaga aplikasi tetap aktif untuk mencatat notifikasi bank"
-                setShowBadge(true)
-            }
-            manager.createNotificationChannel(channel)
+
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    channelId,
+                    "Layanan Pencatat Transaksi",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Status penangkapan notifikasi bank"
+                    setShowBadge(false)
+                },
+            )
         }
 
-        // 2. Build Notifikasi
         val count = getDailyCount()
-        val contentText = if (count > 0) "$count transaksi tercatat hari ini" else "Siap mencatat transaksi otomatis"
+        val contentText =
+            if (count > 0) "$count transaksi tercatat hari ini"
+            else "Siap mencatat transaksi otomatis"
 
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("${getString(R.string.app_name)} Aktif")
+            .setContentTitle("${getString(R.string.app_name)} aktif")
             .setContentText(contentText)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setPriority(NotificationCompat.PRIORITY_HIGH) 
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            // Bisa ditutup pengguna: ini keterangan, bukan penjaga proses.
+            // `setOngoing(true)` dulu membuatnya mustahil dihilangkan, dan
+            // itulah yang membuat "Clear All" terasa merusak aplikasi.
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(250201, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            } else {
-                startForeground(250201, notification)
-            }
+            manager.notify(STATUS_NOTIFICATION_ID, notification)
         } catch (e: Exception) {
-            Log.e(tag, "Gagal start foreground: ${e.message}")
+            Log.e(tag, "Gagal memasang notifikasi status: ${e.message}")
         }
+    }
+
+    private companion object {
+        /** Id notifikasi status; sama dengan yang diperiksa onNotificationRemoved. */
+        const val STATUS_NOTIFICATION_ID = 250201
     }
 
     /**
@@ -269,7 +291,7 @@ class AppNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         Log.d(tag, "🚀 Listener TERHUBUNG: Android mengizinkan akses notifikasi.")
-        showForegroundNotification()
+        showStatusNotification()
         // Handler(Looper.getMainLooper()).postDelayed({ scanActiveNotifications() }, 1000)
         Handler(Looper.getMainLooper()).postDelayed({
             activeNotifications?.forEach { sbn ->
@@ -283,46 +305,49 @@ class AppNotificationListener : NotificationListenerService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
+    /**
+     * Dipanggil saat pengguna menggeser aplikasi dari daftar Recents.
+     *
+     * Inilah jalur yang sebelumnya rusak: "Clear All" di Recents TIDAK membunuh
+     * `NotificationListenerService` — Android memasangnya sendiri — tetapi
+     * handler ini memaksa memulai ulang service lewat AlarmManager dengan
+     * `setExactAndAllowWhileIdle`. Di Android 12+ panggilan itu bisa melempar
+     * `SecurityException` (izin SCHEDULE_EXACT_ALARM tidak dijamin diberikan),
+     * dan karena tidak ada try/catch, pengecualian itu naik ke sistem dan
+     * membuat proses aplikasi dianggap bermasalah — persis gejala "setelah
+     * Clear All, notifikasi tidak masuk lagi".
+     *
+     * Sekarang: tidak ada alarm. Bila listener memang terlepas, Android
+     * memanggil `onListenerDisconnected()` dan rebind diminta dari sana. Yang
+     * perlu dilakukan di sini hanyalah memastikan notifikasi status tetap ada.
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        Log.d(tag, "⚠️ Aplikasi di-terminate! Mengirim sinyal restart via Broadcast...")
-
-        val intent = Intent("com.example.app.RESTART_SERVICE").apply {
-            setClass(this@AppNotificationListener, BootReceiver::class.java)
-        }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            this, 
-            250201, 
-            intent, 
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                System.currentTimeMillis() + 2000, 
-                pendingIntent
-            )
-        }
-        
+        Log.d(tag, "⚠️ Aplikasi dihapus dari Recents. Listener tetap dipasang sistem.")
+        showStatusNotification()
         super.onTaskRemoved(rootIntent)
     }
 
+    /**
+     * Dipanggil saat sistem membunuh service.
+     *
+     * Restart TIDAK dilakukan dari sini: Android sendiri yang memasang ulang
+     * listener karena izinnya masih aktif, dan `onListenerDisconnected()`
+     * menangani kasus ketika ia terlepas. Memaksa start dari background justru
+     * ditolak di Android 12+ dan menambah risiko proses dianggap nakal.
+     */
     override fun onDestroy() {
-        Log.d(tag, "💀 Servis di-kill sistem! Mencoba restart...")
-        sendBroadcast(Intent("com.example.app.RESTART_SERVICE").apply {
-            setClass(this@AppNotificationListener, BootReceiver::class.java)
-        })
+        Log.d(tag, "💀 Servis dihentikan sistem. Menunggu dipasang ulang oleh Android.")
         super.onDestroy()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
         super.onNotificationRemoved(sbn, rankingMap, reason)
-        
-        // Cek apakah yang dihapus adalah notifikasi kita (ID 1)
-        if (sbn?.id == 250201) {
+
+        // Notifikasi status kita sendiri dihapus (swipe, Clear All, atau sistem).
+        // Ini TIDAK memengaruhi penangkapan: listener dikelola sistem, bukan
+        // dijaga oleh notifikasi ini. Dipasang ulang supaya keterangannya tidak
+        // hilang diam-diam.
+        if (sbn?.id == STATUS_NOTIFICATION_ID) {
             val reasonText = when (reason) {
                 REASON_CLICK -> "Diklik user"
                 REASON_CANCEL -> "Dihapus/Swipe user"
@@ -334,11 +359,8 @@ class AppNotificationListener : NotificationListenerService() {
                 REASON_CHANNEL_BANNED -> "Channel diblokir"
                 else -> "Alasan kode: $reason"
             }
-            Log.e(tag, "⚠️ NOTIFIKASI KITA DIHAPUS! Alasan: $reasonText")
-            
-            // Pancing lagi biar muncul!
-            showForegroundNotification()
-            Log.d(tag, "🔄 Mencoba membangkitkan kembali notifikasi...")
+            Log.d(tag, "Notifikasi status dihapus ($reasonText). Memasang ulang.")
+            showStatusNotification()
         }
     }
 }

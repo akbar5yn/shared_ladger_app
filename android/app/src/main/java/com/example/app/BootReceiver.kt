@@ -4,22 +4,27 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.service.notification.NotificationListenerService
 import android.util.Log
+import android.content.ComponentName
 
 /**
- * Menyalakan listener kembali setelah HP reboot, atau setelah sistem
- * membunuhnya.
+ * Menjaga listener tetap terpasang setelah perangkat menyala atau setelah
+ * aplikasi diperbarui.
  *
- * Dua aksi yang ditangani:
+ * `NotificationListenerService` DIKELOLA ANDROID: selama izin akses notifikasi
+ * masih diberikan, sistem memasangnya sendiri saat boot dan setelah update
+ * aplikasi. Karena itu handler ini tidak "menyalakan" service dengan
+ * `startForegroundService` — panggilan itu ditolak di Android 12+ ketika
+ * dilakukan dari background, dan sudah tidak diperlukan.
  *
- *  - `BOOT_COMPLETED` — HP baru menyala.
- *  - `com.example.app.RESTART_SERVICE` — dikirim oleh
- *    `AppNotificationListener.onDestroy()`/`onTaskRemoved()`.
+ * Yang dilakukan: meminta rebind. Itu cara yang benar untuk memastikan sistem
+ * memasang ulang listener tanpa melanggar aturan start-dari-background.
  *
- * Aksi kedua dulu TIDAK ditangani: receiver hanya memeriksa BOOT_COMPLETED,
- * sehingga broadcast restart sampai dan diabaikan. Akibatnya listener yang
- * dibunuh sistem tidak pernah hidup lagi sampai app dibuka manual — gejalanya
- * "notifikasi berhenti masuk sendiri".
+ * Riwayat: sebelumnya receiver ini memanggil `startForegroundService` untuk
+ * aksi `com.example.app.RESTART_SERVICE`. Setelah "Clear All" di Recents,
+ * panggilan itu gagal dan tidak ada yang memulihkan listener — gejalanya
+ * "notifikasi berhenti masuk sampai aplikasi dibuka lagi".
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -29,29 +34,26 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             "com.example.app.RESTART_SERVICE",
-            -> startListener(context, action)
+            -> requestRebind(context, action)
 
             else -> Log.d("APP_NOTIF", "Aksi diabaikan: $action")
         }
     }
 
-    private fun startListener(context: Context, reason: String) {
-        Log.d("APP_NOTIF", "🚀 Menyalakan listener ($reason)")
+    private fun requestRebind(context: Context, reason: String) {
+        Log.d("APP_NOTIF", "🔄 Meminta rebind listener ($reason)")
 
-        val serviceIntent = Intent(context, AppNotificationListener::class.java)
+        // requestRebind hanya ada sejak Android N.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent)
-            } else {
-                context.startService(serviceIntent)
-            }
+            NotificationListenerService.requestRebind(
+                ComponentName(context, AppNotificationListener::class.java),
+            )
         } catch (e: Exception) {
-            // Di Android 12+ startForegroundService dari background bisa
-            // ditolak. Itu bukan kegagalan permanen: listener tetap akan
-            // dipasang sistem saat app dibuka, dan onListenerDisconnected
-            // meminta rebind sendiri.
-            Log.w("APP_NOTIF", "Tidak bisa menyalakan listener dari background: ${e.message}")
+            // Bukan kegagalan permanen: sistem akan memasang listener saat
+            // aplikasi dibuka, dan onListenerDisconnected juga meminta rebind.
+            Log.w("APP_NOTIF", "Rebind ditolak: ${e.message}")
         }
     }
 }
