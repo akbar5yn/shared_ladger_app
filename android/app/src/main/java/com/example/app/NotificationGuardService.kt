@@ -48,6 +48,33 @@ class NotificationGuardService : Service() {
         return START_STICKY
     }
 
+    /**
+     * Dipanggil saat aplikasi digeser dari daftar Recents.
+     *
+     * Tanpa handler ini, service ikut mati dan proses kehilangan prioritas —
+     * listener lalu terlepas dan notifikasi berhenti masuk. Gejalanya persis
+     * "setelah Clear All, notifikasi hilang lalu tidak masuk lagi".
+     *
+     * Menyalakan ulang dari sini SAH karena ini service yang sudah berjalan,
+     * bukan start dari background seperti pada BroadcastReceiver.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.d(tag, "⚠️ Aplikasi dihapus dari Recents. Guard service memulai ulang.")
+
+        try {
+            val restart = Intent(applicationContext, NotificationGuardService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                applicationContext.startForegroundService(restart)
+            } else {
+                applicationContext.startService(restart)
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "Gagal memulai ulang guard: ${e.message}")
+        }
+
+        super.onTaskRemoved(rootIntent)
+    }
+
     private fun startAsForeground() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 

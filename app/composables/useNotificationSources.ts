@@ -109,13 +109,32 @@ export const useNotificationSources = () => {
   /**
    * Tulis daftar tautan ke storage perangkat.
    *
+   * Sumbernya endpoint `/allowed-packages`, BUKAN `mappings` mentah.
+   *
+   * Kenapa penting: pemetaan bisa tersimpan sebagai kunci LAMA (nama bank,
+   * mis. `telegram`) sementara listener native membandingkan dengan package
+   * asli (`org.telegram.messenger`). Menulis kunci mentah berarti aplikasi itu
+   * tidak pernah cocok dan notifikasinya dibuang — gejalanya "telegram tidak
+   * masuk sama sekali".
+   *
+   * Server sudah menerjemahkan kunci lama ke package (lihat
+   * `resolveSourcePackages` di backend), jadi klien cukup memakai hasilnya.
+   *
    * Kegagalan tidak dilempar: pemetaan di server sudah tersimpan, dan daftar
-   * ini akan disegarkan lagi saat aplikasi dibuka. Yang penting user tidak
-   * melihat error hanya karena perangkat gagal menulis satu file.
+   * ini disegarkan lagi saat aplikasi dibuka.
    */
   const syncAllowedToDevice = async () => {
-    const packages = mappings.value.map((m) => m.sourcePkg)
-    await saveAllowedPackages(packages)
+    try {
+      const packages = await notificationMappingService().allowedPackages()
+
+      // Jangan menulis daftar kosong karena permintaan gagal: itu akan
+      // MENGHAPUS izin yang sudah ada di perangkat.
+      if (!packages.length && mappings.value.length) return
+
+      await saveAllowedPackages(packages)
+    } catch (e) {
+      console.error('Gagal menyinkronkan daftar izin', e)
+    }
   }
 
   /**

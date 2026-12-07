@@ -272,6 +272,57 @@ describe('Daftar izin disinkronkan saat aplikasi dibuka', () => {
 })
 
 /**
+ * Daftar izin yang ditulis ke perangkat harus berisi PACKAGE, bukan kunci
+ * pemetaan mentah.
+ *
+ * Pemetaan bisa tersimpan sebagai kunci lama (`telegram`), sementara listener
+ * membandingkan dengan package asli (`org.telegram.messenger`). Menulis kunci
+ * mentah membuat aplikasi itu tidak pernah cocok — gejalanya "notifikasi
+ * Telegram ada, tapi tidak masuk ke aplikasi".
+ */
+describe('Daftar izin ditulis sebagai package', () => {
+  const sources = read('app/composables/useNotificationSources.ts')
+
+  it('sync memakai endpoint allowed-packages, bukan mappings mentah', () => {
+    const block = sources.match(/const syncAllowedToDevice[\s\S]*?\n {2}\}/)?.[0] ?? ''
+    expect(block, 'syncAllowedToDevice tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/allowedPackages\(\)/)
+    // Kunci mentah tidak boleh ditulis langsung.
+    expect(block).not.toMatch(/mappings\.value\.map\(\(m\) => m\.sourcePkg\)/)
+  })
+
+  it('tidak menghapus izin perangkat saat server mengembalikan kosong', () => {
+    // Permintaan yang gagal tidak boleh mengosongkan daftar yang sudah ada.
+    const block = sources.match(/const syncAllowedToDevice[\s\S]*?\n {2}\}/)?.[0] ?? ''
+    expect(block).toMatch(/!packages\.length && mappings\.value\.length/)
+  })
+})
+
+/**
+ * Guard service harus bertahan dari "Clear All".
+ *
+ * Tanpa `onTaskRemoved`, service ikut mati bersama task, proses kehilangan
+ * prioritas, listener terlepas, dan notifikasi berhenti masuk sampai aplikasi
+ * dibuka lagi.
+ */
+describe('Guard service bertahan dari Clear All', () => {
+  const guard = stripComments(
+    read('android/app/src/main/java/com/example/app/NotificationGuardService.kt'),
+  )
+
+  it('menangani onTaskRemoved dan menyalakan ulang dirinya', () => {
+    const block = guard.match(/override fun onTaskRemoved[\s\S]*?\n {4}\}/)?.[0] ?? ''
+    expect(block, 'onTaskRemoved tidak ditemukan').toBeTruthy()
+    expect(block).toMatch(/NotificationGuardService::class\.java/)
+    expect(block).toMatch(/startForegroundService|startService/)
+  })
+
+  it('memakai START_STICKY agar sistem menyalakannya lagi', () => {
+    expect(guard).toMatch(/START_STICKY/)
+  })
+})
+
+/**
  * Pengiriman dari native, supaya notifikasi masuk walau aplikasi tertutup.
  *
  * Sebelumnya hanya WebView yang mengirim, jadi notifikasi baru sampai ke
