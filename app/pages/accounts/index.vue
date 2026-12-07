@@ -96,6 +96,18 @@
               <button type="button" class="link press" :disabled="savingId === acc.id" @click="openSavings(acc.id)">
                 {{ isSavingsAccount(acc.role) ? 'Ubah alokasi' : 'Jadikan rekening simpanan' }}
               </button>
+
+              <!--
+                Status penangkapan notifikasi untuk akun ini.
+
+                Menyala = ada aplikasi yang notifikasinya diteruskan ke sini.
+                Dulu ini hanya bisa diatur di halaman Pengaturan sebagai daftar
+                global, sehingga "aplikasi mana" terpisah dari "akun mana".
+              -->
+              <AccountNotificationBell
+                :account-id="acc.id"
+                :account-name="acc.name"
+                @changed="loadNotificationMappings" />
             </div>
           </li>
         </ul>
@@ -125,8 +137,10 @@ import CreateAccountModal from '~/components/accounts/CreateAccountModal.vue'
 import SavingsAccountModal from '~/components/accounts/SavingsAccountModal.vue'
 import EditAccountModal from '~/components/accounts/EditAccountModal.vue'
 import AccountFundsModal from '~/components/accounts/AccountFundsModal.vue'
+import AccountNotificationBell from '~/components/accounts/AccountNotificationBell.vue'
 import { useAccountSavings } from '~/composables/useAccountSavings'
 import { useNetWorth } from '~/composables/useNetWorth'
+import { useNotificationSources } from '~/composables/useNotificationSources'
 import type { IDataAccount, TAccountType } from '~/types/ITransaction'
 
 definePageMeta({ middleware: ['auth'], layout: 'default' })
@@ -138,6 +152,13 @@ const { openContext } = useDrawerContext()
 const { savingId, isSavingsAccount, load: loadAllocations } =
   useAccountSavings()
 const { funds, refresh: refreshNetWorth } = useNetWorth()
+
+/**
+ * Pemetaan notifikasi dimuat di SINI, sekali, supaya lonceng di setiap kartu
+ * membaca state yang sama. Memuatnya per kartu berarti satu permintaan per
+ * akun untuk data yang sama.
+ */
+const { refresh: loadNotificationMappings } = useNotificationSources()
 
 const accounts = computed(() => bankStore.accounts ?? [])
 
@@ -212,7 +233,13 @@ const protectedRatio = (acc: IDataAccount) => protectedFor(acc.id) / totalFor(ac
 const spendableRatio = (acc: IDataAccount) => spendableFor(acc) / totalFor(acc)
 
 onMounted(async () => {
-  await Promise.all([loadAllocations(), refreshNetWorth()])
+  await Promise.all([
+    loadAllocations(),
+    refreshNetWorth(),
+    // Lonceng butuh pemetaan; tanpa ini ia tampil mati pada kunjungan pertama
+    // walau sambungannya sudah ada.
+    loadNotificationMappings(),
+  ])
 })
 
 const openAccountPicker = () => {
@@ -495,10 +522,16 @@ const metaFor = (acc: IDataAccount) => {
 /* --- Actions ----------------------------------------------- */
 .account-actions {
   display: flex;
+  align-items: center;
   gap: 12px;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+
+/* Lonceng duduk di ujung kanan, sejajar dengan aksi lain. */
+.account-actions > :last-child {
+  margin-left: auto;
 }
 
 .link {

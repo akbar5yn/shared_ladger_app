@@ -77,27 +77,81 @@ describe('Modal Tambah — cermin aplikasi terpasang', () => {
   })
 })
 
-describe('Pengaturan — status sambungan notifikasi', () => {
-  it('menampilkan semua aplikasi yang didukung', () => {
-    expect(settingsCode).toMatch(/catalogApps\(/)
+/**
+ * Sambungan notifikasi sekarang diatur dari HALAMAN AKUN, lewat lonceng pada
+ * tiap kartu rekening — bukan dari daftar global di Pengaturan.
+ *
+ * Alasannya: "aplikasi mana" dan "akun mana" adalah satu keputusan. Daftar
+ * global memisahkan keduanya, sehingga untuk mematikan satu aplikasi pengguna
+ * harus mencari akunnya di tempat lain.
+ *
+ * Kontrak yang WAJIB tetap berlaku, di mana pun tempatnya:
+ *  - menyambungkan hanya lewat `link()` yang menulis pemetaan;
+ *  - melepas hanya memanggil `unlink()`, tidak pernah menghapus akun;
+ *  - satu aplikasi hanya menunjuk satu akun.
+ */
+describe('Lonceng notifikasi di halaman Akun', () => {
+  const bell = read('app/components/accounts/AccountNotificationBell.vue')
+  const accountsPage = read('app/pages/accounts/index.vue')
+
+  it('kartu akun punya tombol lonceng per rekening', () => {
+    expect(accountsPage).toMatch(/AccountNotificationBell/)
+    expect(accountsPage).toMatch(/:account-id="acc\.id"/)
   })
 
-  it('punya aksi Sambungkan dan Lepaskan', () => {
-    expect(settingsCode).toMatch(/askConnect/)
-    expect(settingsCode).toMatch(/askDisconnect/)
-    expect(settingsCode).toMatch(/Sambungkan/)
-    expect(settingsCode).toMatch(/Lepaskan/)
+  it('lonceng menyala hanya bila ada sumber tersambung ke akun itu', () => {
+    expect(bell).toMatch(/linked\.length/)
+    expect(bell).toMatch(/i-heroicons-bell'|i-heroicons-bell"/)
+    expect(bell).toMatch(/i-heroicons-bell-slash/)
   })
 
-  it('Sambungkan membuka picker akun', () => {
-    expect(settingsCode).toMatch(/openContext\('account-picker'/)
-    expect(settingsCode).toMatch(/pickerFor:\s*'settings-mapping'/)
+  it('menekan lonceng membuka pengaturan, bukan langsung mematikan', () => {
+    // Mematikan satu klik akan menghapus sambungan tanpa niat.
+    expect(bell).toMatch(/@click\.stop="open = true"/)
   })
 
-  it('Lepaskan hanya memanggil unlink, bukan menghapus akun', () => {
+  it('menyambungkan memakai link() ke akun kartu ini', () => {
+    expect(bell).toMatch(/link\(option\.packageName, props\.accountId\)/)
+  })
+
+  it('melepas hanya memanggil unlink, tidak pernah menghapus akun', () => {
     // Menyentuh akun di sini akan menghapus akun hanya karena sambungan dilepas.
-    expect(settingsCode).toMatch(/await unlink\(/)
-    expect(settingsCode).not.toMatch(/deleteAccount|removeAccount/)
+    expect(bell).toMatch(/await unlink\(/)
+    expect(bell).not.toMatch(/deleteAccount|removeAccount/)
+  })
+
+  it('aplikasi yang menunjuk akun lain tidak bisa diambil alih diam-diam', () => {
+    expect(bell).toMatch(/conflictWith/)
+    expect(bell).toMatch(/Dipakai \$\{option\.conflictWith\}/)
+  })
+
+  it('mengubah sambungan menyegarkan pemetaan dan kartu', () => {
+    expect(bell).toMatch(/await refresh\(\)/)
+    expect(bell).toMatch(/emit\('changed'\)/)
+  })
+})
+
+describe('Pengaturan hanya menjelaskan', () => {
+  it('tidak lagi memuat daftar sumber notifikasi', () => {
+    // Daftar global dipindah ke halaman Akun.
+    expect(settingsCode).not.toMatch(/catalogApps\(/)
+    expect(settingsCode).not.toMatch(/unlinkedApps\(/)
+    expect(settingsCode).not.toMatch(/askConnect/)
+  })
+
+  it('tetap menjelaskan aturan privasi', () => {
+    expect(settingsCode).toMatch(/Tidak pernah disimpan/)
+    expect(settingsCode).toMatch(/OTP/)
+  })
+
+  it('mengarahkan ke halaman Akun untuk mengatur sumber', () => {
+    expect(settingsCode).toMatch(/Mengatur sumber notifikasi/)
+    expect(settingsCode).toMatch(/goToAccounts/)
+  })
+
+  it('masih punya preferensi tema dan keluar', () => {
+    expect(settingsCode).toMatch(/toggleTheme/)
+    expect(settingsCode).toMatch(/handleLogout/)
   })
 
   it('tidak lagi punya bagian pemetaan/kelola tautan terpisah', () => {
